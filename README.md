@@ -208,17 +208,6 @@ THIRD_PARTY_NOTICES.md              Avisos de JellyBook, submódulos, 7-Zip y de
 
 ---
 
-## Limitaciones conocidas
-
-- El servidor real probado solo contiene EPUB, así que PDF/audiolibros/CBR no se han validado contra ese servidor; sí contra el mock local.
-- El reproductor de audiolibros está implementado y compila, pero la reproducción real de audio no se validó de extremo a extremo en esta máquina.
-- Una sola cuenta/servidor a la vez (limitación heredada de JellyBook).
-- El instalador es portable + script de PowerShell; no hay MSIX firmado.
-- El lector PDF no tiene zoom (limitación de `pdfx`); el de cómics sí.
-- La edición de metadatos y la subida de portada dependen de los permisos del usuario en Jellyfin.
-
----
-
 ## 📄 Licencia y créditos
 
 - **Jellybris:** Copyright (c) 2026 **Amaru221**. Licencia MIT.
