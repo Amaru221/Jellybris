@@ -1,5 +1,4 @@
-// This files purpose is to attempt to login to the server
-// this is not the screen, it is just the request and response
+// Login against Jellyfin using the Tentacle API client.
 
 import 'dart:io';
 
@@ -11,6 +10,7 @@ import 'package:package_info_plus/package_info_plus.dart' as package_info;
 import 'package:isar/isar.dart';
 import 'package:jellybook/l10n/app_localizations.dart';
 import 'package:jellybook/models/login.dart';
+import 'package:jellybook/utils/app_paths.dart';
 import 'package:tentacle/tentacle.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:jellybook/variables.dart';
@@ -27,12 +27,8 @@ class LoginProvider {
     required this.password,
   });
 
-  // a curl request to the server would look like this:
-  /*
-     curl 'http://[REDACTED]/Users/authenticatebyname' -X POST -H 'User-Agent: Mozilla/5.0 (X11; Linux x86_64; rv:107.0) Gecko/20100101 Firefox/107.0' -H 'Accept: application/json' -H 'Accept-Language: en-US,en;q=0.5' -H 'Accept-Encoding: gzip, deflate' -H 'X-Emby-Authorization: MediaBrowser Client="Jellyfin Web", Device="Firefox", DeviceId="[REDACTED]", Version="10.8.5"' -H 'Content-Type: application/json' -H 'Origin: [REDACTED]' -H 'Connection: keep-alive' --data-raw '{"Username":"example","Pw":""}' > output
-     */
-
-  // make a static version of the above class
+  /// Attempts to authenticate and returns "true" on success or a localized
+  /// error message ready to be displayed on the login screen.
   static Future<String> loginStatic(
     String url,
     String username,
@@ -41,55 +37,59 @@ class LoginProvider {
   ]) async {
     logger.d("LoginStatic called");
     const storage = FlutterSecureStorage();
-    // String _url = "$url/Users/authenticatebyname";
-    String _url = url;
     final BuildContext _context = context;
     const _client = "JellyBook";
-    String _device;
-    String _deviceId;
-    late String _version;
+    String _device = "Windows PC";
+    String _deviceId = "JellyBook-Windows";
 
-    logger.d("getDeviceInfo called");
-    DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
-    _device = "Unknown Device";
-    _deviceId = "Unknown Device id";
-    if (Platform.isAndroid) {
-      AndroidDeviceInfo androidInfo = await deviceInfo.androidInfo;
-      _device = androidInfo.model;
-      _deviceId = "Android ${androidInfo.version.release}";
-    } else if (Platform.isIOS) {
-      IosDeviceInfo iosInfo = await deviceInfo.iosInfo;
-      _device = iosInfo.name;
-      _device = iosInfo.identifierForVendor ?? "Unknown Device id";
+    if (username.trim().isEmpty) {
+      return AppLocalizations.of(_context)?.invalidCredentials ??
+          "Incorrect username or password";
     }
 
-    package_info.PackageInfo packageInfo =
+    // Get a human-friendly device name per platform.
+    try {
+      final DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
+      if (Platform.isAndroid) {
+        final info = await deviceInfo.androidInfo;
+        _device = info.model;
+        _deviceId = "Android ${info.version.release}";
+      } else if (Platform.isIOS) {
+        final info = await deviceInfo.iosInfo;
+        _device = info.name;
+        _deviceId = info.identifierForVendor ?? "Unknown Device id";
+      } else if (Platform.isWindows) {
+        final info = await deviceInfo.windowsInfo;
+        _device = info.computerName.isNotEmpty ? info.computerName : "Windows PC";
+        _deviceId = "JellyBook-Windows-${info.computerName}";
+      } else if (Platform.isLinux || Platform.isMacOS) {
+        _device = Platform.isMacOS ? "Mac" : "Linux PC";
+        _deviceId = "JellyBook-${Platform.operatingSystem}";
+      }
+    } catch (e) {
+      logger.w("Could not read device info: $e");
+    }
+
+    final package_info.PackageInfo packageInfo =
         await package_info.PackageInfo.fromPlatform();
+    final String _version = packageInfo.version;
 
-    _version = packageInfo.version;
+    String _url = normalizeServerUrl(url);
+    logger.d("Attempting to login to $_url");
 
-    logger.d("Attempting to login to $url");
-
-    // check if the last character is a /
-    if (_url.endsWith("/")) {
-      _url = _url.substring(0, _url.length - 1);
-    }
-    // check if url is valid using regex (allow other languages and emojis)
-    final RegExp urlTest = RegExp(r"^(http|https)://+.+");
-    if (!urlTest.hasMatch(_url)) {
-      logger.e("URL is not valid");
-      // tell why it is not valid
-      if (!_url.startsWith("http")) {
+    // Validate URL: accept "host:port" (normalized above) and full URLs.
+    final Uri? parsed = Uri.tryParse(_url);
+    final bool valid = parsed != null &&
+        (parsed.scheme == 'http' || parsed.scheme == 'https') &&
+        parsed.host.isNotEmpty;
+    if (!valid) {
+      logger.e("URL is not valid: $_url");
+      if (!_url.toLowerCase().startsWith("http")) {
         return AppLocalizations.of(_context)?.noHttp ??
             "URL does not start with http:// or https://";
       }
-      if (!_url.contains(".")) {
-        return AppLocalizations.of(_context)?.noDot ??
-            "URL does not contain a .";
-      }
-      if (!_url.contains("/")) {
-        return AppLocalizations.of(_context)?.noSlash ??
-            "URL does not contain a /";
+      if (!_url.contains(".") && _url != 'localhost') {
+        return AppLocalizations.of(_context)?.noDot ?? "URL does not contain a .";
       }
       return AppLocalizations.of(_context)?.invalidUrl ??
           "URL is not valid. Please check the URL and try again.";
@@ -100,8 +100,8 @@ class LoginProvider {
     Response<AuthenticationResult> response;
 
     try {
-      var authenticateUserByNameRequest = AuthenticateUserByName((b) => b
-        ..username = username
+      final authenticateUserByNameRequest = AuthenticateUserByName((b) => b
+        ..username = username.trim()
         ..pw = password);
       final headers = getHeaders(_url, _client, _device, _deviceId, _version);
       response = await apiInstance.authenticateUserByName(
@@ -110,122 +110,125 @@ class LoginProvider {
       );
       logger.d("Status Code: ${response.statusCode}");
     } catch (e, s) {
-      SharedPreferences prefs = await SharedPreferences.getInstance();
-      bool useSentry = prefs.getBool('useSentry') ?? false;
+      final prefs = await SharedPreferences.getInstance();
+      final bool useSentry = prefs.getBool('useSentry') ?? false;
       if (useSentry) await Sentry.captureException(e, stackTrace: s);
-      logger.e("Error:\n$e");
-      return e.toString();
+      logger.e("Login error: $e");
+      return _friendlyNetworkError(e, context);
     }
 
-    logger.d("Response: ${response.statusCode}");
-    // logger.d("Response: ${response.data}");
-
-    if (response.statusCode == 200) {
+    if (response.statusCode == 200 && response.data != null) {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
-      logger.d("saving data to cache");
-      prefs.setString("server", _url);
-      prefs.setString("accessToken", response.data?.accessToken ?? "");
-      prefs.setString("UserId", response.data?.user?.id ?? "");
-      prefs.setString("ServerId", response.data?.serverId ?? "");
+      await prefs.setString("server", _url);
+      await prefs.setString("accessToken", response.data?.accessToken ?? "");
+      await prefs.setString("UserId", response.data?.user?.id ?? "");
+      await prefs.setString("ServerId", response.data?.serverId ?? "");
+      await prefs.setString("username", username.trim());
+      await prefs.setString("client", _client);
+      await prefs.setString("device", _device);
+      await prefs.setString("deviceId", _deviceId);
+      await prefs.setString("version", _version);
+      await prefs.setString("comicsId", "");
 
-      // now for the stuff that is not needed for all sessions
-      logger.d("saving data part 2");
-      prefs.setString("client", _client);
-      prefs.setString("device", _device);
-      prefs.setString("deviceId", _deviceId);
-      prefs.setString("version", _version);
-
-      // now save the username and password to the secure storage
-      logger.d("saving data part 3");
-      await storage.write(key: "server", value: _url);
-      await storage.write(key: "username", value: username);
-      await storage.write(key: "password", value: password);
-      await storage.write(
-          key: "accessToken", value: response.data?.accessToken ?? "");
-      await storage.write(
-          key: "ServerId", value: response.data?.serverId ?? "");
-      await storage.write(
-        key: "UserId",
-        value: response.data?.sessionInfo?.userId ?? "",
-      );
-      await storage.write(key: "client", value: _client);
-      await storage.write(key: "device", value: _device);
-      await storage.write(key: "deviceId", value: _deviceId);
-      await storage.write(key: "version", value: _version);
-      logger.d("saved data");
-
-      // now save the data to the isar database
-      logger.d("saving data to isar");
-      final isar = Isar.getInstance();
-      // check if the user already exists
-      final entry =
-          await isar!.logins.where().serverUrlEqualTo(_url).findFirst();
-      if (entry == null) {
-        // if the user does not exist but a different user does, delete the different user
-        List<Login> entry2 = await isar.logins.where().findAll();
-        List<int> entry2Ids = [];
-        for (var i = 0; i < entry2.length; i++) {
-          if (entry2[i].serverUrl != _url) {
-            entry2Ids.add(entry2[i].isarId);
-          }
-        }
-
-        await isar.writeTxn(() async {
-          isar.logins.deleteAll(entry2Ids);
-        });
-
-        Login login = Login(
-          serverUrl: _url,
-          username: username,
-          password: password,
+      // Store credentials securely (Windows Credential Manager on Windows).
+      try {
+        await storage.write(key: "server", value: _url);
+        await storage.write(key: "username", value: username.trim());
+        await storage.write(key: "password", value: password);
+        await storage.write(
+            key: "accessToken", value: response.data?.accessToken ?? "");
+        await storage.write(
+            key: "ServerId", value: response.data?.serverId ?? "");
+        await storage.write(
+          key: "UserId",
+          value: response.data?.sessionInfo?.userId ?? "",
         );
-        // save the login to the database
-        await isar.writeTxn(() async {
-          await isar.logins.put(login);
-        });
+        await storage.write(key: "client", value: _client);
+        await storage.write(key: "device", value: _device);
+        await storage.write(key: "deviceId", value: _deviceId);
+        await storage.write(key: "version", value: _version);
+      } catch (e) {
+        logger.w("Secure storage unavailable, using preferences only: $e");
       }
 
+      // Save the login for automatic sign-in, replacing any previous account.
+      final isar = Isar.getInstance();
+      if (isar != null) {
+        final previous = await isar.logins.where().findAll();
+        await isar.writeTxn(() async {
+          await isar.logins.deleteAll(previous.map((e) => e.isarId).toList());
+          await isar.logins.put(Login(
+            serverUrl: _url,
+            username: username.trim(),
+            password: password,
+          ));
+        });
+      }
+      logger.d("Login successful");
       return "true";
-    } else {
-      if (response.statusCode == 401) {
-        logger.e("401");
+    }
+
+    final int? code = response.statusCode;
+    logger.e("Login failed with status $code");
+    switch (code) {
+      case 401:
         return AppLocalizations.of(_context)?.invalidCredentials ??
             "Incorrect username or password";
-      } else if (response.statusCode == 404) {
-        logger.e("404");
+      case 404:
         return AppLocalizations.of(_context)?.serverNotFound ??
             "Server not found\nPlease check the URL";
-      } else if (response.statusCode == 407) {
-        logger.e("407");
+      case 407:
         return AppLocalizations.of(_context)?.proxyAuthRequired ??
             "Proxy authentication required\nPlease check the server logs";
-      } else if (response.statusCode == 408) {
-        logger.e("408");
+      case 408:
         return AppLocalizations.of(_context)?.requestTimeout ??
             "Request timeout\nPlease check the server logs";
-      } else if (response.statusCode == 418) {
-        logger.e("418");
+      case 418:
         return AppLocalizations.of(_context)?.dontBrewCoffee ??
             "Do not brew coffee with me. I am a teapot";
-      } else if (response.statusCode == 500) {
-        logger.e("500");
+      case 500:
         return AppLocalizations.of(_context)?.serverError ??
             "Server error\nPlease check the server logs";
-      } else if (response.statusCode == 502) {
-        logger.e("502");
+      case 502:
         return AppLocalizations.of(_context)?.badGateway ??
             "Bad gateway\nPlease check the server logs";
-      } else {
-        logger.e("Unknown error");
-        return (AppLocalizations.of(_context)?.error ?? "Error:") +
-            " ${response.statusCode}";
+      default:
+        return (AppLocalizations.of(_context)?.error ?? "Error:") + " $code";
+    }
+  }
+
+  static String _friendlyNetworkError(Object error, BuildContext context) {
+    if (error is DioException) {
+      final status = error.response?.statusCode;
+      if (status == 401) {
+        return AppLocalizations.of(context)?.invalidCredentials ??
+            "Incorrect username or password";
+      }
+      if (status == 404) {
+        return AppLocalizations.of(context)?.serverNotFound ??
+            "Server not found\nPlease check the URL";
+      }
+      if (error.type == DioExceptionType.connectionTimeout ||
+          error.type == DioExceptionType.receiveTimeout ||
+          error.type == DioExceptionType.sendTimeout) {
+        return AppLocalizations.of(context)?.requestTimeout ??
+            "Request timeout\nPlease check the server logs";
+      }
+      if (error.type == DioExceptionType.connectionError ||
+          error.type == DioExceptionType.unknown) {
+        return AppLocalizations.of(context)?.serverNotFound ??
+            "Server not found\nPlease check the URL";
       }
     }
+    if (error is SocketException) {
+      return AppLocalizations.of(context)?.serverNotFound ??
+          "Server not found\nPlease check the URL";
+    }
+    return (AppLocalizations.of(context)?.error ?? "Error:") + " $error";
   }
 }
 
-// getHeaders returns the headers depending on if the url is http or https
-
+// Headers depend on whether the URL is http or https.
 Map<String, String> getHeaders(
   String url,
   String client,
@@ -233,31 +236,21 @@ Map<String, String> getHeaders(
   String deviceId,
   String version,
 ) {
-  if (url.contains("https://")) {
-    return {
-      "Accept": "application/json",
-      "Accept-Language": "en-US,en;q=0.5",
-      "Accept-Encoding": "gzip, deflate",
-      "Content-Type": "application/json",
-      "Sec-Fetch-Dest": "empty",
-      "Sec-Fetch-Mode": "cors",
-      "Sec-Fetch-Site": "same-origin",
-      "Origin": url,
-      "Connection": "keep-alive",
-      "TE": "Trailers",
-      "Authorization":
-          "MediaBrowser Client=\"$client\", Device=\"$device\", DeviceId=\"$deviceId\", Version=\"$version\"",
-    };
-  }
-
-  return {
+  final Map<String, String> headers = {
     "Accept": "application/json",
     "Accept-Language": "en-US,en;q=0.5",
-    "Accept-Encoding": "gzip, deflate",
     "Authorization":
-        "MediaBrowser Client=\"$client\", Device=\"$device\", DeviceId=\"$deviceId\", Version=\"$version\"",
+        'MediaBrowser Client="$client", Device="$device", DeviceId="$deviceId", Version="$version"',
     "Content-Type": "application/json",
-    "Origin": url,
-    "Connection": "keep-alive",
   };
+  if (url.startsWith("https://")) {
+    headers.addAll({
+      "Accept-Encoding": "gzip, deflate",
+      "Origin": url,
+      "Connection": "keep-alive",
+    });
+  } else {
+    headers["Origin"] = url;
+  }
+  return headers;
 }

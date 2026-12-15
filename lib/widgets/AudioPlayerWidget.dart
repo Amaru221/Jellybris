@@ -1,24 +1,21 @@
-// The purpose of this file is to provide a audio player for the user to listen to the audiobook they have downloaded (whilst reading the book)
+﻿// Compact read-along audio player used inside the PDF, EPUB and comic readers.
 
-import 'dart:io';
 import 'dart:async';
+
+import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:intl/intl.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
 import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
 import 'package:jellybook/variables.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter_background_service/flutter_background_service.dart';
 
 class AudioPlayerWidget extends StatefulWidget {
   final String audioPath;
-  bool isPlaying;
-  double progress;
+  final bool isPlaying;
+  final double progress;
   final Function() onAudioPickerPressed;
 
-  AudioPlayerWidget({
+  const AudioPlayerWidget({
+    super.key,
     required this.audioPath,
     required this.isPlaying,
     required this.progress,
@@ -26,306 +23,197 @@ class AudioPlayerWidget extends StatefulWidget {
   });
 
   @override
-  _AudioPlayerWidgetState createState() => _AudioPlayerWidgetState();
+  State<AudioPlayerWidget> createState() => _AudioPlayerWidgetState();
 }
 
 class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
-  Duration audioPosition = const Duration();
-  AudioPlayer audioPlayer = AudioPlayer();
-  String audioId = '';
-  Timer? timer;
-  Duration duration = const Duration();
-  double playbackSpeed = 1.0;
-
-  @override
-  void dispose() {
-    super.dispose();
-    audioPlayer.stop();
-    audioPlayer.release();
-    audioPlayer.dispose();
-    timer?.cancel();
-  }
+  final AudioPlayer _player = AudioPlayer();
+  final List<StreamSubscription> _subscriptions = [];
+  Timer? _timer;
+  String _audioId = '';
+  String _sourcePath = '';
+  bool _isPlaying = false;
+  Duration _position = Duration.zero;
+  Duration _duration = Duration.zero;
+  double _speed = 1.0;
 
   @override
   void initState() {
     super.initState();
-    getAudioId(widget.audioPath);
-    audioPlayer = AudioPlayer();
-    // timer every 10 seconds to update the progress
-    timer = Timer.periodic(
-      const Duration(seconds: 10),
-      (Timer t) => savePosition(),
-    );
+    _subscriptions.add(_player.onPlayerStateChanged.listen((state) {
+      if (!mounted) return;
+      setState(() => _isPlaying = state == PlayerState.playing);
+    }));
+    _subscriptions.add(_player.onDurationChanged.listen((duration) {
+      if (!mounted) return;
+      setState(() => _duration = duration);
+    }));
+    _subscriptions.add(_player.onPositionChanged.listen((position) {
+      if (!mounted) return;
+      setState(() => _position = position);
+    }));
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _savePosition());
+    _prepare(widget.audioPath);
+  }
 
-    audioPlayer.onPlayerStateChanged.listen((playerState) {
-      widget.isPlaying = playerState == PlayerState.playing;
-    });
-    audioPlayer.onDurationChanged.listen((duration) {
+  @override
+  void didUpdateWidget(covariant AudioPlayerWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.audioPath != widget.audioPath) {
+      _prepare(widget.audioPath);
+    }
+  }
+
+  Future<void> _prepare(String path) async {
+    if (path.isEmpty || path == _sourcePath) return;
+    try {
+      await _player.stop();
+      _sourcePath = path;
+      final isar = Isar.getInstance();
+      Entry? entry;
+      if (isar != null) {
+        entry = await isar.entrys
+            .where()
+            .filter()
+            .filePathEqualTo(path)
+            .findFirst();
+      }
+      _audioId = entry?.id ?? '';
+      final savedSeconds = entry?.pageNum ?? 0;
+      await _player.setSource(DeviceFileSource(path));
+      final duration = await _player.getDuration() ?? Duration.zero;
+      var position = Duration(seconds: savedSeconds);
+      if (position > duration && duration > Duration.zero) position = duration;
+      if (position > Duration.zero) await _player.seek(position);
+      if (!mounted) return;
       setState(() {
-        widget.progress = 0.0;
+        _duration = duration;
+        _position = position;
       });
-    });
-    audioPlayer.onPositionChanged.listen((position) {
-      setState(() {
-        widget.progress = position.inMilliseconds.toDouble();
-      });
+    } catch (e) {
+      logger.w('Read-along audio could not be loaded: $e');
+    }
+  }
+
+  Future<void> _savePosition() async {
+    if (_audioId.isEmpty) return;
+    final isar = Isar.getInstance();
+    if (isar == null) return;
+    final entry = await isar.entrys.where().idEqualTo(_audioId).findFirst();
+    if (entry == null) return;
+    entry.pageNum = _position.inSeconds;
+    await isar.writeTxn(() async {
+      await isar.entrys.put(entry);
     });
   }
 
-  void onPlayPausePressed() async {
-    if (widget.isPlaying) {
-      await pauseAudio();
+  Future<void> _toggle() async {
+    if (_isPlaying) {
+      await _player.pause();
+      await _savePosition();
     } else {
-      await playAudio(widget.audioPath, audioPosition);
+      if (_sourcePath.isEmpty) return;
+      await _player.resume();
     }
   }
 
-  void onSliderChanged(double value) {
-    setState(() {
-      widget.progress = value;
-    });
+  Future<void> _seek(double milliseconds) async {
+    final target = Duration(milliseconds: milliseconds.round());
+    await _player.seek(target);
+    if (mounted) setState(() => _position = target);
   }
 
-  void onSliderChangeEnd(double value) async {
-    await audioPlayer.seek(Duration(milliseconds: value.toInt()));
-    await audioPlayer.resume();
+  String _fmt(Duration d) {
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return d.inHours > 0 ? '${d.inHours}:$m:$s' : '$m:$s';
   }
 
-  Future<void> playAudio(String audioPath, Duration position) async {
-    logger.d('audioPath: $audioPath');
-    await audioPlayer.play(DeviceFileSource(audioPath), position: position);
-    await audioPlayer.seek(position);
-    FlutterBackgroundService().invoke("setAsForeground");
-    duration = await audioPlayer.getDuration() ?? const Duration();
-    setState(() {
-      widget.isPlaying = true;
-    });
-
-    audioPlayer.onPositionChanged.listen((Duration newPosition) {
-      setState(() {
-        audioPosition = newPosition;
-      });
-    });
-  }
-
-  Future<void> pauseAudio() async {
-    await savePosition();
-    await audioPlayer.pause();
-    FlutterBackgroundService().invoke("setAsBackground");
-    setState(() {
-      widget.isPlaying = false;
-    });
-  }
-
-  Future<void> stopAudio() async {
-    await savePosition();
-    await audioPlayer.stop();
-    FlutterBackgroundService().invoke("setAsBackground");
-    setState(() {
-      widget.isPlaying = false;
-    });
-  }
-
-  Future<void> savePosition() async {
-    Isar? isar = Isar.getInstance();
-    if (isar != null) {
-      var entry =
-          await isar.entrys.where().filter().idEqualTo(audioId).findFirst();
-      if (entry != null) {
-        await isar.writeTxn(() async {
-          entry.pageNum = audioPosition.inSeconds;
-          isar.entrys.put(entry);
-        });
-        logger.d('saved position: ${entry.pageNum}');
-      }
+  @override
+  void dispose() {
+    _timer?.cancel();
+    for (final sub in _subscriptions) {
+      sub.cancel();
     }
-  }
-
-  Future<void> getAudioId(String audioPath) async {
-    Isar? isar = Isar.getInstance();
-    if (isar != null) {
-      var entry = await isar.entrys
-          .where()
-          .filter()
-          .filePathEqualTo(audioPath)
-          .findFirst();
-      if (entry != null) {
-        setState(() {
-          audioId = entry.id;
-          widget.progress = entry.pageNum.toDouble();
-        });
-      }
-    }
-  }
-
-  void showPlaybackSpeedDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        double localPlaybackSpeed = playbackSpeed;
-
-        return AlertDialog(
-          titlePadding: EdgeInsets.zero, // Remove default title padding
-          title: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const SizedBox(width: 48),
-                Text(
-                  AppLocalizations.of(context)?.playbackSpeed ??
-                      'Playback Speed',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    Navigator.of(context).pop(); // Close the dialog
-                  },
-                ),
-                // reset playback speed to 1.0
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  onPressed: () {
-                    setState(() {
-                      localPlaybackSpeed = 1.0;
-                      playbackSpeed = 1.0;
-                    });
-                    audioPlayer.setPlaybackRate(localPlaybackSpeed);
-                  },
-                ),
-              ],
-            ),
-          ),
-          content: StatefulBuilder(
-            builder: (BuildContext context, StateSetter setState) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    children: [
-                      Slider(
-                        value: localPlaybackSpeed,
-                        onChanged: (double value) {
-                          setState(() {
-                            localPlaybackSpeed = value;
-                            playbackSpeed = value;
-                          });
-                          audioPlayer.setPlaybackRate(localPlaybackSpeed);
-                        },
-                        min: 0.25,
-                        max: 4.0,
-                        divisions: 15,
-                      ),
-                      Positioned(
-                        top: -3, // Adjust the position of the labels
-                        left: 0,
-                        right: 0,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                NumberFormat.decimalPattern(
-                                        AppLocalizations.of(context)
-                                                ?.localeName ??
-                                            'en')
-                                    .format(0.25),
-                              ),
-                              Text(
-                                NumberFormat.decimalPattern(
-                                        AppLocalizations.of(context)
-                                                ?.localeName ??
-                                            'en')
-                                    .format(1),
-                              ),
-                              Text(
-                                NumberFormat.decimalPattern(
-                                        AppLocalizations.of(context)
-                                                ?.localeName ??
-                                            'en')
-                                    .format(2),
-                              ),
-                              Text(
-                                NumberFormat.decimalPattern(
-                                        AppLocalizations.of(context)
-                                                ?.localeName ??
-                                            'en')
-                                    .format(3),
-                              ),
-                              Text(
-                                NumberFormat.decimalPattern(
-                                        AppLocalizations.of(context)
-                                                ?.localeName ??
-                                            'en')
-                                    .format(4),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '${AppLocalizations.of(context)?.currentSpeed ?? 'Current Speed'}: ${localPlaybackSpeed.toStringAsFixed(2)} ${AppLocalizations.of(context)?.speedMultiplier ?? 'x'}',
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
-    );
+    _savePosition();
+    _player.stop();
+    _player.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final max = _duration.inMilliseconds > 0
+        ? _duration.inMilliseconds.toDouble()
+        : 1.0;
+    final value = _position.inMilliseconds.clamp(0, max.round()).toDouble();
     return Container(
-      // margin on top and bottom
       margin: const EdgeInsets.symmetric(vertical: 5),
+      padding: const EdgeInsets.symmetric(horizontal: 6),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(80),
-        border: Border.all(
-          color: Theme.of(context).secondaryHeaderColor,
-        ),
+        borderRadius: BorderRadius.circular(40),
+        border: Border.all(color: theme.dividerTheme.color ?? Colors.grey),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
-        children: [
-          IconButton(
-            padding: EdgeInsets.zero,
-            icon: Icon(
-              widget.isPlaying ? Icons.pause : Icons.play_arrow,
-            ),
-            onPressed: onPlayPausePressed,
-          ),
-          Container(
-            margin: EdgeInsets.zero,
-            padding: EdgeInsets.zero,
-            width: MediaQuery.of(context).size.width * 0.3,
-            child: Slider(
-              value: widget.progress,
-              onChanged: onSliderChanged,
-              onChangeEnd: onSliderChangeEnd,
-              min: 0.0,
-              max: duration.inMilliseconds.toDouble(),
-            ),
-          ),
-          IconButton(
-            padding: EdgeInsets.zero,
-            icon: const Icon(Icons.audiotrack),
-            onPressed: widget.onAudioPickerPressed,
-          ),
-          IconButton(
-            icon: const Icon(Icons.speed),
-            onPressed: () {
-              showPlaybackSpeedDialog(context);
-            },
-          ),
-        ],
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final showSlider = constraints.maxWidth > 420;
+          return Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              IconButton(
+                tooltip: _isPlaying ? 'Pause' : 'Play',
+                padding: EdgeInsets.zero,
+                icon: Icon(_isPlaying ? Icons.pause : Icons.play_arrow),
+                onPressed: _toggle,
+              ),
+              if (showSlider)
+                Expanded(
+                  child: Slider(
+                    value: value,
+                    max: max,
+                    onChanged: _duration.inMilliseconds > 0
+                        ? (v) => setState(
+                            () => _position = Duration(milliseconds: v.round()))
+                        : null,
+                    onChangeEnd: _seek,
+                  ),
+                )
+              else
+                const SizedBox(width: 4),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  '${_fmt(_position)} / ${_fmt(_duration)}',
+                  style: theme.textTheme.labelSmall,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Choose audio file',
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.audiotrack),
+                onPressed: widget.onAudioPickerPressed,
+              ),
+              PopupMenuButton<double>(
+                tooltip: 'Playback speed',
+                initialValue: _speed,
+                onSelected: (speed) async {
+                  setState(() => _speed = speed);
+                  await _player.setPlaybackRate(speed);
+                },
+                itemBuilder: (context) => [
+                  for (final speed in const [0.75, 1.0, 1.25, 1.5, 1.75, 2.0])
+                    PopupMenuItem(value: speed, child: Text('${speed}x')),
+                ],
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 6),
+                  child: Text('${_speed}x',
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
+          );
+        },
       ),
     );
   }

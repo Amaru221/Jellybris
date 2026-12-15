@@ -1,147 +1,221 @@
-<h1 align="center">JellyBook</h1>
-<h3 align="center">A book and comic reader for Jellyfin</h3>
-<div class="badges" align="center">
-  <a href="https://hosted.weblate.org/engage/JellyBook/">
-    <img src="https://hosted.weblate.org/widgets/JellyBook/-/jellybook-app/svg-badge.svg" alt="Translation status" />
-  </a>
-  <img alt="GitHub" src="https://img.shields.io/github/license/Kara-Zor-El/JellyBook">
-  <img alt="GitHub release (latest by date including pre-releases)" src="https://img.shields.io/github/v/release/Kara-Zor-El/JellyBook?include_prereleases">
-<a href="https://apt.izzysoft.de/fdroid/index/apk/com.KaraWilson.JellyBook/">
-    <img alt="IzzyOnDroid" src="https://img.shields.io/endpoint?url=https://apt.izzysoft.de/fdroid/api/v1/shield/com.KaraWilson.JellyBook" />
-  </a>
-</div>
-<p align="center">
-  <img src='./assets/images/Logo.png' width='30%' height='30%' />
-</p>
+# JellyBook para Windows
 
-<p align="center">
-  Hi, this is a passion project I am working on.
-  Its an app that's meant to allow you to read ebooks, comics, and listen to audiobooks from your Jellyfin server.
-</p>
+Adaptación nativa para Windows de [JellyBook](https://github.com/JellyBookOrg/JellyBook): la misma idea (conectarse a tu servidor Jellyfin con tus credenciales y leer/escuchar tu biblioteca de libros, cómics, PDFs y audiolibros), con una interfaz y experiencia de escritorio pensadas para Windows.
 
-<h1>Table of Contents</h1>
+> Proyecto basado en el código MIT de JellyBookOrg/JellyBook. El logo, los textos originales y el diseño base pertenecen a sus autores. Esta adaptación añade la plataforma Windows, mejoras de escritorio y correcciones específicas para rutas, descargas y lectores.
 
-   * [⚡ Installation:](#zap-installation)
-   * [📷 Screenshots (and videos):](#camera-screenshots-and-videos)
-   * [📁 File formats:](#file_folder-file-formats)
-      * [🎵 Audiobook formats:](#musical_note-audiobook-formats)
-   * [ Currently Unsupported Filetypes ](#-currently-unsupported-filetypes-)
-   * [ Currently Unsupported Audiobooks Filetypes ](#-currently-unsupported-audiobooks-filetypes-)
-   * [🚧 Todo:](#construction-todo)
-   * [📞 Contact Me](#telephone_receiver-contact-me)
-   * [⚙️ Contributing:](#️-contributing)
-   * [📚 Translating:](#-translating)
-   * [🎉 Special Thanks:](#-special-thanks)
-   * [🤔 Why is Development so Slow?](#-why-is-development-so-slow)
+---
 
-## :zap: Installation:
-| Platform | Link |
-| :------: | :--: |
-| **iOS** | <a href="https://testflight.apple.com/join/lEXKY4Dl"><img width='180' alt='Download on TestFlight' src='assets/githubImages/testflight-badge.png'/></a><p>For now, I do not have a developer license so this will not work, please sideload the IPA file</p> |
-| **Google Play and Galaxy Store** | Download the latest release for your current platform from the releases. It will at some point be added to the Google Play store and may be added to the Galaxy Store |
-| **F-Droid** | <a href="https://apt.izzysoft.de/fdroid/index/apk/com.KaraWilson.JellyBook/"><img width='180' alt='Get it on IzzyOnDroid' src='assets/githubImages/IzzyOnDroid.png'/></a> |
-| **Other Platforms** | If you would like to see this app on your platform, please open an issue and I will see what I can do. |
+## ✨ Qué incluye
 
-> [!NOTE]
-> Any distribution platforms listed above I consider official and trusted. Any sources not listed above are not official and may contain malware and are to be used at your own risk.
+### Funcionalidad de JellyBook
 
-</br>
+- Inicio de sesión contra Jellyfin (URL, usuario y contraseña) y sesión recordada.
+- Biblioteca con colecciones y rejilla de libros, cómics y audiolibros.
+- Búsqueda difusa en la biblioteca.
+- Ficha de cada libro: portada, sinopsis Markdown, etiquetas, valoración, créditos, favoritos, marcar como leído y edición de metadatos.
+- Descarga local para leer sin conexión y pantalla de **Descargas**.
+- Lector de **PDF**, **EPUB**, cómics **CBZ/ZIP** y **CBR/RAR**.
+- Reproductor de **audiolibros** con velocidad de reproducción y reanudación.
+- Audio opcional de acompañamiento mientras lees un cómic, PDF o EPUB.
+- Progreso de lectura guardado en local y sincronizado con Jellyfin.
+- Lector offline, temas (Sistema, Claro, Oscuro, AMOLED), idioma y dirección de lectura.
+- Traducciones de la app original (incluido español).
 
-## :camera: Screenshots (and videos):
-<details>
-<summary>Click to expand</summary>
+### Adaptación a Windows
 
-[![ JellyBook demo video](./assets/githubimages/screenshots/JellyBookDemo.mov)](./assets/githubImages/demos/JellyBookDemo.mov)
+- **Aplicación de escritorio nativa** (Flutter + C++), no un envoltorio web.
+- **Barra lateral de navegación** con accesos a Biblioteca, Descargas, Continuar leyendo y Configuración.
+- **Atajos de teclado** en toda la app y en los lectores.
+- **Rejilla responsive** que se adapta al tamaño de la ventana.
+- **Ratón**: arrastrar páginas, rueda, clic en los laterales para pasar página, zoom en cómics.
+- **Pantalla completa (F11)** y tamaño mínimo de ventana.
+- **Rutas de Windows**: base de datos y logs en `%APPDATA%`, biblioteca de descargas configurable (por defecto `Documentos\JellyBook`).
+- **Descargas en streaming** a disco (sin cargar el archivo entero en memoria), con progreso, cancelación y reintento.
+- **Extracción CBR/RAR incluida**: se empaqueta 7-Zip (`7z.exe` + `7z.dll`) dentro de la app; no hace falta instalar WinRAR ni 7-Zip.
+- **Correcciones de compatibilidad**: llamadas Android/iOS protegidas, extracción segura frente a *zip-slip*, nombres de archivo válidos en Windows (Unicode, nombres reservados, longitud), detección de extensiones, eliminación completa de descargas y varios errores de la versión original.
+- **Tema e idioma del sistema** respetados por defecto.
 
+---
 
-| Screen | Images (Phone) | Images (Tablet) |
-| :---------------: | :--------------------: | :---------: |
-| Library Screen | <img src='./assets/githubImages/screenshots/Phone/LibraryView.png' height='600'> | <img src='./assets/githubImages/screenshots/Tablet/LibraryView.png' height='600'> |
-| Collection Screen | <img src='./assets/githubImages/screenshots/Phone/CollectionScreenView.png' height='600'> | <img src='./assets/githubImages/screenshots/Tablet/CollectionScreenView.png' height='600'> |
-| Book Info Screen | <img src='./assets/githubImages/screenshots/Phone/InfoScreenView.png' height='600'> | <img src='./assets/githubImages/screenshots/Tablet/InfoScreenView.png' height='600'> |
-| Search Screen | <img src='./assets/githubImages/screenshots/Phone/SearchScreenView.png' height='600'> | <img src='./assets/githubImages/screenshots/Tablet/SearchScreenView.png' height='600'> |
+## 📦 Instalación
 
+### Opción A: instalador portable (recomendado)
 
-</details>
+1. Descarga `dist/JellyBook-Windows-x64.zip` y descomprímelo.
+2. Ejecuta `Install-JellyBook.ps1` (clic derecho → *Ejecutar con PowerShell*). Instala la app en `%LOCALAPPDATA%\Programs\JellyBook` y crea accesos directos en el menú Inicio y en el Escritorio.
+3. Abre **JellyBook** desde el menú Inicio.
 
-## :file_folder: File formats:
-| Format | Known Issues / Planned Features | Specification(s) |
-| :----- | :---------- | :------------ |
-| `.cbr` & `.rar` | <ul><li>**CBR is a proprietary file format so is not necessarily encouraged.**</li><li>CBR files don't support streaming yet.</li><li>The library is using deprecated functions.</li><li>The view for them currently does not show a progress indicator.</li></ul> | <ul><li>[CBR/RAR](https://www.rarlab.com/technote.htm)</li></ul> |
-| `.cbz` & `.zip` | <ul><li>The view for them currently does not show a progress indicator. | <ul><li>[CBZ/ZIP](http://www.idea2ic.com/File_Formats/ZIP%20File%20Format%20Specification.pdf)</li></ul> |
-| `.pdf` | <ul><li>Sometimes throws an error that the content isn't downloaded even when it is.</li><li>Only supports horizontal scrolling currently.</li><li>No progress bar currently.</li></ul> | <ul><li>[ISO 32000-1:2008(en)](https://www.iso.org/obp/ui/#iso:std:iso:32000:-1:ed-1:v1:en)</li><li>[ISO 32000-2:2020(en)](https://www.iso.org/obp/ui/#iso:std:iso:32000:-2:ed-2:v1:en)</li></ul> | 
-| `.epub` | <ul><li>Image support is not the greatest.</li><li>No horizontal support yet.</li><li>Just not in a state where I'd consider the support proper.</li></ul> | <ul><li>[EPUB 3.2](https://www.w3.org/publishing/epub3/epub-spec.html) |
-### :musical_note: Audiobook formats:
-- Currently, the app supports the following formats:
-  - `flac`
-  - `mpga`
-  - `mp3`
-  - `m3u`
-  - `m3u8`
-  - `m4a`
-  - `m4b`
-  - `wav`
-</br>
+Si PowerShell bloquea el script por la política de ejecución:
 
+```powershell
+powershell -ExecutionPolicy Bypass -File .\Install-JellyBook.ps1
+```
 
-> Note: this is partially due to the fact that [Jellyfin Bookshelf Plugin](https://github.com/jellyfin/jellyfin-plugin-bookshelf) only currently supports `epub`, `mobi`, `pdf`, `cbz`, and `cbr` for books and `mp3`, `m4a`, `m4b`, and `flac` for audiobooks. I am unsure if other formats can be added here until the plugin is updated.
+### Opción B: portable
 
-| <h2> Currently Unsupported Filetypes </h2> |
-| :-- |
-| <ul><li>`.cbt`/`.tar`<li>`.cba`/`.ACE`</li><li>`.cb7`/`.7z`</li><li>`tar.gz`</li><li>`.WebP`</li><li>`.gif`</li><li>`.lrf`/`.lrx`</li><li>`.djvu`</li><li>`.pdb`</li><li>`.fb2`</li><li>`.ibooks`</li><li>`.azw`/`.azw3`/`.kf8`/`.kfx`</li><li>`.pcf`/`.mobi`</li><li>`.opf`</li><li>`.txt`</li><li>`.oxps`/`.xps`</li></ul> |
-| <h2> Currently Unsupported Audiobooks Filetypes </h2> |
-| <ul><li>`.aax`</li><li>`.aac`</li><li>`.ogg`</li></ul>
+Ejecuta directamente `jellybook.exe` desde la carpeta descomprimida. La carpeta `data` y las DLL deben permanecer junto al `.exe`.
 
-## :construction: Todo:
- - [ ] A more consistent experience between all book formats
- - [ ] Redesign several screens to give them a more cross-platform and polished feel
- - [ ] Multiple server support
- - [ ] For the download completed screen I want to add a image or GIF of a jellyfish reading a book (credit to thornbill on the Matrix server for that idea)
- - [ ] UI overhaul in several areas of the app (will keep current as options for those who want it)
-    - Part of the current issue is that it looks like an Android app made in Flutter; although it is made in Flutter, I want it to have a more cross-platform feel to it
-    - I also want to make it more visually appealing (I am a programmer, not a designer and would love some help with this)
- - [ ] Background download
- - [ ] Publish to several stores
- - [ ] Proper code documentation
- - [ ] Proper testing (unit, integration, and widget... I have very little experience with this)
- - [ ] Full code restructuring and refactoring
- - [ ] Use [Tentacle](https://github.com/jmshrv/finamp/discussions/480) as new API client (must work on this first)
- - [X] Add a proper page on IzzyOnDroid using fastlane (see [here](https://github.com/JellyBookOrg/JellyBook/issues/107#issuecomment-1714632725))
- - [ ] Add dynamic loading of books on library view to prevent slowdowns
- - [X] Allow user to edit metadata of books (both locally and on the server)
- - [X] Vertical scrolling
- - [X] Audiobooks
- - [X] Allow local caching of current files while viewing collection when offline (proper offline support)
- - [X] Remember user support
- - [X] Settings page
+> La build no está firmada con un certificado de código, así que SmartScreen puede mostrar un aviso la primera vez (*Más información → Ejecutar de todas formas*).
 
-## :telephone_receiver: Contact Me
- - Discord: `kmp3e`
- - Matrix: `@kmp3e:matrix.org`
- - Email: mailto:kara.wilson.2005.08@gmail.com
- - Feel free to submit an issue on GitHub
- 
-## ⚙️ Contributing:
- - [Check out our wiki here](https://github.com/Kara-Zor-El/JellyBook/wiki)
- - [Check out our Weblate instance to help translate](https://hosted.weblate.org/projects/JellyBook/jellybook-app/)
- - Add features mentioned in [Todo](JellyBook#construction-todo)
- - Take a look at the project page to see planned features
- - Take a look at the sponsors sections and help sponsor this project :)
+### Desinstalar
 
-## 📚 Translating:
+Ejecuta `Uninstall-JellyBook.ps1` desde la carpeta de instalación (o desde el paquete descomprimido). Elimina la app y los accesos directos; tus libros descargados en `Documentos\JellyBook` no se borran.
 
-<a href="https://hosted.weblate.org/engage/JellyBook/">
-  <img src="https://hosted.weblate.org/widgets/JellyBook/-/jellybook-app/multi-auto.svg" alt="Translation status" align="center"/>
-</a>
+---
 
+## 🚀 Primeros pasos
 
-## 🎉 Special Thanks:
- - Thank you to [u/anekdotos](https://reddit.com/u/anekdotos) on Reddit for donating to the project so it could be published on iOS
- - Thank you to Weblate for hosting translation
- - Thank you to IzzyOnDroid for packaging and hosting the app on their repo
- - Thank you to [Sentry](https://sentry.io) for providing error tracking (with their open source plan)
- - And of course, thank you to all the contributors and users of the app
+1. **Conectar**: escribe la URL de tu servidor Jellyfin, por ejemplo `http://192.168.1.20:8096` o `https://jellyfin.midominio.com`. Si omites `http://`, la app lo añade.
+2. Tu biblioteca debe ser de tipo **Libros** en Jellyfin (la que crea el plugin [Jellyfin Bookshelf](https://github.com/jellyfin/jellyfin-plugin-bookshelf) con tipo de colección *Books*).
+3. Pulsa un libro para ver su ficha y elige **Descargar**. Cuando termine, el botón cambia a **Leer**/**Escuchar**.
+4. Los libros descargados aparecen en **Descargas** y **Continuar leyendo**, y siguen disponibles sin conexión.
 
-## 🤔 Why is Development so Slow?
-- I am a full time student and work part time. I recently had midterms come up which caused me to have to slow down on my working on this project. This project is really fun to work on for me but that being said, without making any money from it or receiving any donations my ability to work on this project is hindered. This is since I do need money to help pay for my education and living expenses. I would really love to be able to work on open source full time but unfortunately that is not possible at this current time to work on it like how I was previously.
-- That all being said, I do also have a tendency to burn out a lot when going at the rate I was going when I started this project so have tried to slow down to a pace where I'm ensuring I don't burn out and slowly over time plan to increase my frequency of working on this project to a place more close to where it was previously.
+### Formatos
+
+| Formato | Lector | Notas |
+| --- | --- | --- |
+| `.pdf` | PDFium (`pdfx`) | Navegación por teclado, deslizador, progreso |
+| `.epub` | `jellybook_epub_view` | Índice lateral, enlaces externos, progreso por CFI |
+| `.cbz`, `.zip` | Visor de imágenes | Extracción Dart segura, zoom y audio opcional |
+| `.cbr`, `.rar` | Visor de imágenes | Extracción con 7-Zip incluido en la app |
+| `.mp3`, `.m4a`, `.m4b`, `.flac`, `.wav` | Reproductor de audio | Velocidad, ±30 s, reanudación |
+| `.mobi`, `.azw3`, `.kpf`, `.cbt`, `.cb7` | — | No soportados (igual que JellyBook original) |
+
+La disponibilidad real de cada formato de audio depende de tu servidor Jellyfin y del decodificador de Windows.
+
+---
+
+## ⌨️ Atajos de teclado
+
+### Aplicación
+
+| Atajo | Acción |
+| --- | --- |
+| `Ctrl + K` | Abrir búsqueda |
+| `Ctrl + 1` … `Ctrl + 4` | Biblioteca, Descargas, Continuar leyendo, Configuración |
+| `F11` | Alternar pantalla completa (también botón en la barra lateral) |
+
+### Lector de cómics (CBZ/CBR)
+
+| Atajo / ratón | Acción |
+| --- | --- |
+| `←` / `→` (o `A`/`D` según dirección) | Página anterior / siguiente |
+| `↑` / `↓`, `Av Pág` / `Re Pág`, `Espacio` | Navegar |
+| `Inicio` / `Fin` | Primera / última página |
+| `+` / `-` / `0` | Zoom + / Zoom − / Ajustar |
+| Clic en los laterales, rueda o arrastrar | Pasar página |
+| `F11` | Pantalla completa |
+| Botón de nota musical | Elegir audio de fondo |
+
+### Lector de PDF
+
+| Atajo | Acción |
+| --- | --- |
+| `←` / `→`, `Re Pág` / `Av Pág`, `Espacio` | Página anterior / siguiente |
+| `Inicio` / `Fin` | Primera / última página |
+| `F11` | Pantalla completa |
+
+### Audiolibros
+
+| Atajo | Acción |
+| --- | --- |
+| `Espacio` | Reproducir / pausar |
+| `←` / `→` | Retroceder / avanzar 15 s |
+| `F11` | Pantalla completa |
+
+---
+
+## 🗂️ Dónde se guardan los datos
+
+| Dato | Ubicación |
+| --- | --- |
+| Base de datos, logs, preferencias | `%APPDATA%\JellyBook\JellyBook\` (build Release) |
+| Biblioteca descargada | `Documentos\JellyBook\` por defecto; cambiable en **Configuración → Biblioteca → Cambiar carpeta** |
+| Credenciales | Almacén seguro de Windows (`flutter_secure_storage`) y preferencias locales para la sesión |
+
+Cambiar la carpeta de biblioteca no mueve las descargas existentes; solo afecta a las nuevas.
+
+---
+
+## 🛠️ Compilar desde el código
+
+Requisitos:
+
+- Windows 10/11 x64.
+- [Flutter](https://docs.flutter.dev/get-started/install/windows) 3.50 o superior (Dart 3.14+).
+- Visual Studio 2022/2026 con la carga de trabajo **Desarrollo para escritorio con C++**.
+- Soporte de enlaces simbólicos para plugins (Activar **Modo para desarrolladores** en Windows, o ejecutar la terminal como administrador).
+
+```powershell
+git clone --recurse-submodules <este-repositorio> JellyBookW
+cd JellyBookW
+flutter pub get
+flutter test
+flutter build windows --release
+```
+
+El ejecutable queda en `build\windows\x64\runner\Release\jellybook.exe`.
+
+Para generar el paquete distribuible (carpeta + ZIP en `dist/`):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
+```
+
+### Estructura relevante
+
+```
+lib/
+  main.dart                         Arranque, ventana, proveedores, tema/idioma
+  screens/homeScreen.dart           Barra lateral de escritorio + navegación móvil
+  screens/loginScreen.dart          Login responsive
+  screens/MainScreens/              Biblioteca, Búsqueda, Descargas, Continuar, Ajustes
+  screens/infoScreen.dart           Ficha del libro y acciones
+  screens/downloaderScreen.dart     Descarga en streaming + extracción
+  screens/readingScreens/           PDF, EPUB, CBZ/CBR y audiolibros
+  services/archive_extractor.dart   ZIP (Dart) y RAR (7-Zip integrado / unrar en móvil)
+  utils/app_paths.dart              Rutas, nombres seguros, URL, orden natural
+  utils/background_service_compat.dart  Compatibilidad de plugin solo-móvil
+  utils/scroll_behavior.dart        Arrastre con ratón en escritorio
+windows/
+  runner/                           Runner C++ (icono, metadatos, versión)
+  tools/                            7z.exe + 7z.dll + licencia (extracción RAR)
+scripts/                            Empaquetado e instalación
+test/                               Pruebas unitarias y widget
+```
+
+---
+
+## ✅ Estado de pruebas
+
+- `flutter analyze lib`: sin errores de compilación.
+- `flutter test`: **11 pruebas superadas**:
+  - Saneamiento de nombres de archivo, rutas, URL, orden natural y seguridad *zip-slip*.
+  - Extracción ZIP y extracción RAR/CBR con el 7-Zip del sistema/empaquetado.
+  - Renderizado del lector EPUB con un EPUB real de Project Gutenberg.
+- Pruebas manuales de extremo a extremo contra un servidor local compatible con la API de Jellyfin 10.11 (mock):
+  - Login y sesión recordada.
+  - Carga de biblioteca, colecciones, portadas, búsqueda y ficha.
+  - Descarga de PDF, CBZ, CBR y EPUB; extracción y estado offline.
+  - Lectura de PDF con teclado y sincronización de progreso.
+  - Lectura de CBZ/CBR con teclado, deslizador y zoom.
+  - Favoritos, marcar como leído y persistencia.
+
+### Limitaciones conocidas
+
+- No se ha probado contra una instancia real de Jellyfin en esta máquina; la capa de red es la de JellyBook/Tentacle y se ha validado con un mock fiel de la API. Si tu servidor devuelve datos con campos opcionales ausentes, avísame.
+- El reproductor de audiolibros está implementado y compila, pero la reproducción real de audio no se validó de extremo a extremo en esta máquina.
+- Una sola cuenta/servidor a la vez (limitación heredada de JellyBook).
+- El instalador es portable + script de PowerShell; no hay MSIX firmado.
+- El lector PDF no tiene zoom (limitación de `pdfx`); el de cómics sí.
+- La edición de metadatos y la subida de portada dependen de los permisos del usuario en Jellyfin.
+
+---
+
+## 📄 Licencia y créditos
+
+- Código original: [JellyBookOrg/JellyBook](https://github.com/JellyBookOrg/JellyBook), MIT, por Kara Wilson y colaboradores.
+- Esta adaptación a Windows: MIT (ver `LICENSE.md`).
+- 7-Zip: LGPL-2.1+ con la restricción unRAR; licencia incluida en `data\tools\7z-License.txt`.
+- Flutter, Tentacle, `pdfx`, `audioplayers`, `jellybook_epub_view`, Isar y el resto de dependencias mantienen sus licencias respectivas (ver `THIRD_PARTY_NOTICES.md` y la página de licencias dentro de la app).

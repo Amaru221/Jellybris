@@ -67,29 +67,34 @@ Future<(List<Entry>, List<Folder>)> getServerCategories({
 
   logger.d("got response");
   logger.d(response?.statusCode.toString());
-  final data = response.data.items
+  if (response == null || response.data == null) {
+    if (foldersTemp.isNotEmpty) {
+      return (booksTemp, foldersTemp);
+    }
+    throw Exception(
+        'Could not reach the Jellyfin server. Check that it is running and try again.');
+  }
+  final data = (response.data!.items ?? [])
       .where((element) => element.collectionType == CollectionType.books)
       .toList();
 
   bool hasComics = true;
   if (hasComics) {
-    String comicsId = '';
-    String etag = '';
     List<String> categories = [];
     // add all data['Items'] to categories
     data.forEach((element) {
-      categories.add(element.name);
+      categories.add(element.name ?? '');
     });
 
     List<Entry> comics = [];
     List<String> comicsIds = [];
     logger.d("selected: " + categories.toString());
-    data.forEach((element) {
-      comicsId = element.id;
-      comicsIds.add(comicsId);
-      etag = element.etag;
-      // comicsArray.add(getComics(comicsId, etag));
-    });
+    for (final element in data) {
+      final id = element.id;
+      if (id != null && id.isNotEmpty) {
+        comicsIds.add(id);
+      }
+    }
     for (int i = 0; i < comicsIds.length; i++) {
       // turn List<Entry> into Iterable<Entry>
       await getComics(comicsIds[i]);
@@ -131,13 +136,7 @@ Future<(List<Entry>, List<Folder>)> getServerCategories({
     await CreateFolders.getFolders(categoriesList);
     List<Folder> folders = await isar.folders.where().findAll();
 
-    // for (int i = 0; i < comics.length; i++) {
-    //   logger.d("${comics[i].title} : ${comics[i].isarId}");
-    // }
-
-    // first 50 comics
-    comics = comics.take(50).toList();
-
+    // Return the full list; the library grid pages through it lazily.
     return (comics, folders);
   }
 }

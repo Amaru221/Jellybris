@@ -1,284 +1,226 @@
-// The purpose of this file is to have a screen with all the downloaded books with easy access to delete them
+﻿// Downloaded books: read offline, inspect, or delete from disk.
+
+import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:jellybook/screens/collectionScreen.dart';
-import 'package:jellybook/screens/infoScreen.dart';
 import 'package:isar/isar.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:auto_size_text/auto_size_text.dart';
-import 'package:jellybook/widgets/roundedImageWithShadow.dart';
-import 'package:jellybook/providers/fixRichText.dart';
-import 'package:flutter_star/flutter_star.dart';
-import 'package:fancy_shimmer_image/fancy_shimmer_image.dart';
 import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybook/models/entry.dart';
+import 'package:jellybook/providers/deleteComic.dart';
+import 'package:jellybook/screens/infoScreen.dart';
+import 'package:jellybook/utils/app_paths.dart';
+import 'package:jellybook/widgets/roundedImageWithShadow.dart';
 
 class DownloadsScreen extends StatefulWidget {
+  const DownloadsScreen({super.key});
+
   @override
-  _DownloadsScreenState createState() => _DownloadsScreenState();
+  State<DownloadsScreen> createState() => _DownloadsScreenState();
 }
 
 class _DownloadsScreenState extends State<DownloadsScreen> {
-  Future<List<Entry>> getEntries() async {
-    final isar = Isar.getInstance();
-    final entryList =
-        await isar!.entrys.where().filter().downloadedEqualTo(true).findAll();
-    return entryList;
+  Future<List<Entry>>? _entriesFuture;
+  String _libraryPath = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _reload();
   }
 
-  Future<List<Entry>> get entries async {
-    return await getEntries();
+  void _reload() {
+    setState(() {
+      _entriesFuture = _load();
+    });
+  }
+
+  Future<List<Entry>> _load() async {
+    _libraryPath = await resolveLibraryDirectory();
+    final isar = Isar.getInstance();
+    if (isar == null) return [];
+    final list =
+        await isar.entrys.where().filter().downloadedEqualTo(true).findAll();
+    list.sort((a, b) => a.title.toLowerCase().compareTo(b.title.toLowerCase()));
+    return list;
+  }
+
+  Future<void> _openLibraryFolder() async {
+    final path = _libraryPath.isNotEmpty
+        ? _libraryPath
+        : await resolveLibraryDirectory();
+    await Directory(path).create(recursive: true);
+    try {
+      if (Platform.isWindows) {
+        await Process.start('explorer.exe', [path]);
+      } else if (Platform.isMacOS) {
+        await Process.start('open', [path]);
+      } else {
+        await Process.start('xdg-open', [path]);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open folder: $e')),
+      );
+    }
+  }
+
+  Future<void> _delete(Entry entry) async {
+    final deleted = await deleteComic(entry.id, context);
+    if (deleted && mounted) _reload();
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Downloads'),
+        leading: IconButton(
+          icon: const Icon(Icons.refresh_rounded),
+          tooltip: loc?.refresh ?? 'Refresh',
+          onPressed: _reload,
+        ),
+        title: Text(
+          loc?.downloads ?? 'Downloads',
+          style: const TextStyle(fontWeight: FontWeight.w700),
+        ),
+        actions: [
+          TextButton.icon(
+            onPressed: _openLibraryFolder,
+            icon: const Icon(Icons.folder_open_rounded, size: 19),
+            label: const Text('Open library folder'),
+          ),
+          const SizedBox(width: 8),
+        ],
       ),
-      body: Column(
-        children: <Widget>[
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: Padding(
-              padding: EdgeInsets.only(left: 10),
-              child: Text(
-                AppLocalizations.of(context)?.downloads ?? "Downloads",
-                style: TextStyle(
-                  fontSize: 30,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-          ),
-          // add a divider
-          const SizedBox(height: 5),
-          Divider(
-            height: 10,
-            color: Theme.of(context).brightness == Brightness.dark
-                ? Colors.grey[800]
-                : Colors.grey[400],
-            // color: Theme.of(context).colorScheme.secondary,
-          ),
-
-          const SizedBox(height: 5),
-          FutureBuilder(
-            future: entries,
-            builder: (BuildContext context, AsyncSnapshot snapshot) {
-              if (snapshot.hasData &&
-                  snapshot.data.length > 0 &&
-                  snapshot.connectionState == ConnectionState.done) {
-                return Column(
+      body: FutureBuilder<List<Entry>>(
+        future: _entriesFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return Center(child: Text('${snapshot.error}'));
+          }
+          final entries = snapshot.data ?? [];
+          if (entries.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    ListView.builder(
-                      shrinkWrap: true,
-                      itemCount: snapshot.data.length,
-                      itemBuilder: (BuildContext context, int index) {
-                        return ListTile(
-                          onTap: () {
-                            if (snapshot.data[index].type != EntryType.folder) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => InfoScreen(
-                                    entry: snapshot.data[index],
-                                  ),
-                                ),
-                              );
-                            } else if (snapshot.data[index].type ==
-                                EntryType.folder) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => collectionScreen(
-                                    folderId: snapshot.data[index].id,
-                                    name: snapshot.data[index].title,
-                                    image: snapshot.data[index].imagePath,
-                                    bookIds: snapshot.data[index].bookIds,
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                          trailing: IconButton(
-                            icon: const Icon(Icons.delete),
-                            onPressed: () {
-                              showDialog(
-                                context: context,
-                                builder: (BuildContext context) {
-                                  return AlertDialog(
-                                    title: Text(
-                                        AppLocalizations.of(context)?.delete ??
-                                            "Delete"),
-                                    content: Text(AppLocalizations.of(context)
-                                            ?.deleteConfirm ??
-                                        "Are you sure you want to delete this book/comic?"),
-                                    actions: <Widget>[
-                                      TextButton(
-                                        child: Text(AppLocalizations.of(context)
-                                                ?.cancel ??
-                                            "Cancel"),
-                                        onPressed: () {
-                                          Navigator.of(context).pop();
-                                        },
-                                      ),
-                                      TextButton(
-                                        child: const Text("Delete"),
-                                        onPressed: () {
-                                          final isar = Isar.getInstance();
-                                          isar?.writeTxn(() async {
-                                            await isar.entrys.delete(
-                                                snapshot.data[index].isarId);
-                                          });
-                                          snapshot.data.removeAt(index);
-                                          setState(() {});
-                                          Navigator.of(context).pop();
-                                        },
-                                      ),
-                                    ],
-                                  );
-                                },
-                              );
-                            },
-                          ),
-                          title: Text(snapshot.data[index].title),
-                          leading: SizedBox(
-                            height: MediaQuery.of(context).size.height * 0.3,
-                            child: RoundedImageWithShadow(
-                              imageUrl: snapshot.data[index].imagePath,
-                              radius: 8,
-                            ),
-                          ),
-                          subtitle: Row(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            children: [
-                              if (snapshot.data[index].rating >= 0)
-                                IgnorePointer(
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.start,
-                                    children: [
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                            0, 0, 0, 0),
-                                        child: CustomRating(
-                                          max: 5,
-                                          score:
-                                              snapshot.data[index].rating / 2,
-                                          star: Star(
-                                            fillColor: Color.lerp(
-                                                Colors.red,
-                                                Colors.yellow,
-                                                snapshot.data[index].rating /
-                                                    10)!,
-                                            emptyColor:
-                                                Theme.of(context).brightness ==
-                                                        Brightness.dark
-                                                    ? Colors.grey[800]!
-                                                        .withOpacity(0.5)
-                                                    : Colors.grey[300]!
-                                                        .withOpacity(0.5),
-                                            // emptyColor: Colors.grey.withOpacity(0.5),
-                                          ),
-                                          onRating: (double score) {},
-                                        ),
-                                      ),
-                                      Padding(
-                                        padding: const EdgeInsets.fromLTRB(
-                                            8, 0, 0, 0),
-                                        child: Text(
-                                          "${(snapshot.data[index].rating / 2).toStringAsFixed(2)} / 5.00",
-                                          style: const TextStyle(
-                                            fontStyle: FontStyle.italic,
-                                            fontSize: 15,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              if (snapshot.data[index].rating < 0 &&
-                                  snapshot.data[index].description != '')
-                                Flexible(
-                                  child: RichText(
-                                    text: TextSpan(
-                                      text: fixRichText(
-                                          snapshot.data[index].description),
-                                      style: const TextStyle(
-                                        fontStyle: FontStyle.italic,
-                                        fontSize: 15,
-                                        color: Colors.grey,
-                                      ),
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                    maxLines: 1,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        );
-                      },
+                    Icon(Icons.download_for_offline_outlined,
+                        size: 64, color: theme.colorScheme.onSurfaceVariant),
+                    const SizedBox(height: 14),
+                    Text(
+                      loc?.noBooksFound ?? 'No books have been downloaded yet',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
                     ),
-                    const SizedBox(
-                      height: 10,
+                    const SizedBox(height: 8),
+                    Text(
+                      'Open a book from your library and choose Download to read it offline.',
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ],
-                );
-              } else if (snapshot.hasData &&
-                  snapshot.data.length == 0 &&
-                  snapshot.connectionState == ConnectionState.done) {
-                return Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          AppLocalizations.of(context)?.noBooksFound ??
-                              "No books were found to be downloaded",
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 25,
-                          ),
+                ),
+              ),
+            );
+          }
+          return Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1040),
+              child: ListView.separated(
+                padding: const EdgeInsets.all(22),
+                itemCount: entries.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (context, index) {
+                  final entry = entries[index];
+                  return Card(
+                    clipBehavior: Clip.antiAlias,
+                    child: InkWell(
+                      onTap: () async {
+                        await Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                              builder: (context) => InfoScreen(entry: entry)),
+                        );
+                        if (mounted) _reload();
+                      },
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(
+                          children: [
+                            SizedBox(
+                              width: 58,
+                              child: RoundedImageWithShadow(
+                                imageUrl: entry.imagePath,
+                                radius: 8,
+                              ),
+                            ),
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    entry.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w700),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    [
+                                      entry.type == EntryType.audiobook
+                                          ? 'Audiobook'
+                                          : 'Book',
+                                      if (entry.progress > 0)
+                                        '${entry.progress.toStringAsFixed(0)}% ${entry.type == EntryType.audiobook ? 'listened' : 'read'}',
+                                      if (entry.releaseDate.isNotEmpty &&
+                                          entry.releaseDate != 'null')
+                                        entry.releaseDate,
+                                    ].join('  Â·  '),
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                        color:
+                                            theme.colorScheme.onSurfaceVariant),
+                                  ),
+                                  if (entry.progress > 0) ...[
+                                    const SizedBox(height: 8),
+                                    ClipRRect(
+                                      borderRadius: BorderRadius.circular(4),
+                                      child: LinearProgressIndicator(
+                                        value: (entry.progress / 100)
+                                            .clamp(0.0, 1.0),
+                                        minHeight: 5,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            IconButton(
+                              tooltip: loc?.delete ?? 'Delete download',
+                              icon: const Icon(Icons.delete_outline),
+                              onPressed: () => _delete(entry),
+                            ),
+                          ],
                         ),
-                        SizedBox(
-                          height: 10,
-                        ),
-                        Icon(Icons.sentiment_dissatisfied, size: 100),
-                      ],
+                      ),
                     ),
-                  ),
-                );
-              } else if (snapshot.hasError) {
-                logger.e(snapshot.error.toString());
-                return Expanded(
-                  child: Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text(
-                          AppLocalizations.of(context)?.unknownError ??
-                              "An error has occured",
-                          style: TextStyle(
-                            fontSize: 25,
-                          ),
-                        ),
-                        SizedBox(
-                          height: 10,
-                        ),
-                        Icon(Icons.sentiment_dissatisfied, size: 100),
-                      ],
-                    ),
-                  ),
-                );
-              } else {
-                return const Center(
-                  child: CircularProgressIndicator(),
-                );
-              }
-            },
-          ),
-        ],
+                  );
+                },
+              ),
+            ),
+          );
+        },
       ),
     );
   }

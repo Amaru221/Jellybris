@@ -12,9 +12,7 @@
 .swiftpm/
 migrate_working_dir/
 /macos/
-/windows/
 /web/
-/test/
 
 # IntelliJ related
 *.iml
@@ -37,6 +35,8 @@ migrate_working_dir/
 .pub-cache/
 .pub/
 /build/
+/dist/
+/isar.dll
 
 # Symbolication related
 app.*.symbols

@@ -1,265 +1,317 @@
-// The purpose of this file is to allow the user to read pdf files
+﻿// PDF reader powered by pdfx (PDFium). Desktop-friendly navigation with
+// keyboard shortcuts, page slider and full screen support.
 
-import 'dart:io';
-import 'dart:math';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import 'package:jellybook/screens/downloaderScreen.dart';
-import 'package:jellybook/providers/fileNameFromTitle.dart';
-import 'package:permission_handler/permission_handler.dart';
+import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:pdfx/pdfx.dart';
-import 'package:jellybook/providers/progress.dart';
 import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/variables.dart';
-import 'package:audioplayers/audioplayers.dart';
+import 'package:jellybook/models/entry.dart';
+import 'package:jellybook/providers/updatePagenum.dart';
 import 'package:jellybook/screens/AudioPicker.dart';
-import 'package:flutter_background_service/flutter_background_service.dart';
+import 'package:jellybook/utils/app_paths.dart';
+import 'package:jellybook/variables.dart';
 import 'package:jellybook/widgets/AudioPlayerWidget.dart';
+import 'package:pdfx/pdfx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:window_manager/legacy.dart';
 
 class PdfReader extends StatefulWidget {
   final String comicId;
   final String title;
 
-  PdfReader({
-    required this.comicId,
-    required this.title,
-  });
+  const PdfReader({super.key, required this.comicId, required this.title});
 
-  _PdfReaderState createState() => _PdfReaderState(
-        comicId: comicId,
-        title: title,
-      );
+  @override
+  State<PdfReader> createState() => _PdfReaderState();
 }
 
 class _PdfReaderState extends State<PdfReader> {
-  final String comicId;
-  final String title;
-
-  List<String> chapters = [];
-  String folderName = '';
-  String comicFolder = '';
-  double progress = 0.0;
-  String fileType = '';
-  final isar = Isar.getInstance();
-  // bool _isLoading = true;
-  String path = '';
-  int page = 1;
-  int total = 0;
-
-  String audioPath = '';
-  AudioPlayer audioPlayer = AudioPlayer();
-  bool isPlaying = false;
-  Duration audioPosition = Duration();
-  String audioId = '';
-  // pages
+  PdfController? _controller;
+  bool _loading = true;
+  String? _error;
+  int _page = 1;
   int _totalPages = 0;
-  late PdfController pdfController;
-  late String direction;
+  String _direction = 'ltr';
+  String _audioPath = '';
 
-  _PdfReaderState({
-    required this.comicId,
-    required this.title,
-  });
+  bool get _isVertical => _direction == 'vertical';
+  bool get _isRtl => _direction == 'rtl';
 
-  void setDirection() async {
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    direction = prefs.getString('readingDirection') ?? 'ltr';
-    logger.f("direction: $direction");
-  }
-
-  // first, we want to see if the user has given us permission to access their files
-  // if they have, we want to check if the comic has been downloaded
-  // if it has, we want to get the file extension to determine how to read it
-  // if it hasn't, we want to tell the user to download it first
   @override
   void initState() {
     super.initState();
-    setDirection();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      _direction = (prefs.getString('readingDirection') ?? 'ltr').toLowerCase();
+      final isar = Isar.getInstance();
+      final entry = await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
+      if (entry == null) throw 'This book is not in the local database.';
+      final path = entry.filePath;
+      if (path.isEmpty) throw 'The PDF file path is missing.';
+      _page = entry.pageNum < 1 ? 1 : entry.pageNum;
+      final controller = PdfController(
+        document: PdfDocument.openFile(path),
+        initialPage: _page,
+      );
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+      setState(() {
+        _controller = controller;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
+    }
   }
 
   @override
   void dispose() {
-    // dispose of the pdf controller
-    pdfController.dispose();
-    audioPlayer.dispose();
-    // timer?.cancel();
+    _controller?.dispose();
     super.dispose();
   }
 
-  // get the path to the comic
-  Future<void> getPath() async {
-    // get the entry from the box
-    final entry = await isar!.entrys.where().idEqualTo(comicId).findFirst();
-    // get the path to the comic
-    path = entry!.filePath;
-    logger.d('path: $path');
+  Future<void> _savePage(int page) async {
+    final isar = Isar.getInstance();
+    if (isar == null) return;
+    final entry = await isar.entrys.where().idEqualTo(widget.comicId).findFirst();
+    if (entry == null) return;
+    entry.pageNum = page;
+    if (_totalPages > 0) {
+      entry.progress = (page / _totalPages) * 100;
+    }
+    await isar.writeTxn(() async {
+      await isar.entrys.put(entry);
+    });
+    unawaited(updatePagenum(entry.id, entry.pageNum));
+  }
 
-    // get current page
-    page = entry.pageNum;
+  Future<void> _goTo(int page) async {
+    final controller = _controller;
+    if (controller == null) return;
+    final target = page.clamp(1, _totalPages > 0 ? _totalPages : page);
+    if (target == _page) return;
+    controller.jumpToPage(target);
+  }
 
-    pdfController = PdfController(
-      document: PdfDocument.openFile(path),
-      initialPage: page,
+  void _next() {
+    if (_totalPages == 0 || _page >= _totalPages) return;
+    _controller?.nextPage(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
     );
+  }
+
+  void _previous() {
+    if (_page <= 1) return;
+    _controller?.previousPage(
+      duration: const Duration(milliseconds: 180),
+      curve: Curves.easeOut,
+    );
+  }
+
+  Future<void> _toggleFullscreen() async {
+    if (!isDesktopPlatform) return;
+    final isFull = await windowManager.isFullScreen();
+    await windowManager.setFullScreen(!isFull);
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      _isRtl ? _next() : _previous();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      _isRtl ? _previous() : _next();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown ||
+        key == LogicalKeyboardKey.pageDown ||
+        key == LogicalKeyboardKey.space) {
+      _next();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.pageUp) {
+      _previous();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.home) {
+      _goTo(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.end && _totalPages > 0) {
+      _goTo(_totalPages);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.f11) {
+      _toggleFullscreen();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  Future<void> _onAudioPickerPressed() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (context) => AudioPicker()),
+    );
+    if (result != null && mounted) setState(() => _audioPath = result);
   }
 
   @override
   Widget build(BuildContext context) {
-    // await the future to get the path as FutureBuilder
-    return FutureBuilder(
-      future: getPath(),
-      builder: (context, snapshot) {
-        // if the future is done
-        if (snapshot.connectionState == ConnectionState.done) {
-          // if there is an error
-          if (snapshot.hasError) {
-            // return an error message
-            return Center(
-              child: Text(
-                '${snapshot.error}',
-              ),
-            );
-          } else {
-            return Scaffold(
-              appBar: AppBar(
-                automaticallyImplyLeading: false,
-                title: Text(title),
-                leading: IconButton(
-                  icon: Icon(Icons.arrow_back),
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    Navigator.of(context).pop();
-                  },
-                ),
-                actions: [
-                  audioPlayerWidget(),
-                  const SizedBox(
-                    width: 10,
-                  ),
-                ],
-              ),
-              body: Center(
-                child: Container(
-                  child: PdfView(
-                    scrollDirection: direction.toLowerCase() == 'vertical'
-                        ? Axis.vertical
-                        : Axis.horizontal,
-                    reverse: direction.toLowerCase() == 'rtl' ? true : false,
-                    controller: pdfController,
-                    onPageChanged: (page) {
-                      saveProgress(page: page, comicId: comicId);
-                    },
-                    onDocumentError: (error) {
-                      logger.e('error: $error');
-                    },
-                    pageSnapping: true,
-                  ),
-                ),
-              ),
-            );
-          }
-        } else {
-          // return a loading indicator
-          return const Center(
-            child: CircularProgressIndicator(),
-          );
-        }
-      },
-    );
-  }
-
-  Future<void> onAudioPickerPressed() async {
-    var result = await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => AudioPicker(),
+    final loc = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.title,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? Colors.white
+                  : null),
+        ),
+        actions: [
+          if (isDesktopPlatform)
+            IconButton(
+              tooltip: 'Full screen (F11)',
+              icon: const Icon(Icons.fullscreen),
+              onPressed: _toggleFullscreen,
+            ),
+          IconButton(
+            tooltip: 'Read-along audio',
+            icon: Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
+            onPressed: _onAudioPickerPressed,
+          ),
+          const SizedBox(width: 6),
+        ],
       ),
-    );
-    if (result != null) {
-      await getAudioId(result);
-      logger.d('result: $result');
-      setState(() => audioPath = result);
-    }
-  }
-
-  Future<void> playAudio(String audioPath, Duration position) async {
-    logger.d('audioPath: $audioPath');
-    await audioPlayer.play(DeviceFileSource(audioPath), position: position);
-    await audioPlayer.seek(position);
-    FlutterBackgroundService().invoke("setAsForeground");
-    setState(() {
-      isPlaying = true;
-    });
-
-    // Listen to audio position changes and update audioPosition variable
-    audioPlayer.onPositionChanged.listen((Duration newPosition) {
-      audioPosition = newPosition;
-    });
-  }
-
-  Future<void> savePosition() async {
-    Isar? isar = Isar.getInstance();
-    if (isar != null) {
-      var entry =
-          await isar.entrys.where().filter().idEqualTo(audioId).findFirst();
-      if (entry != null) {
-        await isar.writeTxn(() async {
-          entry.pageNum = audioPosition.inSeconds;
-          isar.entrys.put(entry);
-        });
-        logger.d('saved position: ${entry.pageNum}');
-      }
-    }
-  }
-
-  Future<void> pauseAudio() async {
-    await savePosition();
-    await audioPlayer.pause();
-    FlutterBackgroundService().invoke("setAsBackground");
-    setState(() {
-      isPlaying = false;
-    });
-  }
-
-  Future<void> stopAudio() async {
-    await savePosition();
-    await audioPlayer.stop();
-    FlutterBackgroundService().invoke("setAsBackground");
-    setState(() {
-      isPlaying = false;
-    });
-  }
-
-  Future<void> getAudioId(String audioPath) async {
-    Isar? isar = Isar.getInstance();
-    if (isar != null) {
-      var entry = await isar.entrys
-          .where()
-          .filter()
-          .filePathEqualTo(audioPath)
-          .findFirst();
-      if (entry != null) {
-        setState(() {
-          audioId = entry.id;
-        });
-      }
-    }
-  }
-
-  Widget audioPlayerWidget() {
-    if (audioPath == '') {
-      return IconButton(
-        icon: const Icon(Icons.audiotrack),
-        onPressed: onAudioPickerPressed,
-      );
-    }
-    return AudioPlayerWidget(
-      audioPath: audioPath,
-      isPlaying: isPlaying,
-      progress: progress,
-      onAudioPickerPressed: onAudioPickerPressed,
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline,
+                            color: Colors.redAccent, size: 56),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 18),
+                        FilledButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(loc?.ok ?? 'OK'),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : Focus(
+                  autofocus: true,
+                  onKeyEvent: _handleKey,
+                  child: Column(
+                    children: [
+                      if (_audioPath.isNotEmpty)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 16, vertical: 4),
+                          child: AudioPlayerWidget(
+                            audioPath: _audioPath,
+                            isPlaying: false,
+                            progress: 0,
+                            onAudioPickerPressed: _onAudioPickerPressed,
+                          ),
+                        ),
+                      Expanded(
+                        child: ColoredBox(
+                          color: const Color(0xFF2A2A2E),
+                          child: PdfView(
+                            controller: _controller!,
+                            scrollDirection:
+                                _isVertical ? Axis.vertical : Axis.horizontal,
+                            reverse: _isRtl && !_isVertical,
+                            pageSnapping: !_isVertical,
+                            onDocumentLoaded: (document) {
+                              if (mounted) {
+                                setState(() => _totalPages = document.pagesCount);
+                              }
+                            },
+                            onPageChanged: (page) {
+                              setState(() => _page = page);
+                              _savePage(page);
+                            },
+                            onDocumentError: (error) {
+                              logger.e('PDF error: $error');
+                              if (mounted) setState(() => _error = '$error');
+                            },
+                          ),
+                        ),
+                      ),
+                      Container(
+                        color: Theme.of(context).colorScheme.surface,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
+                        child: SafeArea(
+                          top: false,
+                          child: Row(
+                            children: [
+                              IconButton(
+                                tooltip: 'Previous page (←)',
+                                icon: Icon(_isRtl
+                                    ? Icons.chevron_right
+                                    : Icons.chevron_left),
+                                onPressed: _page > 1 ? _previous : null,
+                              ),
+                              Text(
+                                '$_page / ${_totalPages > 0 ? _totalPages : '…'}',
+                                style: const TextStyle(fontWeight: FontWeight.w600),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Slider(
+                                  value: _totalPages > 1
+                                      ? _page.toDouble().clamp(1, _totalPages.toDouble())
+                                      : 1,
+                                  min: 1,
+                                  max: _totalPages > 1
+                                      ? _totalPages.toDouble()
+                                      : 2,
+                                  onChanged: _totalPages > 1
+                                      ? (value) => _goTo(value.round())
+                                      : null,
+                                ),
+                              ),
+                              IconButton(
+                                tooltip: 'Next page (→)',
+                                icon: Icon(_isRtl
+                                    ? Icons.chevron_left
+                                    : Icons.chevron_right),
+                                onPressed: _totalPages > 0 && _page < _totalPages
+                                    ? _next
+                                    : null,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
     );
   }
 }

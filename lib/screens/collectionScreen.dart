@@ -1,18 +1,11 @@
-// The purpose of this file is to create a list of entries from a selected folder
+﻿// Collection (Jellyfin library/folder) screen with a responsive grid.
 
-// import 'package:shared_preferences/shared_preferences.dart';
-import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
-import 'package:markdown/markdown.dart' as md;
-import 'package:isar/isar.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
-import 'package:jellybook/models/entry.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_star/flutter_star.dart';
+import 'package:isar/isar.dart';
+import 'package:jellybook/l10n/app_localizations.dart';
+import 'package:jellybook/models/entry.dart';
 import 'package:jellybook/models/folder.dart';
 import 'package:jellybook/screens/infoScreen.dart';
-import 'package:jellybook/providers/fixRichText.dart';
-import 'package:fancy_shimmer_image/fancy_shimmer_image.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
 import 'package:jellybook/variables.dart';
 import 'package:jellybook/widgets/roundedImageWithShadow.dart';
 
@@ -22,7 +15,8 @@ class collectionScreen extends StatefulWidget {
   final String image;
   final List<String> bookIds;
 
-  collectionScreen({
+  const collectionScreen({
+    super.key,
     required this.folderId,
     required this.name,
     required this.image,
@@ -30,214 +24,205 @@ class collectionScreen extends StatefulWidget {
   });
 
   @override
-  _collectionScreenState createState() => _collectionScreenState(
-      folderId: folderId, name: name, image: image, bookIds: bookIds);
+  State<collectionScreen> createState() => _collectionScreenState();
 }
 
 class _collectionScreenState extends State<collectionScreen> {
-  final String folderId;
-  final String name;
-  final String image;
-  final List<String> bookIds;
-
-  _collectionScreenState({
-    required this.folderId,
-    required this.name,
-    required this.image,
-    required this.bookIds,
-  });
-
   final isar = Isar.getInstance();
-  // make a list of entries from the the list of bookIds
+
   Future<List<Entry>> getEntries() async {
-    List<Entry> entryList = await isar!.entrys
+    if (isar == null) return [];
+    final Folder? folder =
+        await isar!.folders.filter().idEqualTo(widget.folderId).findFirst();
+    final ids = folder?.bookIds ?? widget.bookIds;
+    if (ids.isEmpty) return [];
+    final entryList = await isar!.entrys
         .where()
         .filter()
-        .anyOf(bookIds, (q, String id) => q.idEqualTo(id))
+        .anyOf(ids, (q, String id) => q.idEqualTo(id))
         .findAll();
-    // print all the ones that have EntryType.folder
-    entryList.forEach((element) {
-      if (element.type == EntryType.folder) {
-        logger.f(element.title);
-      }
+    entryList.sort((a, b) {
+      if (a.isFavorited != b.isFavorited) return a.isFavorited ? -1 : 1;
+      return a.title.toLowerCase().compareTo(b.title.toLowerCase());
     });
     return entryList;
-    // checkeach field of the entry to make sure it is not null
-  }
-
-  Future<List<Entry>> get entries async {
-    return await getEntries();
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(name),
-      ),
-      body: FutureBuilder(
-        future: entries,
-        builder: (BuildContext context, AsyncSnapshot snapshot) {
-          if (snapshot.hasData &&
-              snapshot.data.length > 0 &&
-              snapshot.connectionState == ConnectionState.done) {
-            return ListView.builder(
-              itemCount: snapshot.data.length,
-              itemBuilder: (BuildContext context, int index) {
-                return ListTile(
-                  onTap: () async {
-                    if (snapshot.data[index].type != EntryType.folder) {
-                      var result = await Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => InfoScreen(
-                            entry: snapshot.data[index],
-                          ),
-                        ),
-                      );
-                      if (result != null) {
-                        snapshot.data[index].isFavorited =
-                            result.$1 ?? snapshot.data[index].isFavorited;
-                        snapshot.data[index].downloaded =
-                            result.$2 ?? snapshot.data[index].downloaded;
-                        await isar?.writeTxn(() async {
-                          await isar?.entrys.put(snapshot.data[index]);
-                        });
-                      }
-                    } else {
-                      var folder = isar!.folders
-                          .where()
-                          .filter()
-                          .idEqualTo(snapshot.data[index].id)
-                          .findFirstSync();
-                      Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (context) => collectionScreen(
-                            folderId: folder!.id,
-                            name: folder.name,
-                            image: folder.image,
-                            bookIds: folder.bookIds,
-                          ),
-                        ),
-                      );
-                    }
-                  },
-                  title: Text(snapshot.data[index].title),
-                  leading: RoundedImageWithShadow(
-                    imageUrl: snapshot.data[index].imagePath,
-                    radius: 5,
-                  ),
-                  subtitle: Row(
-                    mainAxisAlignment: MainAxisAlignment.start,
-                    children: [
-                      if (snapshot.data[index].rating >= 0)
-                        IgnorePointer(
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(0, 0, 0, 0),
-                                child: CustomRating(
-                                  max: 5,
-                                  score: snapshot.data[index].rating / 2,
-                                  star: Star(
-                                    fillColor: Color.lerp(
-                                        Colors.red,
-                                        Colors.yellow,
-                                        snapshot.data[index].rating / 10)!,
-                                    emptyColor: Colors.grey.withOpacity(0.5),
-                                  ),
-                                  onRating: (double score) {},
-                                ),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.fromLTRB(8, 0, 0, 0),
-                                child: Text(
-                                  "${(snapshot.data[index].rating / 2).toStringAsFixed(2)} / 5.00",
-                                  style: const TextStyle(
-                                    fontStyle: FontStyle.italic,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      if (snapshot.data[index].rating < 0 &&
-                          snapshot.data[index].description != '')
-                        Flexible(
-                          child: MarkdownBody(
-                            data: fixRichText(snapshot.data[index].description),
-                            extensionSet: md.ExtensionSet(
-                              md.ExtensionSet.gitHubFlavored.blockSyntaxes,
-                              <md.InlineSyntax>[
-                                md.EmojiSyntax(),
-                                ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes
-                              ],
-                            ),
-                            // prevent overflow
-                            //   style: const TextStyle(
-                            //     fontStyle: FontStyle.italic,
-                            //     fontSize: 15,
-                            //     color: Colors.grey,
-                            //   ),
-                            // ),
-                            // overflow: TextOverflow.ellipsis,
-                            // maxLines: 1,
-                          ),
-                        ),
-                    ],
-                  ),
-                );
-              },
-            );
-          } else if (snapshot.hasData &&
-              snapshot.data.length == 0 &&
-              snapshot.connectionState == ConnectionState.done) {
+      appBar: AppBar(title: Text(widget.name)),
+      body: FutureBuilder<List<Entry>>(
+        future: getEntries(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    AppLocalizations.of(context)?.noResultsFound ??
-                        'No results found in this folder',
-                    style: TextStyle(
-                      fontSize: 25,
-                    ),
-                  ),
-                  SizedBox(
-                    height: 10,
-                  ),
-                  Icon(Icons.sentiment_dissatisfied, size: 100),
-                ],
-              ),
-            );
-          } else if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    AppLocalizations.of(context)?.unknownError ??
-                        "An unknown error has occured.",
-                    style: TextStyle(
-                      fontSize: 25,
-                    ),
-                  ),
-                  SizedBox(
-                    height: 10,
-                  ),
-                  Icon(Icons.sentiment_dissatisfied, size: 100),
-                ],
-              ),
-            );
-          } else {
-            return const Center(
-              child: CircularProgressIndicator(),
+              child: Text(loc?.unknownError ?? 'An error has occurred.'),
             );
           }
+          final entries = snapshot.data ?? [];
+          if (entries.isEmpty) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.folder_open_rounded,
+                      size: 64, color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(height: 12),
+                  Text(
+                    loc?.noResultsFound ?? 'No results found in this folder',
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ],
+              ),
+            );
+          }
+          return GridView.builder(
+            padding: const EdgeInsets.all(22),
+            gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+              maxCrossAxisExtent: 230,
+              mainAxisExtent: 300,
+              crossAxisSpacing: 16,
+              mainAxisSpacing: 16,
+            ),
+            itemCount: entries.length,
+            itemBuilder: (context, index) {
+              final entry = entries[index];
+              return _CollectionCard(
+                entry: entry,
+                onTap: () async {
+                  if (entry.type == EntryType.folder) {
+                    final Folder? subFolder =
+                        await isar!.folders.filter().idEqualTo(entry.id).findFirst();
+                    if (!context.mounted) return;
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => collectionScreen(
+                          folderId: entry.id,
+                          name: entry.title,
+                          image: entry.imagePath,
+                          bookIds: subFolder?.bookIds ?? const [],
+                        ),
+                      ),
+                    );
+                    setState(() {});
+                  } else {
+                    final result = await Navigator.push<Entry>(
+                      context,
+                      MaterialPageRoute(
+                        builder: (context) => InfoScreen(entry: entry),
+                      ),
+                    );
+                    if (result != null) {
+                      await isar?.writeTxn(() async {
+                        await isar?.entrys.put(result);
+                      });
+                      setState(() {});
+                    }
+                  }
+                },
+              );
+            },
+          );
         },
+      ),
+    );
+  }
+}
+
+class _CollectionCard extends StatelessWidget {
+  final Entry entry;
+  final VoidCallback onTap;
+  const _CollectionCard({required this.entry, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
+                    child: RoundedImageWithShadow(
+                      imageUrl: entry.imagePath,
+                      radius: 10,
+                    ),
+                  ),
+                  if (entry.type == EntryType.folder)
+                    const Positioned(
+                      top: 16,
+                      right: 16,
+                      child: Icon(Icons.folder_rounded,
+                          color: Colors.amber, size: 26),
+                    ),
+                  if (entry.downloaded)
+                    Positioned(
+                      bottom: 6,
+                      left: 14,
+                      child: Container(
+                        padding: const EdgeInsets.all(5),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withOpacity(0.7),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(Icons.offline_pin,
+                            color: Colors.greenAccent, size: 16),
+                      ),
+                    ),
+                  if (entry.progress > 0 && entry.progress < 100)
+                    Positioned(
+                      left: 10,
+                      right: 10,
+                      bottom: 0,
+                      child: LinearProgressIndicator(
+                        value: (entry.progress / 100).clamp(0.0, 1.0),
+                        minHeight: 4,
+                        backgroundColor: Colors.black38,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    entry.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 14, fontWeight: FontWeight.w700, height: 1.25),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    entry.type == EntryType.folder
+                        ? 'Collection'
+                        : (entry.progress > 0 ? '${entry.progress.toStringAsFixed(0)}% read' : ''),
+                    maxLines: 1,
+                    style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

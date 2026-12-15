@@ -1,351 +1,271 @@
-// The purpose of this screen is to allow the user to search for a specific book/comic
-import 'dart:ffi';
-import 'dart:math';
+﻿// Search across the locally cached library (books, comics and audiobooks).
 
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
+import 'package:jellybook/l10n/app_localizations.dart';
 import 'package:jellybook/models/entry.dart';
 import 'package:jellybook/providers/fixRichText.dart';
 import 'package:jellybook/screens/infoScreen.dart';
-import 'package:fancy_shimmer_image/fancy_shimmer_image.dart';
-import 'package:auto_size_text/auto_size_text.dart';
-import 'package:string_similarity/string_similarity.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/variables.dart';
 import 'package:jellybook/widgets/roundedImageWithShadow.dart';
+import 'package:string_similarity/string_similarity.dart';
 
 class SearchScreen extends StatefulWidget {
+  const SearchScreen({super.key});
+
   @override
-  _SearchScreenState createState() => _SearchScreenState();
+  State<SearchScreen> createState() => _SearchScreenState();
 }
 
-// _SearchScreenState
 class _SearchScreenState extends State<SearchScreen> {
   final _searchController = TextEditingController();
-  final isar = Isar.getInstance();
+  final _focusNode = FocusNode();
+  List<Entry> _results = [];
 
   @override
   void dispose() {
     _searchController.dispose();
+    _focusNode.dispose();
     super.dispose();
   }
 
-  List<Entry> searchResults = [];
-  // List<Map<String, dynamic>> searchResults = [];
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Container(
-          width: double.infinity,
-          height: 40,
-          decoration: BoxDecoration(
-            color: Theme.of(context).primaryColor,
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Center(
-            child: TextField(
-              autofocus: true,
-              controller: _searchController,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: IconButton(
-                  icon: const Icon(Icons.clear),
-                  onPressed: () {
-                    searchResults = [];
-                    _searchController.clear();
-                  },
-                ),
-                // only have suffix icon when the search bar is selected
-                hintText:
-                    (AppLocalizations.of(context)?.search ?? 'Search') + '...',
-                border: InputBorder.none,
-              ),
-              onChanged: (value) async {
-                await getSearchResults(value);
-              },
-              onSubmitted: (value) async {
-                await getSearchResults(value);
-              },
-            ),
-          ),
-        ),
-      ),
-
-      // body based on if searchResults is 0 or not
-      body: searchResults.length == 0
-          ? _searchController.text.toString().length == 0
-              ? Center(
-                  child: Text(
-                      AppLocalizations.of(context)?.searchBook ??
-                          'Please search for a book',
-                      style: const TextStyle(
-                        fontSize: 20,
-                      )),
-                )
-              : Center(
-                  child: Text(
-                      AppLocalizations.of(context)?.noResults ??
-                          'No results found',
-                      style: const TextStyle(
-                        fontSize: 20,
-                      )),
-                )
-          : ListView(
-              children: [
-                for (var i = 0; i < searchResults.length; i++)
-                  Card(
-                    child: InkWell(
-                      child: Row(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.all(8.0),
-                            child: SizedBox(
-                              width: MediaQuery.of(context).size.width * 0.2,
-                              child: Container(
-                                width: MediaQuery.of(context).size.width * 0.2,
-                                height: MediaQuery.of(context).size.width * 0.3,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(8),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withOpacity(0.4),
-                                      spreadRadius: 5,
-                                      blurRadius: 7,
-                                      // offset: const Offset(0, 3),
-                                    ),
-                                  ],
-                                ),
-                                child: RoundedImageWithShadow(
-                                  imageUrl: searchResults[i].imagePath,
-                                ),
-                              ),
-                            ),
-                          ),
-                          // have the name be at the top, not centered
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.only(
-                                      top: 8.0, bottom: 4.0),
-                                  child: AutoSizeText(
-                                    searchResults[i].title,
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                      fontWeight: FontWeight.bold,
-                                    ),
-                                    maxLines: 1,
-                                  ),
-                                ),
-                                Padding(
-                                  padding: const EdgeInsets.only(bottom: 8.0),
-                                  child: AutoSizeText.rich(
-                                    maxLines: 6,
-                                    // richtext to allow for bolding
-                                    TextSpan(
-                                      text: "\t\t\t" +
-                                          fixRichText(
-                                              searchResults[i].description),
-                                      style: const TextStyle(
-                                        fontSize: 14,
-                                        color: Colors.grey,
-                                        fontStyle: FontStyle.italic,
-                                        height: 1.5,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      onTap: () async {
-                        await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (context) => InfoScreen(
-                                entry: searchResults[i],
-                              ),
-                            )).whenComplete(() async {
-                          // update the search results
-                          await getSearchResults(
-                              _searchController.text.toString());
-                        });
-                      },
-                    ),
-                  ),
-              ],
-            ),
-    );
-  }
-
-  Future<void> getSearchResults(String searchQuery) async {
-    // get the search results from the database
-    var isar = Isar.getInstance();
-    // var books = await isar!.entrys
-    //     .filter()
-    //     .titleContains(searchQuery, caseSensitive: false)
-    //     .typeContains("book", caseSensitive: false)
-    //     .or()
-    //     .titleContains(searchQuery, caseSensitive: false)
-    //     .typeContains("comic", caseSensitive: false)
-    //     .findAll();
-    // instead of using the exact search query, we will fuzzy search
-    var books = await isar!.entrys
+  Future<void> _search(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) {
+      setState(() {
+        _results = [];
+      });
+      return;
+    }
+    final isar = Isar.getInstance();
+    if (isar == null) return;
+    final all = await isar.entrys
         .filter()
         .typeEqualTo(EntryType.book)
         .or()
         .typeEqualTo(EntryType.comic)
+        .or()
+        .typeEqualTo(EntryType.audiobook)
         .findAll();
 
-    books = diceCoefficientRankings(searchQuery, books);
-
-    // convert the results to a list of maps
-    // List<Map<String, dynamic>> results = [];
-    // books.forEach((element) {
-    //   results.add({
-    //     "name": element.title,
-    //     "imagePath": element.imagePath,
-    //     "description": element.description,
-    //     "tags": element.tags,
-    //     "url": element.url,
-    //     "year": element.releaseDate,
-    //     "rating": element.rating,
-    //     "stars": element.rating,
-    //     "path": element.path,
-    //     "id": element.id,
-    //     "isLiked": element.isFavorited,
-    //     "isDownloaded": element.downloaded,
-    //   });
-    // });
-    setState(() {
-      searchResults = books;
-    });
-  }
-
-  List<Entry> diceCoefficientRankings(String searchQuery, List<Entry> books) {
-    // first we will use the entire search query, then we will compare the individual words in the search query to the individual words in the title
-    searchQuery = searchQuery.toLowerCase();
-    List<String> titles = [];
-    List<Map<double, Entry>> rankings = [];
-    books.forEach((element) {
-      titles.add(element.title.toLowerCase());
-    });
-
-    titles.forEach((element) {
-      // rank similarity of the entire search query to the title
-      double similarity = searchQuery.similarityTo(element);
-      List<String> searchWords = searchQuery.split(" ");
-      List<String> titleWords = element.split(" ");
-
-      // now we will compare the individual words in the search query to the individual words in the title
-      double wordSimilarity = 0;
-      searchWords.forEach((searchWord) {
-        titleWords.forEach((titleWord) {
-          wordSimilarity += searchWord.similarityTo(titleWord);
-        });
-      });
-      wordSimilarity =
-          wordSimilarity / (searchWords.length * titleWords.length);
-
-      double finalSimilarity = (similarity + 2 * wordSimilarity) / 2;
-
-      rankings.add({finalSimilarity: books[titles.indexOf(element)]});
-    });
-    // now we will sort the rankings
-    rankings.sort((a, b) => b.keys.first.compareTo(a.keys.first));
-    // now we will convert the rankings to a list of books
-    List<Entry> results = [];
-    rankings.forEach((element) {
-      results.add(element.values.first);
-    });
-    double div = searchQuery.length / 10;
-    // remove anything before the decimal
-    div = div - div.floor();
-
-    return results
-        .where((element) =>
-            rankings[results.indexOf(element)].keys.first >= 0.4 * (1 - div))
-        .toList();
-  }
-
-  List<Entry> diceCoefficientRankings2(String searchQuery, List<Entry> books) {
-    searchQuery = searchQuery.toLowerCase();
-    List<String> titles = [];
-    List<Map<double, Entry>> rankings = [];
-    books.forEach((element) {
-      titles.add(element.title.toLowerCase());
-    });
-
-    titles.forEach((element) {
-      // rank similarity of the entire search query to the title
-      double similarity = searchQuery.similarityTo(element);
-      List<String> searchWords = searchQuery.split(" ");
-      List<String> titleWords = element.split(" ");
-
-      // now we will compare the individual words in the search query to the individual words in the title
-      double wordSimilarity = 0;
-      searchWords.forEach((searchWord) {
-        titleWords.forEach((titleWord) {
-          wordSimilarity += searchWord.similarityTo(titleWord);
-        });
-      });
-      wordSimilarity =
-          wordSimilarity / (searchWords.length * titleWords.length);
-
-      double finalSimilarity = (similarity + 2 * wordSimilarity) / 2;
-
-      rankings.add({finalSimilarity: books[titles.indexOf(element)]});
-    });
-
-    // Use quicksort to sort the rankings
-    quicksort(rankings, 0, rankings.length - 1);
-
-    // now we will convert the rankings to a list of books
-    List<Entry> results = [];
-    rankings.forEach((element) {
-      results.add(element.values.first);
-    });
-    double div = searchQuery.length / 10;
-    // remove anything before the decimal
-    div = div - div.floor();
-
-// return first 20 results (or less if there are less than 20 results)
-    return results.toList().sublist(0, min(20, results.length));
-
-    // return results
-    //     .where((element) =>
-    //         rankings[results.indexOf(element)].keys.first >= 0.4 * (1 - div))
-    //     .toList();
-  }
-
-  void quicksort(List<Map<double, Entry>> rankings, int low, int high) {
-    if (low < high) {
-      int pivotIndex = partition(rankings, low, high);
-      quicksort(rankings, low, pivotIndex - 1);
-      quicksort(rankings, pivotIndex + 1, high);
-    }
-  }
-
-  int partition(List<Map<double, Entry>> rankings, int low, int high) {
-    double pivot = rankings[high].keys.first;
-    int i = low - 1;
-    for (int j = low; j < high; j++) {
-      if (rankings[j].keys.first < pivot) {
-        i++;
-        Map<double, Entry> temp = rankings[i];
-        rankings[i] = rankings[j];
-        rankings[j] = temp;
+    final lower = trimmed.toLowerCase();
+    final words = lower.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).toList();
+    final scored = <(double, Entry)>[];
+    for (final entry in all) {
+      final title = entry.title.toLowerCase();
+      final haystack =
+          '$title ${(entry.writer ?? '').toLowerCase()} ${entry.tags.join(' ').toLowerCase()}';
+      double score = 0;
+      if (title == lower) {
+        score = 1.2;
+      } else if (title.startsWith(lower)) {
+        score = 1.0;
+      } else if (title.contains(lower)) {
+        score = 0.85;
+      } else if (haystack.contains(lower)) {
+        score = 0.65;
+      } else {
+        final similarity = lower.similarityTo(title);
+        double wordScore = 0;
+        int matched = 0;
+        for (final word in words) {
+          double best = 0;
+          for (final titleWord in title.split(RegExp(r'\s+'))) {
+            final s = word.similarityTo(titleWord);
+            if (s > best) best = s;
+          }
+          if (best >= 0.7) matched++;
+          wordScore += best;
+        }
+        wordScore = words.isEmpty ? 0 : wordScore / words.length;
+        score = (similarity + wordScore) / 2;
+        if (words.isNotEmpty && matched == words.length && score < 0.55) {
+          score = 0.55;
+        }
       }
+      if (score >= 0.42) scored.add((score, entry));
     }
-    Map<double, Entry> temp = rankings[i + 1];
-    rankings[i + 1] = rankings[high];
-    rankings[high] = temp;
-    return i + 1;
+    scored.sort((a, b) {
+      final cmp = b.$1.compareTo(a.$1);
+      if (cmp != 0) return cmp;
+      return a.$2.title.toLowerCase().compareTo(b.$2.title.toLowerCase());
+    });
+    if (!mounted) return;
+    setState(() {
+      _results = scored.take(80).map((e) => e.$2).toList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        titleSpacing: 0,
+        title: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 620),
+          child: TextField(
+            key: const Key('searchField'),
+            autofocus: true,
+            controller: _searchController,
+            focusNode: _focusNode,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              isDense: true,
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchController.text.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.clear),
+                      onPressed: () {
+                        _searchController.clear();
+                        _search('');
+                        _focusNode.requestFocus();
+                      },
+                    ),
+              hintText: '${loc?.search ?? 'Search'}...',
+            ),
+            onChanged: (value) {
+              setState(() {});
+              _search(value);
+            },
+            onSubmitted: _search,
+          ),
+        ),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 960),
+          child: _buildBody(context, loc, theme),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBody(BuildContext context, AppLocalizations? loc, ThemeData theme) {
+    if (_searchController.text.trim().isEmpty) {
+      return _emptyState(
+        icon: Icons.search,
+        title: loc?.searchBook ?? 'Search your library',
+        theme: theme,
+      );
+    }
+    if (_results.isEmpty) {
+      return _emptyState(
+        icon: Icons.search_off,
+        title: loc?.noResults ?? 'No results found',
+        theme: theme,
+      );
+    }
+    return ListView.separated(
+      padding: const EdgeInsets.all(22),
+      itemCount: _results.length,
+      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      itemBuilder: (context, index) {
+        final entry = _results[index];
+        return Card(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(builder: (context) => InfoScreen(entry: entry)),
+              );
+              _search(_searchController.text);
+            },
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 54,
+                    child: RoundedImageWithShadow(
+                      imageUrl: entry.imagePath,
+                      radius: 7,
+                    ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          entry.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w700),
+                        ),
+                        if ((entry.writer ?? '').isNotEmpty)
+                          Text(
+                            entry.writer!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.primary),
+                          ),
+                        if (entry.description.trim().isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            fixRichText(entry.description),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        ],
+                        const SizedBox(height: 6),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
+                          children: [
+                            _tag(
+                              entry.type == EntryType.audiobook
+                                  ? 'Audiobook'
+                                  : entry.type == EntryType.comic
+                                      ? 'Comic'
+                                      : 'Book',
+                              theme,
+                            ),
+                            if (entry.downloaded) _tag('Offline', theme),
+                            if (entry.progress > 0)
+                              _tag('${entry.progress.toStringAsFixed(0)}%', theme),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _tag(String text, ThemeData theme) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.7),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(text, style: theme.textTheme.labelSmall),
+    );
+  }
+
+  Widget _emptyState({required IconData icon, required String title, required ThemeData theme}) {
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 58, color: theme.colorScheme.onSurfaceVariant),
+          const SizedBox(height: 12),
+          Text(title, style: theme.textTheme.titleMedium),
+        ],
+      ),
+    );
   }
 }

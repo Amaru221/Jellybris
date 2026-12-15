@@ -1,284 +1,308 @@
-// This Files purpose is to have a login screen where the user can login into the server
+// Login screen: connects to a Jellyfin server or opens the offline reader.
+
 import 'package:flutter/material.dart';
 import 'package:jellybook/providers/login.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:jellybook/providers/themeProvider.dart';
 import 'package:jellybook/screens/homeScreen.dart';
 import 'package:jellybook/screens/offlineBookReader.dart';
-import 'package:jellybook/providers/languageProvider.dart';
-
 import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybook/variables.dart';
 
 class LoginScreen extends StatefulWidget {
-// optional inputs of url, username, and password (use empty string if not provided)
   final String? url;
   final String? username;
   final String? password;
-  LoginScreen({this.url = "", this.username = "", this.password = ""});
+
+  const LoginScreen({super.key, this.url, this.username, this.password});
 
   @override
-  _LoginScreenState createState() => _LoginScreenState(
-        url: url,
-        username: username,
-        password: password,
-      );
+  State<LoginScreen> createState() => _LoginScreenState();
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  // optional inputs of url, username, and password (use empty string if not provided)
-  final String? url;
-  final String? username;
-  final String? password;
-  _LoginScreenState({
-    required this.url,
-    required this.username,
-    required this.password,
-  });
-
-  final storage = FlutterSecureStorage();
   final _url = TextEditingController();
   final _username = TextEditingController();
   final _password = TextEditingController();
+  final _focusNodePassword = FocusNode();
   bool _passwordVisible = false;
   bool _loading = false;
   String _error = '';
   SharedPreferences? prefs;
 
+  bool get _hasSavedCredentials =>
+      (widget.url ?? '').isNotEmpty && (widget.username ?? '').isNotEmpty;
+
   @override
   void initState() {
     super.initState();
-    setSharedPrefs();
-    // check_url();
-    _passwordVisible = false;
-    // check if url and username are provided
-    if (url != "" && url != null && username != "" && username != null) {
+    SharedPreferences.getInstance().then((value) {
+      if (mounted) setState(() => prefs = value);
+    });
+    if (_hasSavedCredentials) {
+      _url.text = widget.url!;
+      _username.text = widget.username!;
+      _password.text = widget.password ?? '';
       _loading = true;
-      logger.d("url: " + url!);
-      logger.d("username: " + username!);
-      prefs?.setString("username", username!);
-      logger.d("password: " + password!);
-      LoginProvider.loginStatic(
-        url!,
-        username!,
-        context,
-        password!,
-      ).then((value) {
-        if (value == "true") {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (context) => HomeScreen(),
-            ),
-          );
-        } else {
-          setState(() {
-            _error = value;
-            _loading = false;
-          });
-        }
+      WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
+    }
+  }
+
+  @override
+  void dispose() {
+    _url.dispose();
+    _username.dispose();
+    _password.dispose();
+    _focusNodePassword.dispose();
+    super.dispose();
+  }
+
+  Future<void> _connect() async {
+    if (!_loading) {
+      setState(() {
+        _loading = true;
+        _error = '';
+      });
+    }
+    FocusScope.of(context).unfocus();
+    final value = await LoginProvider.loginStatic(
+      _url.text,
+      _username.text,
+      context,
+      _password.text,
+    );
+    if (!mounted) return;
+    if (value == 'true') {
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => HomeScreen()),
+        (route) => false,
+      );
+    } else {
+      setState(() {
+        _error = value;
+        _loading = false;
       });
     }
   }
 
-  Future<void> setSharedPrefs() async {
-    prefs = await SharedPreferences.getInstance();
+  Future<void> _openOffline() async {
+    final sharedPrefs = prefs ?? await SharedPreferences.getInstance();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+        builder: (context) => OfflineBookReader(prefs: sharedPrefs)));
   }
-
-  // FocusNodes
-  final FocusNode _focusNode1 = FocusNode();
-  final FocusNode _focusNode2 = FocusNode();
-  final FocusNode _focusNode3 = FocusNode();
-  final FocusNode _focusNode4 = FocusNode();
-  final FocusNode _focusNode5 = FocusNode();
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: Center(
-        child: Form(
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final isWide = MediaQuery.of(context).size.width >= 900;
+
+    final form = Card(
+      elevation: 0,
+      child: Padding(
+        padding: const EdgeInsets.all(28),
+        child: AutofillGroup(
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                "JellyBook",
-                style: TextStyle(
-                  fontSize: 50,
-                  fontWeight: FontWeight.bold,
+              Text(
+                loc?.connect ?? 'Connect',
+                style: theme.textTheme.headlineSmall
+                    ?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Jellyfin',
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
+              const SizedBox(height: 22),
+              TextField(
+                key: const Key('urlField'),
+                controller: _url,
+                enabled: !_loading,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.url],
+                decoration: InputDecoration(
+                  labelText: loc?.pageLoginAddress ?? 'Web Address',
+                  hintText: 'http://192.168.1.10:8096',
+                  prefixIcon: const Icon(Icons.dns_outlined),
                 ),
               ),
-              const SizedBox(
-                height: 50,
+              const SizedBox(height: 14),
+              TextField(
+                key: const Key('usernameField'),
+                controller: _username,
+                enabled: !_loading,
+                textInputAction: TextInputAction.next,
+                autofillHints: const [AutofillHints.username],
+                decoration: InputDecoration(
+                  labelText: loc?.pageLoginUsername ?? 'Username',
+                  prefixIcon: const Icon(Icons.person_outline),
+                ),
+                onSubmitted: (_) => _focusNodePassword.requestFocus(),
               ),
-              // make it work on android TV
-              Padding(
-                padding: const EdgeInsets.fromLTRB(25, 8, 25, 8),
-                child: TextFormField(
-                  key: const Key('urlField'),
-                  controller: _url,
-                  focusNode: _focusNode1,
-                  keyboardType: TextInputType.url,
-                  decoration: InputDecoration(
-                    labelText: AppLocalizations.of(context)?.pageLoginAddress ??
-                        "Your Address",
-                    border: OutlineInputBorder(),
+              const SizedBox(height: 14),
+              TextField(
+                key: const Key('passwordField'),
+                controller: _password,
+                focusNode: _focusNodePassword,
+                enabled: !_loading,
+                obscureText: !_passwordVisible,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.password],
+                onSubmitted: (_) => _loading ? null : _connect(),
+                decoration: InputDecoration(
+                  labelText: loc?.pageLoginPassword ?? 'Password',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  suffixIcon: IconButton(
+                    tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+                    icon: Icon(_passwordVisible
+                        ? Icons.visibility
+                        : Icons.visibility_off),
+                    onPressed: () =>
+                        setState(() => _passwordVisible = !_passwordVisible),
                   ),
                 ),
               ),
-              const SizedBox(
-                height: 5,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(25, 8, 25, 8),
-                child: TextFormField(
-                  key: const Key('usernameField'),
-                  controller: _username,
-                  focusNode: _focusNode2,
-                  decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)?.pageLoginUsername ??
-                            "Username",
-                    border: OutlineInputBorder(),
+              if (_error.isNotEmpty) ...[
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                ),
-              ),
-              const SizedBox(
-                height: 5,
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(25, 8, 25, 8),
-                child: TextFormField(
-                  key: const Key('passwordField'),
-                  controller: _password,
-                  focusNode: _focusNode3,
-                  obscureText: !_passwordVisible,
-                  decoration: InputDecoration(
-                    labelText:
-                        AppLocalizations.of(context)?.pageLoginPassword ??
-                            "Password",
-                    border: const OutlineInputBorder(),
-                    suffixIcon: IconButton(
-                      icon: Icon(
-                        _passwordVisible
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                      ),
-                      onPressed: () {
-                        setState(() {
-                          _passwordVisible = !_passwordVisible;
-                        });
-                      },
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(
-                height: 10,
-              ),
-              SizedBox(
-                // width dynamically sized of the button
-                width: MediaQuery.of(context).size.width - 50,
-                height: 50,
-                child: ElevatedButton(
-                  key: const Key('connectButton'),
-                  focusNode: _focusNode4,
-                  onPressed: () async {
-                    setState(() {
-                      _loading = true;
-                    });
-                    // logger.d("url: " + _url.text);
-                    logger.d("username: " + _username.text);
-                    // logger.d("password: " + _password.text);
-                    LoginProvider.loginStatic(
-                      _url.text,
-                      _username.text,
-                      context,
-                      _password.text,
-                    ).then((value) {
-                      if (value == "true") {
-                        Navigator.pushReplacement(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => HomeScreen(),
-                          ),
-                        );
-                      } else {
-                        setState(() {
-                          _error = value;
-                          _loading = false;
-                        });
-                      }
-                    });
-                  },
-                  // make it say Connect and have a icon
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Icon(Icons.login),
-                      const SizedBox(
-                        width: 10,
+                      Icon(Icons.error_outline,
+                          color: theme.colorScheme.onErrorContainer, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          _error,
+                          key: const Key('loginError'),
+                          style: TextStyle(
+                              color: theme.colorScheme.onErrorContainer),
+                        ),
                       ),
-                      Text(AppLocalizations.of(context)?.connect ?? "Connect",
-                          style: const TextStyle(fontSize: 20)),
                     ],
                   ),
+                ),
+              ],
+              const SizedBox(height: 20),
+              FilledButton(
+                key: const Key('connectButton'),
+                onPressed: _loading ? null : _connect,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (_loading)
+                      const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    else
+                      const Icon(Icons.login),
+                    const SizedBox(width: 10),
+                    Text(
+                      loc?.connect ?? 'Connect',
+                      style: const TextStyle(fontSize: 16),
+                    ),
+                  ],
                 ),
               ),
               const SizedBox(height: 10),
-              // offline mode button
-              SizedBox(
-                width: MediaQuery.of(context).size.width - 50,
-                height: 50,
-                child: ElevatedButton(
-                  key: const Key('offlineButton'),
-                  focusNode: _focusNode5,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.grey,
-                  ),
-                  onPressed: () async {
-                    setState(() {
-                      _loading = true;
-                    });
-                    Navigator.of(context).pushReplacement(MaterialPageRoute(
-                        builder: (context) =>
-                            OfflineBookReader(prefs: prefs!)));
-                  },
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.cloud_off_outlined),
-                      SizedBox(
-                        width: 10,
-                      ),
-                      Text(
-                          AppLocalizations.of(context)
-                                  ?.pageLoginOfflineReader ??
-                              "Offline Reader",
-                          style: TextStyle(fontSize: 20)),
-                    ],
-                  ),
-                ),
-              ),
-
-              const SizedBox(
-                height: 15,
-              ),
-              // if (_error != '')
-              Padding(
-                padding: const EdgeInsets.fromLTRB(25, 8, 25, 8),
-                child: Text(
-                  _error,
-                  style: const TextStyle(
-                    color: Colors.red,
-                  ),
+              OutlinedButton(
+                key: const Key('offlineButton'),
+                onPressed: _loading ? null : _openOffline,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.cloud_off_outlined),
+                    const SizedBox(width: 10),
+                    Text(loc?.pageLoginOfflineReader ?? 'Offline Reader'),
+                  ],
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+
+    return Scaffold(
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 980),
+            child: isWide
+                ? Row(
+                    children: [
+                      Expanded(child: _branding(context, large: true)),
+                      const SizedBox(width: 48),
+                      SizedBox(width: 420, child: form),
+                    ],
+                  )
+                : Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _branding(context, large: false),
+                      const SizedBox(height: 24),
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 440),
+                        child: form,
+                      ),
+                    ],
+                  ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _branding(BuildContext context, {required bool large}) {
+    final theme = Theme.of(context);
+    final loc = AppLocalizations.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+      children: [
+        Image.asset(
+          'assets/images/Logo.png',
+          width: large ? 132 : 96,
+          height: large ? 132 : 96,
+        ),
+        const SizedBox(height: 18),
+        Text(
+          'JellyBook',
+          textAlign: large ? TextAlign.left : TextAlign.center,
+          style: TextStyle(
+            fontSize: large ? 52 : 38,
+            fontWeight: FontWeight.bold,
+            letterSpacing: -1,
+          ),
+        ),
+        const SizedBox(height: 10),
+        Text(
+          large
+              ? (Localizations.localeOf(context).languageCode == 'es'
+                  ? 'Tu biblioteca de Jellyfin, nativa en Windows.\nLee ebooks, cómics y PDFs, y escucha audiolibros.'
+                  : 'Your Jellyfin library, native on Windows.\nRead ebooks, comics and PDFs, and listen to audiobooks.')
+              : (loc?.appName ?? 'JellyBook'),
+          textAlign: large ? TextAlign.left : TextAlign.center,
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            height: 1.4,
+          ),
+        ),
+      ],
     );
   }
 }

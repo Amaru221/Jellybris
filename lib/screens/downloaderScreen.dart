@@ -1,512 +1,458 @@
-// The purpose of this file is to create a screen that will download books
+﻿// Downloads a book from Jellyfin into the local library and prepares it for
+// the readers (unpacks CBZ/CBR, moves PDF/EPUB/audio files into place).
 
-import 'dart:io';
-import 'package:dio/dio.dart';
-import 'package:flutter/foundation.dart';
-import 'package:jellybook/widgets/WaveProgressBar.dart';
 import 'dart:async';
-import 'package:permission_handler/permission_handler.dart';
+import 'dart:io';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-import 'package:archive/archive.dart';
-import 'package:unrar_file/unrar_file.dart';
-import 'package:jellybook/providers/fileNameFromTitle.dart';
-import 'package:jellybook/providers/parseEpub.dart';
-import 'package:jellybook/providers/ComicInfoXML.dart';
-import 'package:tentacle/tentacle.dart';
-
-// import the database
-import 'package:jellybook/models/entry.dart';
 import 'package:isar/isar.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
-
 import 'package:jellybook/l10n/app_localizations.dart';
+import 'package:jellybook/models/entry.dart';
+import 'package:jellybook/providers/ComicInfoXML.dart';
+import 'package:jellybook/providers/parseEpub.dart';
+import 'package:jellybook/services/archive_extractor.dart';
+import 'package:jellybook/utils/app_paths.dart';
 import 'package:jellybook/variables.dart';
-
-import 'package:sentry_flutter/sentry_flutter.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class DownloadScreen extends StatefulWidget {
-  Entry entry;
-  DownloadScreen({
-    required this.entry,
-  });
+  final Entry entry;
+  const DownloadScreen({super.key, required this.entry});
 
   @override
-  _DownloadScreenState createState() => _DownloadScreenState(
-        entry: entry,
-      );
-}
-
-class _DownloadScreenState extends State<DownloadScreen> {
-  // final String comicId;
-  Entry entry;
-  bool forceDownload = false;
-
-  _DownloadScreenState({
-    required this.entry,
-    this.forceDownload = false,
-  });
-  double progress = 0.0;
-  String token = '';
-  String id = '';
-  String fileName = '';
-  String path = '';
-  String platformVersion = 'Unknown';
-  bool downloading = false;
-  bool downloaded = false;
-  String comicFolder = 'Error';
-  DownloadStatus downloadStatus = DownloadStatus.NotDownloaded;
-
-  final isar = Isar.getInstance();
-  String dirLocation = '';
-  bool isCompleted = false;
-
-  @override
-  void initState() {
-    super.initState();
-    downloadFile(forceDownload);
-  }
-
-  Future<void> downloadFile(bool forceDown) async {
-    // set the status to downloading
-    downloadStatus = DownloadStatus.Downloading;
-    // get the entry that matches the comicId
-    downloaded = entry.downloaded;
-
-    final storage = FlutterSecureStorage();
-    final prefs = await SharedPreferences.getInstance();
-    // bool checkPermission1 = await Permission.storage.request().isGranted;
-    // if (checkPermission1 == false) {
-    //   await Permission.storage.request();
-    //   checkPermission1 = await Permission.storage.request().isGranted;
-    // }
-    // print all details of the entry
-    logger.d("Entry details:\nTitle: " +
-        entry.title +
-        "\nID: " +
-        entry.id +
-        "\nURL: " +
-        entry.url +
-        "\nImage Path: " +
-        entry.imagePath +
-        "\nFolder Path: " +
-        entry.folderPath +
-        "\nFile Path: " +
-        entry.filePath +
-        "\nPath: " +
-        entry.path +
-        "\nDownloaded: " +
-        entry.downloaded.toString());
-    // if (checkPermission1 == false) {
-    //   checkPermission1 = await Permission.storage.request().isGranted;
-    // }
-
-    if (entry.folderPath.toString() != '') {
-      // set the path to the comic folder
-      path = entry.folderPath;
-      await Directory(path).create(recursive: true);
-    }
-    // if (checkPermission1 == true) {
-    if (entry.folderPath != '' && forceDown == false) {
-      return;
-    }
-    logger.d('About to download file');
-
-    id = entry.id.toString();
-
-    // get stuff from the secure storage
-    String client = await storage.read(key: 'client') ?? '';
-    token = await storage.read(key: 'AccessToken') ??
-        prefs.getString('accessToken') ??
-        '';
-    final device = prefs.getString('device') ?? '';
-    final deviceId = prefs.getString('deviceId');
-    final version = prefs.getString('version') ?? '';
-    fileName = await fileNameFromTitle(entry.path.split('/').last);
-    dirLocation =
-        await getApplicationDocumentsDirectory().then((value) => value.path);
-    Map<String, String> headers = {
-      'Accept':
-          'text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8',
-      'Accept-Encoding': 'gzip, deflate',
-      'Accept-Language': 'en-US,en;q=0.5',
-      'Connection': 'keep-alive',
-      'Upgrade-Insecure-Requests': '1',
-      'Authorization':
-          'MediaBrowser Client="$client", Device="$device", DeviceId="$deviceId", Version="$version", Token="$token"',
-    };
-    // url = url + '/Items/' + comicId + '/Download?api_key=' + token;
-    var files = await Directory(dirLocation).list().toList();
-    logger.d(files.toString());
-    String dir = dirLocation + '/' + fileName;
-    logger.d(dir);
-    logger.d('Folder does not exist');
-    // try {
-    // make directory
-    await Directory(dirLocation).create(recursive: true);
-    logger.d('Directory created');
-    // set the location of the folder
-    dir = dirLocation + '/' + fileName;
-    // set the comic file
-    entry.filePath = dir;
-    logger.d('Directory created');
-    logger.d('Attempting to download file');
-    final api = Tentacle(basePathOverride: entry.url).getLibraryApi();
-    Response<Uint8List> download;
-    downloading = true;
-    download = await api
-        .getDownload(
-      itemId: id,
-      headers: headers,
-      onReceiveProgress: (received, total) {
-        setState(() {
-          progress = (received / total * 100);
-        });
-      },
-    )
-        .onError((error, stackTrace) {
-      logger.e(error);
-      logger.e(stackTrace);
-      setState(() {
-        downloading = false;
-        progress = 0.0;
-        downloadStatus = DownloadStatus.DownloadFailed;
-      });
-      return Response<Uint8List>(
-        data: Uint8List(0),
-        requestOptions: RequestOptions(path: ''),
-        statusCode: 0,
-      );
-    });
-    if (download.statusCode != 200) {
-      logger.e('Download failed');
-      setState(() {
-        downloading = false;
-        progress = 0.0;
-        downloadStatus = DownloadStatus.DownloadFailed;
-      });
-      return;
-    }
-    logger.d('File downloaded');
-    // update to say writing file
-    await writeToFile(download, dir);
-
-    await extractFile(dir);
-
-    setState(() {
-      entry.downloaded = true;
-      entry.progress = 0.0;
-      // entry.filePath = dirLocation + '/' + fileName;
-      // pop the navigator but pass in the value of true
-      Navigator.pop(context, entry);
-    });
-    // }
-    logger.d('title: ' + entry.title);
-    logger.d('comicFolder: ' + comicFolder);
-
-    // save the comic to the database
-    await isar!.writeTxn(() async {
-      await isar!.entrys.put(entry);
-    });
-    // prefs.setString(title, comicFolder);
-  }
-
-  Future<void> writeToFile(Response<Uint8List> data, String dir) async {
-    downloadStatus = DownloadStatus.Downloaded;
-    final file = File(dir);
-    await file.writeAsBytes(data.data!);
-  }
-
-  // now we will build the UI
-  // if the file is downloading then show a circular progress indicator
-  // otherwise we will show a screen saying the file is already downloaded
-  // There shouldn't be a download button
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(AppLocalizations.of(context)?.downloading ?? 'Downloading'),
-        automaticallyImplyLeading: !downloading,
-        actions: [
-          if (!downloading)
-            IconButton(
-              icon: Icon(Icons.download),
-              onPressed: () {
-                showDialog(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: Text((AppLocalizations.of(context)?.redownload ??
-                            'Redownload') +
-                        '?'),
-                    content: Text(
-                      AppLocalizations.of(context)?.redownload ??
-                          'Are you sure you want to redownload this file?',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(context, false);
-                        },
-                        child: Text(
-                            AppLocalizations.of(context)?.cancel ?? 'Cancel'),
-                      ),
-                      TextButton(
-                        onPressed: () {
-                          Navigator.pop(context, false);
-                          downloadFile(true);
-                        },
-                        child: Text(AppLocalizations.of(context)?.redownload ??
-                            'Redownload'),
-                      ),
-                    ],
-                  ),
-                );
-              },
-            )
-        ],
-      ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: WaveProgressBar(
-              progress: progress / 100,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [
-                  Colors.blue,
-                  Colors.blueAccent,
-                  Colors.teal,
-                ],
-              ),
-            ),
-          ),
-          Center(
-            child: downloading
-                ? Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        (AppLocalizations.of(context)?.downloadingFile ??
-                                'Downloading File:') +
-                            ' ' +
-                            progress.toStringAsFixed(2) +
-                            '%',
-                        style: TextStyle(
-                            fontSize: 30, fontWeight: FontWeight.bold),
-                      ),
-                      SizedBox(
-                          height: MediaQuery.of(context).size.height * 0.4),
-                    ],
-                  )
-                : (downloadStatus != DownloadStatus.DownloadFailed &&
-                        downloadStatus != DownloadStatus.DecompressingFailed &&
-                        !downloaded)
-                    ? Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            AppLocalizations.of(context)?.fileDownloaded ??
-                                'File Downloaded',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(fontSize: 20),
-                          ),
-                          SizedBox(height: 20),
-                          Icon(Icons.check_circle,
-                              size: 100, color: Colors.green),
-                        ],
-                      )
-                    : Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            AppLocalizations.of(context)?.downloadFailed ??
-                                "The download was unable to complete. Please try again later.",
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.red),
-                          ),
-                          SizedBox(height: 20),
-                          Icon(Icons.error, size: 100, color: Colors.red),
-                        ],
-                      ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Future<void> extractFile(String dir) async {
-    logger.d('Extracting file');
-    downloadStatus = DownloadStatus.Decompressing;
-    String fileName2 = await fileNameFromTitle(entry.title);
-    SharedPreferences prefs = await SharedPreferences.getInstance();
-    bool useSentry = prefs.getBool('useSentry') ?? false;
-    // make directory
-    try {
-      await Directory(dirLocation).create(recursive: true);
-    } catch (e, s) {
-      if (useSentry) await Sentry.captureException(e, stackTrace: s);
-      logger.d(e.toString());
-    }
-    logger.d('Comic folder created');
-    logger.d('$dirLocation/$fileName2');
-
-    try {
-      await Directory(dirLocation + '/' + fileName2).create(recursive: true);
-    } catch (e, s) {
-      if (useSentry) await Sentry.captureException(e, stackTrace: s);
-      logger.d(e.toString());
-    }
-    List<String> audioFileTypes = [
-      'flac',
-      'mpga',
-      'mp3',
-      'm3u',
-      'm3u8',
-      'm4a',
-      'm4b',
-      'wav',
-    ];
-    comicFolder = dirLocation + '/' + fileName2;
-    if (dir.contains('.zip') || dir.contains('.cbz')) {
-      var bytes = File(dirLocation + '/' + fileName).readAsBytesSync();
-
-      // extract the zip file
-      var archive = ZipDecoder().decodeBytes(bytes);
-      for (var file in archive) {
-        var filename = file.name;
-        if (file.isFile) {
-          var data = file.content as List<int>;
-          File(dirLocation + '/' + fileName2 + '/' + filename)
-            ..createSync(recursive: true)
-            ..writeAsBytesSync(data);
-        } else {
-          try {
-            await Directory(dirLocation + '/' + fileName2 + '/' + filename)
-                .create(recursive: true);
-          } catch (e, s) {
-            if (useSentry) await Sentry.captureException(e, stackTrace: s);
-            logger.d(e.toString());
-          }
-        }
-      }
-      logger.d('Unzipped');
-      File(dirLocation + '/' + fileName).deleteSync();
-
-      entry.downloaded = true;
-
-      entry.folderPath = dirLocation + '/' + fileName2;
-
-      logger.d('Zip file extracted');
-      parseXML(entry);
-    } else if (dir.contains('.rar') || dir.contains('.cbr')) {
-      try {
-        await UnrarFile.extract_rar(
-            dirLocation + '/' + fileName, dirLocation + '/' + fileName2 + '/');
-        logger.d('Rar file extracted');
-        logger.d('Unzipped');
-        File(dirLocation + '/' + fileName).deleteSync();
-        entry.downloaded = true;
-        entry.folderPath = dirLocation + '/' + fileName2;
-      } catch (e, s) {
-        if (useSentry) await Sentry.captureException(e, stackTrace: s);
-        logger.d(e.toString());
-      }
-      parseXML(entry);
-    } else if (entry.path.contains('.pdf')) {
-      logger.d('PDF file');
-
-      try {
-        var file = File(dirLocation + '/' + fileName);
-        try {
-          await Directory('$dirLocation/$fileName2').create(recursive: true);
-        } catch (e, s) {
-          if (useSentry) await Sentry.captureException(e, stackTrace: s);
-          logger.d(e.toString());
-        }
-        file.renameSync(comicFolder + '/' + fileName);
-        entry.folderPath = comicFolder;
-        entry.filePath = comicFolder + '/' + fileName;
-        logger.d('PDF file moved');
-        entry.downloaded = true;
-      } catch (e, s) {
-        if (useSentry) await Sentry.captureException(e, stackTrace: s);
-        logger.d(e.toString());
-      }
-
-      logger.d('PDF file extracted to folder');
-      logger.d('PDF file extracted');
-    } else if (dir.contains('.epub')) {
-      logger.d('EPUB file');
-      try {
-        var file = File(dirLocation + '/' + fileName);
-        try {
-          await Directory('$dirLocation/$fileName2').create(recursive: true);
-        } catch (e, s) {
-          if (useSentry) await Sentry.captureException(e, stackTrace: s);
-          logger.d(e.toString());
-        }
-        file.renameSync(dirLocation + '/' + fileName2 + '/' + fileName);
-        entry.folderPath = dirLocation + '/' + fileName2;
-        entry.filePath = dirLocation + '/' + fileName2 + '/' + fileName;
-        logger.d('EPUB file moved');
-        entry.downloaded = true;
-      } catch (e, s) {
-        if (useSentry) await Sentry.captureException(e, stackTrace: s);
-        logger.e(e.toString());
-      }
-
-      logger.d('EPUB file extracted');
-      // get the OEBPS/content.opf file and parse it
-      logger.d('Now parsing the content.opf file');
-      parseEpub(entry);
-      // check if director contains audio file
-    } else if (audioFileTypes.any(dir.contains)) {
-      logger.d('Audio file');
-      try {
-        var file = File(dirLocation + '/' + await fileNameFromTitle(fileName));
-        try {
-          await Directory('$dirLocation/$fileName2').create(recursive: true);
-        } catch (e, s) {
-          if (useSentry) await Sentry.captureException(e, stackTrace: s);
-          logger.d(e.toString());
-        }
-        file.renameSync(dirLocation + '/' + fileName2 + '/' + fileName);
-        entry.folderPath = dirLocation + '/' + fileName2;
-        entry.filePath = dirLocation + '/' + fileName2 + '/' + fileName;
-        logger.d('Audio file moved');
-        entry.downloaded = true;
-        entry.folderPath = dirLocation + '/' + fileName2;
-      } catch (e, s) {
-        if (useSentry) await Sentry.captureException(e, stackTrace: s);
-        logger.e(e.toString());
-      }
-    } else {
-      logger.e('Error');
-    }
-
-    logger.d('IsarId: ${entry.isarId}');
-    await isar?.writeTxn(() async {
-      await isar?.entrys.put(entry).then((value) {
-        logger.d('Entry updated');
-        logger.d('isarId: ${entry.isarId}');
-        logger.d('entry.filePath: ${entry.filePath}');
-      });
-    });
-  }
+  State<DownloadScreen> createState() => _DownloadScreenState();
 }
 
 enum DownloadStatus {
   NotDownloaded,
   Downloading,
-  Downloaded,
   Decompressing,
-  DownloadFailed,
-  DecompressingFailed,
+  Downloaded,
+  Failed,
+}
+
+class _DownloadScreenState extends State<DownloadScreen> {
+  static const _archiveExtensions = ['zip', 'cbz', 'rar', 'cbr'];
+  static const _audioExtensions = [
+    'flac',
+    'mpga',
+    'mp3',
+    'm3u',
+    'm3u8',
+    'm4a',
+    'm4b',
+    'wav',
+  ];
+
+  late Entry entry;
+  double progress = 0.0;
+  int receivedBytes = 0;
+  int totalBytes = 0;
+  DownloadStatus status = DownloadStatus.NotDownloaded;
+  String errorMessage = '';
+  String currentStep = '';
+  CancelToken? _cancelToken;
+  bool _disposed = false;
+  DateTime _lastProgressUpdate = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    entry = widget.entry;
+    _start();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _cancelToken?.cancel('Screen closed');
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    if (entry.downloaded && await _existingDownloadIsValid()) {
+      if (!mounted) return;
+      setState(() => status = DownloadStatus.Downloaded);
+      return;
+    }
+    await _download();
+  }
+
+  Future<bool> _existingDownloadIsValid() async {
+    if (entry.folderPath.isEmpty) return false;
+    final folder = Directory(entry.folderPath);
+    return folder.exists();
+  }
+
+  Map<String, String> _headers(SharedPreferences prefs) {
+    final token = prefs.getString('accessToken') ?? '';
+    final client = prefs.getString('client') ?? 'JellyBook';
+    final device = prefs.getString('device') ?? 'Windows PC';
+    final deviceId = prefs.getString('deviceId') ?? 'JellyBook-Windows';
+    final version = prefs.getString('version') ?? '';
+    return {
+      'Accept': '*/*',
+      'Authorization':
+          'MediaBrowser Client="$client", Device="$device", DeviceId="$deviceId", Version="$version", Token="$token"',
+    };
+  }
+
+  String _nameFromDisposition(String? disposition) {
+    if (disposition == null) return '';
+    // filename*=UTF-8''name.ext or filename="name.ext"
+    final star = RegExp(r"filename\*\s*=\s*UTF-8''([^;]+)", caseSensitive: false)
+        .firstMatch(disposition);
+    if (star != null) {
+      try {
+        return Uri.decodeComponent(star.group(1)!.trim());
+      } catch (_) {}
+    }
+    final plain = RegExp(r'filename\s*=\s*"?([^";]+)"?', caseSensitive: false)
+        .firstMatch(disposition);
+    return plain?.group(1)?.trim() ?? '';
+  }
+
+  Future<void> _download() async {
+    if (!mounted) return;
+    setState(() {
+      status = DownloadStatus.Downloading;
+      progress = 0.0;
+      receivedBytes = 0;
+      totalBytes = 0;
+      errorMessage = '';
+      currentStep = '';
+    });
+
+    File? tempFile;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final libraryDir = await resolveLibraryDirectory();
+      final server = prefs.getString('server') ?? entry.url;
+
+      String remoteName = remoteBaseName(entry.path);
+      if (remoteName.isEmpty) remoteName = sanitizeFileName(entry.title);
+      String extension = fileExtension(remoteName);
+
+      final safeId = entry.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+      final folderName =
+          '${sanitizeFileName(entry.title, fallback: 'book')}_${safeId.length > 8 ? safeId.substring(0, 8) : safeId}';
+      final targetDir = p.join(libraryDir, folderName);
+
+      _cancelToken = CancelToken();
+      final url = '$server/Items/${entry.id}/Download';
+      final dio = Dio();
+      final response = await dio.get<ResponseBody>(
+        url,
+        options: Options(
+          responseType: ResponseType.stream,
+          headers: {
+            ..._headers(prefs),
+            'Accept-Encoding': 'identity',
+          },
+          followRedirects: true,
+          validateStatus: (code) => code != null && code >= 200 && code < 300,
+          receiveTimeout: const Duration(minutes: 30),
+          sendTimeout: const Duration(seconds: 30),
+        ),
+        cancelToken: _cancelToken,
+      );
+
+      final dispositionName =
+          _nameFromDisposition(response.headers.value('content-disposition'));
+      if (dispositionName.isNotEmpty && fileExtension(dispositionName).isNotEmpty) {
+        remoteName = dispositionName;
+        extension = fileExtension(remoteName);
+      }
+      final downloadName = sanitizeFileName(remoteName, fallback: 'book${extension.isEmpty ? '' : '.$extension'}');
+      await Directory(libraryDir).create(recursive: true);
+      tempFile = File(p.join(libraryDir, '.$safeId.download'));
+      if (await tempFile.exists()) await tempFile.delete();
+
+      int? declaredTotal = int.tryParse(
+          response.headers.value(Headers.contentLengthHeader) ?? '');
+      totalBytes = declaredTotal ?? 0;
+
+      final sink = tempFile.openWrite();
+      try {
+        await for (final chunk in response.data!.stream) {
+          sink.add(chunk);
+          receivedBytes += chunk.length;
+          final now = DateTime.now();
+          if (now.difference(_lastProgressUpdate).inMilliseconds > 80) {
+            _lastProgressUpdate = now;
+            if (mounted) {
+              setState(() {
+                progress = totalBytes > 0
+                    ? (receivedBytes / totalBytes).clamp(0.0, 1.0)
+                    : 0.0;
+              });
+            }
+          }
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+
+      if (_disposed) return;
+
+      if (mounted) {
+        setState(() {
+          progress = 1.0;
+          status = DownloadStatus.Decompressing;
+          currentStep = extension.toUpperCase();
+        });
+      }
+
+      await _prepareFile(
+        downloadedFile: tempFile,
+        fileName: downloadName,
+        extension: extension,
+        targetDir: targetDir,
+      );
+
+      // Success: persist and return to the previous screen.
+      entry.downloaded = true;
+      entry.progress = 0.0;
+      entry.pageNum = 0;
+      final isar = Isar.getInstance();
+      await isar?.writeTxn(() async {
+        await isar.entrys.put(entry);
+      });
+      if (!mounted) return;
+      setState(() => status = DownloadStatus.Downloaded);
+      Navigator.of(context).pop(entry);
+    } catch (e, s) {
+      logger.e('Download failed: $e\n$s');
+      if (tempFile != null) {
+        try {
+          if (await tempFile.exists()) await tempFile.delete();
+        } catch (_) {}
+      }
+      if (!mounted || _disposed) return;
+      final cancelled = e is DioException && CancelToken.isCancel(e);
+      setState(() {
+        status = DownloadStatus.Failed;
+        errorMessage = cancelled ? 'Download cancelled.' : _friendlyError(e);
+      });
+    }
+  }
+
+  String _friendlyError(Object e) {
+    if (e is DioException) {
+      final code = e.response?.statusCode;
+      if (code == 401 || code == 403) {
+        return 'Jellyfin rejected the download (HTTP $code). Sign out and sign in again.';
+      }
+      if (code != null) return 'Server returned HTTP $code while downloading.';
+      if (e.type == DioExceptionType.receiveTimeout ||
+          e.type == DioExceptionType.connectionTimeout) {
+        return 'The connection timed out. Check your server and try again.';
+      }
+      return 'Could not connect to the server. Check your connection and try again.';
+    }
+    if (e is ArchiveExtractionException) return e.message;
+    if (e is FileSystemException) {
+      return 'Could not write to the library folder: ${e.message}';
+    }
+    return e.toString();
+  }
+
+  Future<void> _prepareFile({
+    required File downloadedFile,
+    required String fileName,
+    required String extension,
+    required String targetDir,
+  }) async {
+    final target = Directory(targetDir);
+    if (await target.exists()) await target.delete(recursive: true);
+    await target.create(recursive: true);
+
+    if (_archiveExtensions.contains(extension)) {
+      try {
+        if (extension == 'zip' || extension == 'cbz') {
+          await ArchiveExtractor.extractZip(downloadedFile.path, targetDir);
+        } else {
+          await ArchiveExtractor.extractRar(downloadedFile.path, targetDir);
+        }
+      } finally {
+        try {
+          if (await downloadedFile.exists()) await downloadedFile.delete();
+        } catch (_) {}
+      }
+      entry.folderPath = targetDir;
+      // Kept for backwards compatibility: the original archive path tells the
+      // reader which kind of archive this entry came from.
+      entry.filePath = p.join(p.dirname(targetDir), fileName);
+      if (extension == 'zip' || extension == 'cbz' || extension == 'rar' || extension == 'cbr') {
+        try {
+          await parseXML(entry);
+        } catch (e) {
+          logger.w('ComicInfo.xml not processed: $e');
+        }
+      }
+      return;
+    }
+
+    if (extension == 'pdf' || extension == 'epub' || _audioExtensions.contains(extension)) {
+      final finalFile = File(p.join(targetDir, fileName));
+      try {
+        await downloadedFile.rename(finalFile.path);
+      } on FileSystemException {
+        await downloadedFile.copy(finalFile.path);
+        await downloadedFile.delete();
+      }
+      entry.folderPath = targetDir;
+      entry.filePath = finalFile.path;
+      if (extension == 'epub') {
+        try {
+          await parseEpub(entry);
+        } catch (e) {
+          logger.w('EPUB metadata could not be read: $e');
+        }
+      }
+      return;
+    }
+
+    try {
+      if (await downloadedFile.exists()) await downloadedFile.delete();
+    } catch (_) {}
+    try {
+      if (await target.exists()) await target.delete(recursive: true);
+    } catch (_) {}
+    throw ArchiveExtractionException(
+        'The file type ".$extension" is not supported by JellyBook.');
+  }
+
+  Future<void> _retry() async {
+    _cancelToken?.cancel('Retry');
+    await _download();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final busy = status == DownloadStatus.Downloading ||
+        status == DownloadStatus.Decompressing;
+
+    return Scaffold(
+      appBar: AppBar(
+        automaticallyImplyLeading: !busy,
+        title: Text(entry.title),
+      ),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(28),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      status == DownloadStatus.Failed
+                          ? Icons.error_outline
+                          : status == DownloadStatus.Downloaded
+                              ? Icons.check_circle_outline
+                              : Icons.downloading,
+                      size: 56,
+                      color: status == DownloadStatus.Failed
+                          ? theme.colorScheme.error
+                          : theme.colorScheme.primary,
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      entry.title,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleLarge
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                    const SizedBox(height: 20),
+                    if (status == DownloadStatus.Downloading) ...[
+                      LinearProgressIndicator(
+                        value: totalBytes > 0 ? progress : null,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        totalBytes > 0
+                            ? '${(progress * 100).toStringAsFixed(1)}%  Â·  ${_formatBytes(receivedBytes)} / ${_formatBytes(totalBytes)}'
+                            : '${_formatBytes(receivedBytes)} downloaded',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 6),
+                      Text(
+                        loc?.downloadingFile ?? 'Downloading File:',
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant),
+                      ),
+                    ] else if (status == DownloadStatus.Decompressing) ...[
+                      const LinearProgressIndicator(minHeight: 8),
+                      const SizedBox(height: 12),
+                      Text(
+                        '${loc?.extractingContent ?? 'Extracting Content'} (${currentStep.isEmpty ? '...' : currentStep})',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ] else if (status == DownloadStatus.Downloaded) ...[
+                      Text(
+                        loc?.fileDownloaded ?? 'File Downloaded',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ] else if (status == DownloadStatus.Failed) ...[
+                      Text(
+                        loc?.downloadFailed ??
+                            'The download was unable to complete. Please try again later.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(color: theme.colorScheme.error),
+                      ),
+                      if (errorMessage.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        SelectableText(
+                          errorMessage,
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
+                      const SizedBox(height: 20),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            child: Text(loc?.cancel ?? 'Cancel'),
+                          ),
+                          const SizedBox(width: 12),
+                          FilledButton.icon(
+                            onPressed: _retry,
+                            icon: const Icon(Icons.refresh),
+                            label: Text(loc?.redownload ?? 'Retry'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
 }

@@ -209,5 +209,15 @@
   "no": "No",
   "@no": {},
   "giveFeedback": "Opinar",
-  "@giveFeedback": {}
+  "@giveFeedback": {},
+  "logout": "Cerrar sesión",
+  "@logout": {},
+  "logoutConfirm": "¿Cerrar sesión en este servidor Jellyfin? Los libros descargados permanecerán en este PC.",
+  "@logoutConfirm": {},
+  "download": "Descargar",
+  "@download": {},
+  "tableOfContents": "Índice",
+  "@tableOfContents": {},
+  "translator": "Traductor",
+  "@translator": {}
 }

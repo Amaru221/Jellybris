@@ -1,28 +1,31 @@
-// the purpose of this file is to write a extension to the Localizations class to set a new locale
+// Locale provider. A null locale means "follow the Windows/OS language".
 
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class LocaleChangeNotifier extends ChangeNotifier {
   LocaleChangeNotifier(BuildContext context, SharedPreferences prefs) {
-    _locale = Locale(prefs.getString("localeString") ?? "en");
+    final saved = prefs.getString('localeString');
+    if (saved != null && saved.isNotEmpty && saved != 'system') {
+      _locale = Locale(saved);
+    } else {
+      _locale = null;
+    }
   }
-  Locale _locale = const Locale("en");
 
-  // async function to get the locale from shared preferences
-  Locale get locale {
-    SharedPreferences.getInstance().then((prefs) {
-      return Locale(prefs.getString("localeString") ?? "en");
-    });
-    return _locale;
-  }
+  Locale? _locale;
+
+  /// Null lets MaterialApp resolve the system locale.
+  Locale? get locale => _locale;
 
   set setLocale(String localeString) {
-    _locale = Locale(localeString);
-    // save the locale to shared preferences
+    if (localeString.isEmpty || localeString == 'system') {
+      _locale = null;
+    } else {
+      _locale = Locale(localeString);
+    }
     SharedPreferences.getInstance().then((prefs) {
-      prefs.setString("localeString", localeString);
-      notifyListeners();
+      prefs.setString('localeString', localeString);
     });
     notifyListeners();
   }

@@ -1,226 +1,379 @@
-// The purpose of this file is to have a screen where the users
-// can see all their comics and manage them
+// Main shell: a Windows-style left navigation sidebar on desktop and the
+// original bottom navigation bar on phones/tablets.
 
 import 'package:flutter/material.dart';
-import 'package:jellybook/models/login.dart';
-import 'package:isar/isar.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
+import 'package:flutter/services.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
-import 'package:connectivity_plus/connectivity_plus.dart';
-
-// Screens imports
-import 'package:jellybook/screens/MainScreens/mainMenu.dart';
-import 'package:jellybook/screens/MainScreens/settingsScreen.dart';
-import 'package:jellybook/screens/MainScreens/downloadsScreen.dart';
-import 'package:jellybook/screens/MainScreens/continueReadingScreen.dart';
-import 'package:jellybook/screens/loginScreen.dart';
-import 'package:jellybook/screens/offlineBookReader.dart';
 import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/variables.dart';
-import 'package:shared_preferences/shared_preferences.dart';
-
-// Cupertino imports
-import 'package:flutter/cupertino.dart';
+import 'package:jellybook/screens/MainScreens/continueReadingScreen.dart';
+import 'package:jellybook/screens/MainScreens/downloadsScreen.dart';
+import 'package:jellybook/screens/MainScreens/mainMenu.dart';
+import 'package:jellybook/screens/MainScreens/searchScreen.dart';
+import 'package:jellybook/screens/MainScreens/settingsScreen.dart';
+import 'package:jellybook/utils/app_paths.dart';
+import 'package:window_manager/legacy.dart';
 
 class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
   @override
-  _HomeScreenState createState() => _HomeScreenState();
+  State<HomeScreen> createState() => _HomeScreenState();
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  /*
-           Heres what this should look like:
-           - should be a grid view of cards
-           - each comic should have its own card
-           - the cards should have:
-                - a photo
-                - the title
-                - the release data if known
-                - a more info button
-                - a progress bar if book has been started
-           - At the bottom will be a bar witch will contain the following sections:
-                - a library section
-                - a search section
-                - a settings section
-        */
-  SharedPreferences? prefs;
+  int _selectedIndex = 0;
 
-  @override
-  void initState() {
-    Connectivity()
-        .onConnectivityChanged
-        .listen((List<ConnectivityResult> status) {
-      // Get the network status
-      if (prefs == null) {
-        setSharedPrefs();
-      }
-      // if the user is offline
-      if (status.contains(ConnectivityResult.none)) {
-        // show the offline book reader
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-              builder: (context) => OfflineBookReader(
-                    prefs: prefs!,
-                  )),
-        );
-      }
-    });
-    super.initState();
+  List<Widget> get _screens => [
+        MainMenu(onNavigate: _navigateTo),
+        const DownloadsScreen(),
+        const ContinueReadingScreen(),
+        const SettingsScreen(),
+      ];
+
+  void _navigateTo(int index) {
+    if (!mounted) return;
+    setState(() => _selectedIndex = index);
   }
 
-  @override
-  void dispose() {
-    super.dispose();
-  }
-
-  Future<void> setSharedPrefs() async {
-    prefs = await SharedPreferences.getInstance();
-  }
-
-  // create a listener to see if the user is online or offline
-  Future<bool> checkConnectivity() async {
-    var connectivityResult = await (Connectivity().checkConnectivity());
-    if (connectivityResult == ConnectivityResult.none) {
-      return false;
-    } else {
-      return true;
-    }
-  }
-
-  Future<void> logout() async {
-    final isar = Isar.getInstance();
-    var logins = await isar!.logins.where().findAll();
-    var loginIds = logins.map((e) => e.isarId).toList();
-    await isar.writeTxn(() async {
-      isar.logins.deleteAll(loginIds);
-      logger.d('deleted ${loginIds.length} logins');
-    });
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => LoginScreen()),
+  Future<void> _openSearch() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute(builder: (context) => const SearchScreen()),
     );
   }
 
-  int _selectedIndex = 0;
-  final List<Widget> screens = [
-    MainMenu(),
-    DownloadsScreen(),
-    ContinueReadingScreen(),
-    SettingsScreen(),
-  ];
+  Future<void> _toggleFullscreen() async {
+    if (!isDesktopPlatform) return;
+    final isFull = await windowManager.isFullScreen();
+    await windowManager.setFullScreen(!isFull);
+  }
 
-// should be a futureBuilder
   @override
   Widget build(BuildContext context) {
-    // have the body be the selected screen
+    if (isDesktopPlatform) {
+      return CallbackShortcuts(
+        bindings: <ShortcutActivator, VoidCallback>{
+          const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true):
+              _openSearch,
+          const SingleActivator(LogicalKeyboardKey.digit1, control: true): () =>
+              _navigateTo(0),
+          const SingleActivator(LogicalKeyboardKey.digit2, control: true): () =>
+              _navigateTo(1),
+          const SingleActivator(LogicalKeyboardKey.digit3, control: true): () =>
+              _navigateTo(2),
+          const SingleActivator(LogicalKeyboardKey.digit4, control: true): () =>
+              _navigateTo(3),
+        },
+        child: Focus(
+          autofocus: true,
+          child: Scaffold(
+            body: Row(
+              children: [
+                _DesktopSidebar(
+                  selectedIndex: _selectedIndex,
+                  onSelect: _navigateTo,
+                  onSearch: _openSearch,
+                  onToggleFullscreen: _toggleFullscreen,
+                ),
+                Expanded(
+                  child: _screens[_selectedIndex],
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       resizeToAvoidBottomInset: true,
       extendBody: true,
-      body: screens[_selectedIndex],
-      // use the cupertino bottom navigation bar if the user is on ios
-      bottomNavigationBar: Theme.of(context).platform == TargetPlatform.iOS
-          ? CupertinoTabBar(
-              backgroundColor: Theme.of(context).brightness == Brightness.dark
-                  ? Theme.of(context).primaryColor
-                  : CupertinoTheme.of(context).barBackgroundColor,
+      body: _screens[_selectedIndex],
+      bottomNavigationBar: Container(
+        height: 70,
+        decoration: BoxDecoration(
+          color: Theme.of(context).primaryColor,
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(20),
+            topRight: Radius.circular(20),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.only(left: 15.0, right: 15.0, top: 8, bottom: 15),
+          child: GNav(
+            rippleColor: Theme.of(context).colorScheme.secondary,
+            hoverColor: Theme.of(context).colorScheme.secondary,
+            activeColor: Colors.white,
+            tabBorderRadius: 15,
+            tabBackgroundGradient: LinearGradient(
+              colors: [
+                const Color(0xFFAA5CC3).withOpacity(0.75),
+                const Color(0xFF00A4DC).withOpacity(0.75),
+              ],
+            ),
+            tabActiveBorder: Theme.of(context).brightness == Brightness.dark
+                ? Border.all(color: Colors.transparent, width: 0)
+                : Border.all(color: Colors.white, width: 1),
+            haptic: true,
+            iconSize: 24,
+            gap: 7,
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
+            duration: const Duration(milliseconds: 600),
+            tabBackgroundColor: Theme.of(context).primaryColor,
+            color: Colors.white,
+            tabs: [
+              GButton(
+                icon: Icons.home,
+                text: AppLocalizations.of(context)?.home ?? 'Home',
+              ),
+              GButton(
+                icon: Icons.download,
+                text: AppLocalizations.of(context)?.downloads ?? 'Downloads',
+              ),
+              GButton(
+                icon: Icons.book,
+                text: AppLocalizations.of(context)?.reading ?? 'Reading',
+              ),
+              GButton(
+                icon: Icons.settings,
+                text: AppLocalizations.of(context)?.settings ?? 'Settings',
+              ),
+            ],
+            selectedIndex: _selectedIndex,
+            onTabChange: _navigateTo,
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-              // activeColor: Theme.of(context).colorScheme.onPrimary,
-              // inactiveColor: Theme.of(context).colorScheme.onSecondary,
-              items: [
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.home),
-                  label: AppLocalizations.of(context)?.home ?? 'Home',
+class _DesktopSidebar extends StatelessWidget {
+  final int selectedIndex;
+  final ValueChanged<int> onSelect;
+  final VoidCallback onSearch;
+  final VoidCallback onToggleFullscreen;
+
+  const _DesktopSidebar({
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.onSearch,
+    required this.onToggleFullscreen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final loc = AppLocalizations.of(context);
+    final expanded = MediaQuery.of(context).size.width >= 1080;
+    final width = expanded ? 228.0 : 78.0;
+    final isDark = theme.brightness == Brightness.dark;
+    final bg = isDark ? const Color(0xFF151821) : Colors.white;
+
+    final items = [
+      (Icons.collections_bookmark_outlined, loc?.library ?? 'Library', 0),
+      (Icons.download_outlined, loc?.downloads ?? 'Downloads', 1),
+      (Icons.auto_stories_outlined, loc?.continueReading ?? 'Continue Reading', 2),
+      (Icons.settings_outlined, loc?.settings ?? 'Settings', 3),
+    ];
+
+    return Container(
+      width: width,
+      decoration: BoxDecoration(
+        color: bg,
+        border: Border(
+          right: BorderSide(color: theme.dividerTheme.color ?? const Color(0xFF2A2F3A)),
+        ),
+      ),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment:
+              expanded ? CrossAxisAlignment.start : CrossAxisAlignment.center,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(expanded ? 18 : 0, 18, expanded ? 12 : 0, 14),
+              child: expanded
+                  ? Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.asset('assets/images/Logo.png',
+                              width: 36, height: 36),
+                        ),
+                        const SizedBox(width: 10),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'JellyBook',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -0.3,
+                              ),
+                            ),
+                            Text(
+                              'for Windows',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    )
+                  : Tooltip(
+                      message: 'JellyBook',
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(10),
+                        child: Image.asset('assets/images/Logo.png',
+                            width: 36, height: 36),
+                      ),
+                    ),
+            ),
+            if (expanded)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Material(
+                  color: theme.colorScheme.surfaceContainerHighest
+                      .withOpacity(isDark ? 0.45 : 1),
+                  borderRadius: BorderRadius.circular(10),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    onTap: onSearch,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      child: Row(
+                        children: [
+                          Icon(Icons.search,
+                              size: 19, color: theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              loc?.search ?? 'Search',
+                              style: theme.textTheme.bodyMedium?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant),
+                            ),
+                          ),
+                          Text(
+                            'Ctrl K',
+                            style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.download),
-                  label: AppLocalizations.of(context)?.downloads ?? 'Downloads',
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: IconButton(
+                  tooltip: '${loc?.search ?? 'Search'} (Ctrl+K)',
+                  icon: const Icon(Icons.search),
+                  onPressed: onSearch,
                 ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.book),
-                  label: AppLocalizations.of(context)?.reading ?? 'Reading',
+              ),
+            const SizedBox(height: 14),
+            for (final item in items)
+              _SidebarItem(
+                icon: item.$1,
+                label: item.$2,
+                selected: selectedIndex == item.$3,
+                expanded: expanded,
+                onTap: () => onSelect(item.$3),
+              ),
+            const Spacer(),
+            if (expanded)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 12, 4),
+                child: Text(
+                  'F11  Full screen',
+                  style: theme.textTheme.labelSmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
-                BottomNavigationBarItem(
-                  icon: Icon(Icons.settings),
-                  label: AppLocalizations.of(context)?.settings ?? 'Settings',
+              ),
+            Padding(
+              padding: EdgeInsets.only(bottom: 10, right: expanded ? 0 : 0),
+              child: expanded
+                  ? Align(
+                      alignment: Alignment.centerLeft,
+                      child: IconButton(
+                        tooltip: 'Full screen (F11)',
+                        icon: const Icon(Icons.fullscreen),
+                        onPressed: onToggleFullscreen,
+                      ),
+                    )
+                  : IconButton(
+                      tooltip: 'Full screen (F11)',
+                      icon: const Icon(Icons.fullscreen),
+                      onPressed: onToggleFullscreen,
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SidebarItem extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool selected;
+  final bool expanded;
+  final VoidCallback onTap;
+
+  const _SidebarItem({
+    required this.icon,
+    required this.label,
+    required this.selected,
+    required this.expanded,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final selectedBg = theme.colorScheme.primary.withOpacity(0.14);
+    final selectedFg = theme.colorScheme.primary;
+    final child = Material(
+      color: selected ? selectedBg : Colors.transparent,
+      borderRadius: BorderRadius.circular(11),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(11),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: expanded ? 12 : 0, vertical: 11),
+          child: Row(
+            mainAxisAlignment:
+                expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
+            children: [
+              Icon(icon,
+                  size: 21,
+                  color: selected ? selectedFg : theme.colorScheme.onSurfaceVariant),
+              if (expanded) ...[
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                      color: selected ? selectedFg : theme.colorScheme.onSurface,
+                    ),
+                  ),
                 ),
               ],
-              currentIndex: _selectedIndex,
-              onTap: (index) {
-                setState(() {
-                  _selectedIndex = index;
-                });
-              },
-            )
-          : Container(
-              height: 70,
-              decoration: BoxDecoration(
-                color: Theme.of(context).primaryColor,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  topRight: Radius.circular(20),
-                ),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.only(
-                    left: 15.0, right: 15.0, top: 8, bottom: 15),
-                child: GNav(
-                  // use the theme colors
-                  // rippleColor: Colors.grey[300]!,
-                  // hoverColor: Colors.grey[100]!,
-                  // activeColor: Colors.white,
-                  rippleColor: Theme.of(context).colorScheme.secondary,
-                  hoverColor: Theme.of(context).colorScheme.secondary,
-                  activeColor: Colors.white,
-
-                  tabBorderRadius: 15,
-                  tabBackgroundGradient: LinearGradient(
-                    colors: [
-                      const Color(0xFFAA5CC3).withOpacity(0.75),
-                      const Color(0xFF00A4DC).withOpacity(0.75),
-                    ],
-                  ),
-                  // set the boarder color
-                  tabActiveBorder:
-                      Theme.of(context).brightness == Brightness.dark
-                          ? Border.all(color: Colors.transparent, width: 0)
-                          : Border.all(color: Colors.white, width: 1),
-                  haptic: true,
-                  iconSize: 24,
-                  gap: 7,
-                  padding: EdgeInsets.symmetric(horizontal: 24, vertical: 7),
-                  duration: Duration(milliseconds: 600),
-                  tabBackgroundColor: Theme.of(context).primaryColor,
-                  color: Colors.white,
-                  tabs: [
-                    GButton(
-                      icon: Icons.home,
-                      text: AppLocalizations.of(context)?.home ?? 'Home',
-                    ),
-                    GButton(
-                      icon: Icons.download,
-                      text: AppLocalizations.of(context)?.downloads ??
-                          'Downloads',
-                    ),
-                    GButton(
-                      icon: Icons.book,
-                      text: AppLocalizations.of(context)?.reading ?? 'Reading',
-                    ),
-                    GButton(
-                      icon: Icons.settings,
-                      text:
-                          AppLocalizations.of(context)?.settings ?? 'Settings',
-                    ),
-                  ],
-                  selectedIndex: _selectedIndex,
-                  onTabChange: (index) {
-                    setState(() {
-                      _selectedIndex = index;
-                    });
-                  },
-                ),
-              ),
-            ),
+            ],
+          ),
+        ),
+      ),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 12, vertical: 3),
+      child: expanded ? child : Tooltip(message: label, child: child),
     );
   }
 }

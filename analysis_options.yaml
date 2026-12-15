@@ -35,6 +35,7 @@ analyzer:
     - android/**
     - ios/**
     - linux/**
+    - windows/**
   plugins:
     - dart_code_linter
 

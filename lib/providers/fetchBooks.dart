@@ -89,10 +89,10 @@ Future<void> getComics(String comicsId) async {
     Entry entry = Entry(
       id: element.id ?? '',
       title: element.name ?? '',
-      imagePath: element.imageTags!['Primary'] != null
+      imagePath: (element.imageTags != null && element.imageTags!['Primary'] != null)
           ? '$url/Items/${element.id}/Images/Primary?&quality=90&Tag=${element.imageTags!['Primary']}'
           : 'Asset',
-      releaseDate: element.productionYear.toString(),
+      releaseDate: element.productionYear?.toString() ?? 'null',
       path: element.path ?? '',
       description: element.overview ?? '',
       url: url ?? '',
@@ -119,14 +119,20 @@ Future<void> getComics(String comicsId) async {
     ];
 
     String entryPath = element.path.toString().toLowerCase();
+    final String entryExt = entryPath.contains('.')
+        ? entryPath.substring(entryPath.lastIndexOf('.') + 1)
+        : '';
     // check if its a book, comic, or audiobook
     if (element.type.toString().toLowerCase() == 'folder') {
       entry.type = EntryType.folder;
-    } else if (bookFileTypes.contains(entryPath)) {
+    } else if (bookFileTypes.contains(entryExt)) {
       entry.type = EntryType.book;
-    } else if (comicFileTypes.contains(entryPath)) {
+    } else if (comicFileTypes.contains(entryExt)) {
       entry.type = EntryType.comic;
-    } else if (audioFileTypes.contains(entryPath)) {
+    } else if (audioFileTypes.contains(entryExt)) {
+      entry.type = EntryType.audiobook;
+    } else if (element.mediaType != null &&
+        element.mediaType.toString().toLowerCase().contains('audio')) {
       entry.type = EntryType.audiobook;
     }
 

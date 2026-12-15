@@ -49,8 +49,10 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
           status.contains(ConnectivityResult.mobile) ||
           status.contains(ConnectivityResult.ethernet)) {
         final isar = Isar.getInstance();
-        final login = isar!.logins.where().findFirstSync();
-        if (login!.serverUrl.isNotEmpty && login.username.isNotEmpty) {
+        final login = isar?.logins.where().findFirstSync();
+        if (login != null &&
+            login.serverUrl.isNotEmpty &&
+            login.username.isNotEmpty) {
           final url = login.serverUrl;
           final username = login.username;
           final password = login.password;

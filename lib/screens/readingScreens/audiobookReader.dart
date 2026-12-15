@@ -1,362 +1,381 @@
-// The purpose of this file is to allow the user to listen to the audiobook they have downloaded
+﻿// Audiobook player with resume, ±30 s skipping, playback speed and keyboard
+// shortcuts (Space = play/pause, ←/→ = seek).
 
 import 'dart:async';
-import 'package:flutter/material.dart';
-import 'package:isar/isar.dart';
-import 'package:intl/intl.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/variables.dart';
-import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter_background_service/flutter_background_service.dart';
-import 'package:jellybook/widgets/roundedImageWithShadow.dart';
 
-// audiobook reader
+import 'package:audioplayers/audioplayers.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:isar/isar.dart';
+import 'package:jellybook/l10n/app_localizations.dart';
+import 'package:jellybook/models/entry.dart';
+import 'package:jellybook/utils/app_paths.dart';
+import 'package:jellybook/variables.dart';
+import 'package:jellybook/widgets/roundedImageWithShadow.dart';
+import 'package:window_manager/legacy.dart';
+
 class AudioBookReader extends StatefulWidget {
   final String title;
   final String audioBookId;
 
   const AudioBookReader({
-    Key? key,
+    super.key,
     required this.title,
     required this.audioBookId,
-  }) : super(key: key);
+  });
 
   @override
-  _AudioBookReaderState createState() => _AudioBookReaderState();
+  State<AudioBookReader> createState() => _AudioBookReaderState();
 }
 
 class _AudioBookReaderState extends State<AudioBookReader> {
-  late AudioPlayer audioPlayer;
-  Timer? timer;
-  String audioPath = '';
-  Duration duration = Duration();
-  Duration position = Duration();
-  bool isPlaying = false;
-  double playbackProgress = 0.0;
-  String imageUrl = '';
-  double playbackSpeed = 1.0;
+  final AudioPlayer _player = AudioPlayer();
+  final List<StreamSubscription> _subscriptions = [];
+  Timer? _saveTimer;
+  String _audioPath = '';
+  String _imageUrl = 'asset';
+  String? _error;
+  bool _loading = true;
+  bool _isPlaying = false;
+  Duration _duration = Duration.zero;
+  Duration _position = Duration.zero;
+  double _playbackSpeed = 1.0;
 
   @override
   void initState() {
     super.initState();
-    audioPlayer = AudioPlayer();
-    // timer every 10 seconds to update the progress
-    timer = Timer.periodic(
+    _listen();
+    _load();
+    _saveTimer = Timer.periodic(
       const Duration(seconds: 10),
-      (Timer t) => savePosition(),
+      (_) => _savePosition(),
     );
-
-    audioPlayer.onPlayerStateChanged.listen(
-      (playerState) => isPlaying = playerState == PlayerState.playing,
-    );
-
-    audioPlayer.onDurationChanged.listen((duration) {
-      setState(() {
-        playbackProgress = 0.0;
-      });
-    });
-    audioPlayer.onPositionChanged.listen((position) {
-      setState(() {
-        playbackProgress = position.inMilliseconds.toDouble();
-      });
-    });
   }
 
-  Future<void> savePosition() async {
-    Isar? isar = Isar.getInstance();
-    if (isar != null) {
-      var entry = await isar.entrys
+  void _listen() {
+    _subscriptions.add(_player.onPlayerStateChanged.listen((state) {
+      if (!mounted) return;
+      setState(() => _isPlaying = state == PlayerState.playing);
+    }));
+    _subscriptions.add(_player.onDurationChanged.listen((duration) {
+      if (!mounted) return;
+      setState(() => _duration = duration);
+    }));
+    _subscriptions.add(_player.onPositionChanged.listen((position) {
+      if (!mounted) return;
+      setState(() => _position = position);
+    }));
+    _subscriptions.add(_player.onPlayerComplete.listen((_) async {
+      if (!mounted) return;
+      setState(() {
+        _isPlaying = false;
+        _position = _duration;
+      });
+      await _savePosition(finished: true);
+    }));
+  }
+
+  Future<void> _load() async {
+    try {
+      final isar = Isar.getInstance();
+      final entry = await isar?.entrys
           .where()
           .filter()
           .idEqualTo(widget.audioBookId)
           .findFirst();
-      if (entry != null) {
-        await isar.writeTxn(() async {
-          entry.pageNum = position.inMilliseconds;
-          isar.entrys.put(entry);
-        });
-        logger.d('saved position: ${entry.pageNum}');
-      }
+      if (entry == null) throw 'This audiobook is not in the local database.';
+      final path = entry.filePath;
+      if (path.isEmpty) throw 'The audio file path is missing.';
+      await _player.setSource(DeviceFileSource(path));
+      final duration = await _player.getDuration() ?? Duration.zero;
+      Duration saved = Duration(milliseconds: entry.pageNum);
+      if (saved > duration && duration > Duration.zero) saved = duration;
+      if (saved > Duration.zero) await _player.seek(saved);
+      if (!mounted) return;
+      setState(() {
+        _audioPath = path;
+        _imageUrl = entry.imagePath;
+        _duration = duration;
+        _position = saved;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
     }
+  }
+
+  Future<void> _savePosition({bool finished = false}) async {
+    if (_audioPath.isEmpty) return;
+    final isar = Isar.getInstance();
+    if (isar == null) return;
+    final entry = await isar.entrys
+        .where()
+        .filter()
+        .idEqualTo(widget.audioBookId)
+        .findFirst();
+    if (entry == null) return;
+    entry.pageNum = _position.inMilliseconds;
+    if (_duration.inMilliseconds > 0) {
+      entry.progress = (_position.inMilliseconds / _duration.inMilliseconds) * 100;
+    }
+    if (finished) entry.progress = 100;
+    await isar.writeTxn(() async {
+      await isar.entrys.put(entry);
+    });
+  }
+
+  Future<void> _togglePlay() async {
+    if (_audioPath.isEmpty) return;
+    if (_isPlaying) {
+      await _player.pause();
+      await _savePosition();
+    } else {
+      if (_duration > Duration.zero && _position >= _duration) {
+        await _player.seek(Duration.zero);
+      }
+      await _player.resume();
+      if (mounted) setState(() => _isPlaying = true);
+    }
+  }
+
+  Future<void> _seekBy(int seconds) async {
+    if (_audioPath.isEmpty) return;
+    var target = _position + Duration(seconds: seconds);
+    if (target < Duration.zero) target = Duration.zero;
+    if (_duration > Duration.zero && target > _duration) target = _duration;
+    await _player.seek(target);
+    if (mounted) setState(() => _position = target);
+  }
+
+  Future<void> _seekTo(double milliseconds) async {
+    final target = Duration(milliseconds: milliseconds.round());
+    await _player.seek(target);
+    if (mounted) setState(() => _position = target);
+  }
+
+  Future<void> _setSpeed(double speed) async {
+    setState(() => _playbackSpeed = speed);
+    await _player.setPlaybackRate(speed);
+  }
+
+  Future<void> _toggleFullscreen() async {
+    if (!isDesktopPlatform) return;
+    final isFull = await windowManager.isFullScreen();
+    await windowManager.setFullScreen(!isFull);
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.space) {
+      _togglePlay();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowRight) {
+      _seekBy(15);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowLeft) {
+      _seekBy(-15);
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   @override
   void dispose() {
+    _saveTimer?.cancel();
+    for (final sub in _subscriptions) {
+      sub.cancel();
+    }
+    _savePosition();
+    _player.stop();
+    _player.dispose();
     super.dispose();
-    audioPlayer.stop();
-    audioPlayer.release();
-    audioPlayer.dispose();
-    timer?.cancel();
   }
 
-  Future<void> playAudio(String audioPath) async {
-    logger.d('audioPath: $audioPath');
-    await audioPlayer.play(DeviceFileSource(audioPath));
-    await audioPlayer.seek(position);
-    FlutterBackgroundService().invoke("setAsForeground");
-    setState(() {
-      isPlaying = true;
-    });
-  }
-
-  Future<void> pauseAudio() async {
-    await savePosition();
-    await audioPlayer.pause();
-    FlutterBackgroundService().invoke("setAsBackground");
-    setState(() {
-      isPlaying = false;
-    });
-  }
-
-  Future<void> stopAudio() async {
-    await savePosition();
-    await audioPlayer.stop();
-    FlutterBackgroundService().invoke("setAsBackground");
-    setState(() {
-      isPlaying = false;
-      playbackProgress = 0.0;
-    });
-  }
-
-  Future<String> getAudioPath() async {
-    Isar? isar = Isar.getInstance();
-    if (isar != null) {
-      var entry = await isar.entrys
-          .where()
-          .filter()
-          .idEqualTo(widget.audioBookId)
-          .findFirst();
-      if (entry != null) {
-        // find the duration
-        duration = await audioPlayer.getDuration() ?? Duration();
-        audioPath = entry.filePath;
-        position = Duration(milliseconds: entry.pageNum);
-        imageUrl = entry.imagePath;
-
-        return entry.filePath;
-      }
-    }
-
-    return '';
-  }
-
-  String formatDuration(double milliseconds) {
-    Duration duration = Duration(milliseconds: milliseconds.toInt());
-    String twoDigits(int n) => n.toString().padLeft(2, "0");
-    String hours = twoDigits(duration.inHours);
-    String minutes = twoDigits(duration.inMinutes.remainder(60));
-    String seconds = twoDigits(duration.inSeconds.remainder(60));
-
-    String formattedDuration = "$minutes:$seconds";
-    if (duration.inHours > 0) {
-      formattedDuration = "$hours:$formattedDuration";
-    }
-
-    return formattedDuration;
-  }
-
-  void showPlaybackSpeedDialog(BuildContext context) {
-    var locale = AppLocalizations.of(context)?.localeName;
-    showDialog(
-      context: context,
-      builder: (BuildContext context) {
-        double localPlaybackSpeed = playbackSpeed;
-
-        return AlertDialog(
-          titlePadding: EdgeInsets.zero, // Remove default title padding
-          title: Center(
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const SizedBox(width: 48),
-                Text(
-                  AppLocalizations.of(context)?.playbackSpeed ??
-                      'Playback Speed',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close),
-                  onPressed: () {
-                    Navigator.of(context).pop(); // Close the dialog
-                  },
-                ),
-                // reset the playback speed to 1.0
-                IconButton(
-                  icon: const Icon(Icons.refresh),
-                  onPressed: () {
-                    setState(() {
-                      localPlaybackSpeed = 1.0;
-                      playbackSpeed = 1.0;
-                    });
-                    audioPlayer.setPlaybackRate(localPlaybackSpeed);
-                  },
-                ),
-              ],
-            ),
-          ),
-          content: StatefulBuilder(
-            builder: (BuildContext context, StateSetter setState) {
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Stack(
-                    children: [
-                      Slider(
-                        value: localPlaybackSpeed,
-                        onChanged: (double value) {
-                          setState(() {
-                            localPlaybackSpeed = value;
-                            playbackSpeed = value;
-                          });
-                          audioPlayer.setPlaybackRate(localPlaybackSpeed);
-                        },
-                        min: 0.25,
-                        max: 4.0,
-                        divisions: 15,
-                      ),
-                      Positioned(
-                        top: -3, // Adjust the position of the labels
-                        left: 0,
-                        right: 0,
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 20),
-                          child: Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                NumberFormat.decimalPattern(locale)
-                                    .format(0.25),
-                              ),
-                              Text(
-                                NumberFormat.decimalPattern(locale).format(1),
-                              ),
-                              Text(
-                                NumberFormat.decimalPattern(locale).format(2),
-                              ),
-                              Text(
-                                NumberFormat.decimalPattern(locale).format(3),
-                              ),
-                              Text(
-                                NumberFormat.decimalPattern(locale).format(4),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  Text(
-                    '${AppLocalizations.of(context)?.currentSpeed ?? 'Current Speed'}: ${localPlaybackSpeed.toStringAsFixed(2)} ${AppLocalizations.of(context)?.speedMultiplier ?? 'x'}',
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
-    );
+  String _format(Duration d) {
+    String two(int n) => n.toString().padLeft(2, '0');
+    final h = d.inHours;
+    final m = two(d.inMinutes.remainder(60));
+    final s = two(d.inSeconds.remainder(60));
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
   }
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
+    final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title),
-        // back arrow
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          onPressed: () {
-            Navigator.pop(context);
-            Navigator.pop(context);
-          },
-        ),
+        title: Text(widget.title, overflow: TextOverflow.ellipsis),
+        actions: [
+          if (isDesktopPlatform)
+            IconButton(
+              tooltip: 'Full screen (F11)',
+              icon: const Icon(Icons.fullscreen),
+              onPressed: _toggleFullscreen,
+            ),
+          const SizedBox(width: 6),
+        ],
       ),
-      body: Center(
-        child: FutureBuilder(
-          future: getAudioPath(),
-          builder: (context, snapshot) {
-            return snapshot.hasData
-                ? audioPlayerWidget(snapshot.data.toString())
-                : const CircularProgressIndicator();
-          },
-        ),
-      ),
-    );
-  }
-
-  Widget audioPlayerWidget(String audioPath) {
-    Size mediaQuery = MediaQuery.of(context).size;
-
-    return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        SizedBox(
-          height: mediaQuery.height * 0.4,
-          width: mediaQuery.width * 0.8,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 20, 8, 8),
-            child: Container(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: Theme.of(context).shadowColor.withOpacity(0.5),
-                    spreadRadius: 1,
-                    blurRadius: 3,
-                    offset: const Offset(2, 3),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator())
+          : _error != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline,
+                            color: Colors.redAccent, size: 56),
+                        const SizedBox(height: 12),
+                        Text(_error!, textAlign: TextAlign.center),
+                        const SizedBox(height: 18),
+                        FilledButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: Text(loc?.ok ?? 'OK'),
+                        ),
+                      ],
+                    ),
                   ),
-                ],
-              ),
-              child: RoundedImageWithShadow(
-                imageUrl: imageUrl,
-                ratio: 1,
-              ),
-            ),
-          ),
-        ),
-        // spacer
-        const SizedBox(height: 20),
-        Slider(
-          value: playbackProgress,
-          min: 0.0,
-          max: duration.inMilliseconds.toDouble(),
-          onChanged: (value) {
-            setState(() {
-              playbackProgress = value;
-            });
-            audioPlayer.seek(Duration(milliseconds: value.toInt()));
-          },
-        ),
-        Text(
-          "${formatDuration(playbackProgress)} / ${formatDuration(duration.inMilliseconds.toDouble())}",
-          style: const TextStyle(fontSize: 24),
-        ),
-        const SizedBox(height: 20),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            IconButton(
-              icon: Icon(isPlaying ? Icons.pause : Icons.play_arrow),
-              onPressed: isPlaying ? pauseAudio : () => playAudio(audioPath),
-            ),
-            IconButton(
-              icon: const Icon(Icons.stop),
-              onPressed: stopAudio,
-            ),
-            IconButton(
-              icon: const Icon(Icons.speed),
-              onPressed: () {
-                showPlaybackSpeedDialog(context);
-              },
-            ),
-          ],
-        ),
-        SizedBox(height: mediaQuery.height * 0.2),
-      ],
+                )
+              : Focus(
+                  autofocus: true,
+                  onKeyEvent: _handleKey,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 520),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxHeight: 300),
+                              child: RoundedImageWithShadow(
+                                imageUrl: _imageUrl,
+                                radius: 18,
+                              ),
+                            ),
+                            const SizedBox(height: 22),
+                            Text(
+                              widget.title,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: theme.textTheme.titleLarge
+                                  ?.copyWith(fontWeight: FontWeight.bold),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Audiobook',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant),
+                            ),
+                            const SizedBox(height: 20),
+                            Slider(
+                              value: _duration.inMilliseconds > 0
+                                  ? _position.inMilliseconds
+                                      .clamp(0, _duration.inMilliseconds)
+                                      .toDouble()
+                                  : 0,
+                              max: _duration.inMilliseconds > 0
+                                  ? _duration.inMilliseconds.toDouble()
+                                  : 1,
+                              onChanged: _duration.inMilliseconds > 0
+                                  ? (value) => setState(() => _position =
+                                      Duration(milliseconds: value.round()))
+                                  : null,
+                              onChangeEnd: _seekTo,
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Text(_format(_position)),
+                                  Text(_format(_duration)),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 14),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Back 30 seconds',
+                                  iconSize: 30,
+                                  icon: const Icon(Icons.replay_10_rounded),
+                                  onPressed: () => _seekBy(-30),
+                                ),
+                                const SizedBox(width: 10),
+                                FilledButton(
+                                  onPressed: _togglePlay,
+                                  style: FilledButton.styleFrom(
+                                    shape: const CircleBorder(),
+                                    padding: const EdgeInsets.all(18),
+                                  ),
+                                  child: Icon(
+                                    _isPlaying
+                                        ? Icons.pause_rounded
+                                        : Icons.play_arrow_rounded,
+                                    size: 36,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                IconButton(
+                                  tooltip: 'Forward 30 seconds',
+                                  iconSize: 30,
+                                  icon: const Icon(Icons.forward_30_rounded),
+                                  onPressed: () => _seekBy(30),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            PopupMenuButton<double>(
+                              tooltip: 'Playback speed',
+                              initialValue: _playbackSpeed,
+                              onSelected: _setSpeed,
+                              itemBuilder: (context) => [
+                                for (final speed in const [
+                                  0.75,
+                                  1.0,
+                                  1.25,
+                                  1.5,
+                                  1.75,
+                                  2.0,
+                                  2.5,
+                                  3.0
+                                ])
+                                  PopupMenuItem(
+                                    value: speed,
+                                    child: Text('${speed}x'),
+                                  ),
+                              ],
+                              child: Chip(
+                                avatar: const Icon(Icons.speed, size: 18),
+                                label: Text('Speed: ${_playbackSpeed}x'),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              'Space: play/pause  ·  ←/→: seek 15 s',
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                  color: theme.colorScheme.onSurfaceVariant),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
     );
   }
 }

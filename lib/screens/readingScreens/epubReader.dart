@@ -1,322 +1,261 @@
-// the purpose of this file is to read epub files
+﻿// EPUB reader using the bundled jellybook_epub_view package.
 
+import 'dart:async';
 import 'dart:io';
+
 import 'package:flutter/material.dart';
-// import 'package:epub_view_enhanced/epub_view_enhanced.dart';
-import 'package:jellybook_epub_view/jellybook_epub_view.dart';
-import 'package:permission_handler/permission_handler.dart';
 import 'package:isar/isar.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
+import 'package:jellybook/l10n/app_localizations.dart';
 import 'package:jellybook/models/entry.dart';
-import 'package:url_launcher/url_launcher.dart';
-import 'package:jellybook/variables.dart';
-import 'package:audioplayers/audioplayers.dart';
 import 'package:jellybook/screens/AudioPicker.dart';
-import 'package:flutter_background_service/flutter_background_service.dart';
+import 'package:jellybook/utils/app_paths.dart';
+import 'package:jellybook/variables.dart';
 import 'package:jellybook/widgets/AudioPlayerWidget.dart';
+import 'package:jellybook_epub_view/jellybook_epub_view.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:window_manager/legacy.dart';
 
 class EpubReader extends StatefulWidget {
   final String title;
   final String comicId;
 
-  EpubReader({
-    required this.title,
-    required this.comicId,
-  });
+  const EpubReader({super.key, required this.title, required this.comicId});
 
-  _EpubReaderState createState() => _EpubReaderState(
-        title: title,
-        comicId: comicId,
-      );
+  @override
+  State<EpubReader> createState() => _EpubReaderState();
 }
 
 class _EpubReaderState extends State<EpubReader> {
-  final String title;
-  final String comicId;
-
-  List<String> chapters = [];
-  String filePath = '';
-  int pageNum = 0;
-  double progress = 0.0;
-  String fileType = '';
-  final isar = Isar.getInstance();
-
-  // audio variables
-  String audioPath = '';
-  AudioPlayer audioPlayer = AudioPlayer();
-  bool isPlaying = false;
-  Duration audioPosition = const Duration();
-  String audioId = '';
-
-  _EpubReaderState({
-    required this.title,
-    required this.comicId,
-  });
-
-  late EpubController _epubController;
-
-  // we will find the index position and jump to position
-
-  // late EpubBookRef _epubBookRef;
-  // Future<void> saveProgress(String url) async {
-  //   final isar = Isar.getInstance();
-  //   final entry = await isar!.entrys.filter().idEqualTo(comicId).findFirst();
-  //   // final entry = await isar!.entrys.where().idEqualTo(comicId).findFirst();
-  //
-  //   // update the entry
-  //   // entry!.pageNum = page;
-  //
-  //   // delete the old entry and add the new one
-  //   await isar.writeTxn(() async {
-  //     // await isar.entrys.put(entry);
-  //   });
-  //
-  //   logger.d("saved progress");
-  //   // logger.d("page num: ${entry.pageNum}");
-  // }
-
-  Future<void> updateChapter(String epubCfiNum) async {
-    if (epubCfiNum == "error") {
-      return;
-    }
-    final entry = await isar!.entrys.where().idEqualTo(comicId).findFirst();
-    logger.d("epubCfiNum: $epubCfiNum");
-    await isar!.writeTxn(() async {
-      entry!.epubCfi = epubCfiNum;
-      await isar!.entrys.put(entry);
-    });
-  }
-
-  Future<void> goToChapter(EpubController epubController) async {
-    final entry = await isar!.entrys.where().idEqualTo(comicId).findFirst();
-    var pageCfi = entry!.epubCfi;
-    if (pageCfi.isNotEmpty && pageCfi != "") {
-      logger.d("pageCfi: $pageCfi");
-      epubController.gotoEpubCfi(pageCfi);
-      // _epubController.gotoEpubCfi(pageCfi);
-    }
-  }
-
-  Future<void> openController() async {
-    final entry = await isar!.entrys.where().idEqualTo(comicId).findFirst();
-    final filePath = entry!.filePath;
-    _epubController = EpubController(
-      document: EpubDocument.openFile(File(addEscapeSequence(filePath))),
-    );
-  }
-
-  String addEscapeSequence(String str) {
-    str = str
-        // replace all the single quotes with double single quotes
-        .replaceAll("'", "\\'")
-        // replace all the double quotes with double double quotes
-        .replaceAll('"', '\\"')
-        // replace all the [ with double [
-        .replaceAll('[', '\\[')
-        // replace all the ] with double ]
-        .replaceAll(']', '\\]')
-        // replace all the { with double {
-        .replaceAll('{', '\\{')
-        // replace all the } with double }
-        .replaceAll('}', '\\}')
-        // replace all the ( with double (
-        .replaceAll('(', '\\(')
-        // replace all the ) with double )
-        .replaceAll(')', '\\)')
-        // replace all the < with double <
-        .replaceAll('<', '\\<')
-        // replace all the > with double >
-        .replaceAll('>', '\\>')
-        // replace all the | with double |
-        .replaceAll('|', '\\|')
-        // replace all the ? with double ?
-        .replaceAll('?', '\\?')
-        // replace all the * with double *
-        .replaceAll('*', '\\*')
-        // replace all the + with double +
-        .replaceAll('+', '\\+')
-        // replace all the , with double ,
-        .replaceAll(',', '\\,')
-        // replace all the ; with double ;
-        .replaceAll(';', '\\;')
-        // replace all the : with double :
-        .replaceAll(':', '\\:');
-    return str;
-  }
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  EpubController? _epubController;
+  bool _loading = true;
+  String? _error;
+  String _audioPath = '';
 
   @override
   void initState() {
     super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      final isar = Isar.getInstance();
+      final entry = await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
+      if (entry == null) throw 'This book is not in the local database.';
+      final path = entry.filePath;
+      if (path.isEmpty || !await File(path).exists()) {
+        throw 'The EPUB file could not be found:\n$path';
+      }
+      final controller = EpubController(
+        document: EpubDocument.openFile(File(path)),
+      );
+      if (!mounted) {
+        controller.dispose();
+        return;
+      }
+      setState(() {
+        _epubController = controller;
+        _loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _error = '$e';
+        _loading = false;
+      });
+    }
   }
 
   @override
   void dispose() {
-    _epubController.dispose();
-    audioPlayer.dispose();
+    _epubController?.dispose();
     super.dispose();
   }
 
-  Future<void> onAudioPickerPressed() async {
-    var result = await Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (context) => AudioPicker(),
-      ),
-    );
-    if (result != null) {
-      await getAudioId(result);
-      logger.d('result: $result');
-      setState(() => audioPath = result);
-    }
-  }
-
-  Future<void> playAudio(String audioPath, Duration position) async {
-    logger.d('audioPath: $audioPath');
-    await audioPlayer.play(DeviceFileSource(audioPath), position: position);
-    await audioPlayer.seek(position);
-    FlutterBackgroundService().invoke("setAsForeground");
-    setState(() {
-      isPlaying = true;
-    });
-
-    // Listen to audio position changes and update audioPosition variable
-    audioPlayer.onPositionChanged.listen((Duration newPosition) {
-      audioPosition = newPosition;
+  Future<void> _updateChapter(String? epubCfi) async {
+    if (epubCfi == null || epubCfi.isEmpty || epubCfi == 'error') return;
+    final isar = Isar.getInstance();
+    final entry = await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
+    if (entry == null) return;
+    await isar!.writeTxn(() async {
+      entry.epubCfi = epubCfi;
+      // EPUB locations are not page based; mark it as started.
+      if (entry.progress < 1) entry.progress = 1;
+      await isar.entrys.put(entry);
     });
   }
 
-  Future<void> savePosition() async {
-    Isar? isar = Isar.getInstance();
-    if (isar != null) {
-      var entry =
-          await isar.entrys.where().filter().idEqualTo(audioId).findFirst();
-      if (entry != null) {
-        await isar.writeTxn(() async {
-          entry.pageNum = audioPosition.inSeconds;
-          isar.entrys.put(entry);
-        });
-        logger.d('saved position: ${entry.pageNum}');
+  Future<void> _goToSavedChapter(EpubController controller) async {
+    final isar = Isar.getInstance();
+    final entry = await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
+    final cfi = entry?.epubCfi ?? '';
+    if (cfi.isNotEmpty) {
+      try {
+        controller.gotoEpubCfi(cfi);
+      } catch (e) {
+        logger.w('Could not restore EPUB position: $e');
       }
     }
   }
 
-  Future<void> pauseAudio() async {
-    await savePosition();
-    await audioPlayer.pause();
-    FlutterBackgroundService().invoke("setAsBackground");
-    setState(() {
-      isPlaying = false;
-    });
+  Future<void> _toggleFullscreen() async {
+    if (!isDesktopPlatform) return;
+    final isFull = await windowManager.isFullScreen();
+    await windowManager.setFullScreen(!isFull);
   }
 
-  Future<void> stopAudio() async {
-    await savePosition();
-    await audioPlayer.stop();
-    FlutterBackgroundService().invoke("setAsBackground");
-    setState(() {
-      isPlaying = false;
-    });
-  }
-
-  Future<void> getAudioId(String audioPath) async {
-    Isar? isar = Isar.getInstance();
-    if (isar != null) {
-      var entry = await isar.entrys
-          .where()
-          .filter()
-          .filePathEqualTo(audioPath)
-          .findFirst();
-      if (entry != null) {
-        setState(() {
-          audioId = entry.id;
-        });
-      }
-    }
-  }
-
-  Widget audioPlayerWidget() {
-    if (audioPath == '') {
-      return IconButton(
-        icon: const Icon(Icons.audiotrack),
-        onPressed: onAudioPickerPressed,
-      );
-    }
-    return AudioPlayerWidget(
-      audioPath: audioPath,
-      isPlaying: isPlaying,
-      progress: progress,
-      onAudioPickerPressed: onAudioPickerPressed,
+  Future<void> _onAudioPickerPressed() async {
+    final result = await Navigator.of(context).push<String>(
+      MaterialPageRoute(builder: (context) => AudioPicker()),
     );
+    if (result != null && mounted) setState(() => _audioPath = result);
   }
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder(
-        future: openController(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.done) {
-            return Scaffold(
-              appBar: AppBar(
-                title: EpubViewActualChapter(
-                  controller: _epubController,
-                  builder: (chapterValue) => Text(chapterValue?.chapter?.Title
-                          ?.replaceAll('\n', ' ')
-                          .trim() ??
-                      title),
+    final loc = AppLocalizations.of(context);
+    if (_loading) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.title)),
+        body: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const CircularProgressIndicator(),
+              const SizedBox(height: 16),
+              Text(loc?.loadingComic ?? 'Opening your book...'),
+            ],
+          ),
+        ),
+      );
+    }
+    if (_error != null || _epubController == null) {
+      return Scaffold(
+        appBar: AppBar(title: Text(widget.title)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, color: Colors.redAccent, size: 56),
+                const SizedBox(height: 12),
+                Text(_error ?? 'Could not open this EPUB.', textAlign: TextAlign.center),
+                const SizedBox(height: 18),
+                FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(loc?.ok ?? 'OK'),
                 ),
-                actions: [
-                  IconButton(
-                    icon: Icon(Icons.arrow_back),
-                    onPressed: () {
-                      Navigator.pop(context);
-                      Navigator.pop(context);
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Focus(
+      autofocus: true,
+      child: Scaffold(
+        key: _scaffoldKey,
+        appBar: AppBar(
+          leading: IconButton(
+            icon: const Icon(Icons.arrow_back),
+            onPressed: () => Navigator.of(context).pop(),
+          ),
+          title: EpubViewActualChapter(
+            controller: _epubController!,
+            builder: (chapterValue) => Text(
+              chapterValue?.chapter?.Title?.replaceAll('\n', ' ').trim() ??
+                  widget.title,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'Table of contents',
+              icon: const Icon(Icons.toc_rounded),
+              onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+            ),
+            if (isDesktopPlatform)
+              IconButton(
+                tooltip: 'Full screen (F11)',
+                icon: const Icon(Icons.fullscreen),
+                onPressed: _toggleFullscreen,
+              ),
+            IconButton(
+              tooltip: 'Read-along audio',
+              icon: Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
+              onPressed: _onAudioPickerPressed,
+            ),
+            const SizedBox(width: 6),
+          ],
+        ),
+        drawer: Drawer(
+          width: 320,
+          child: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: Text(
+                    loc?.tableOfContents ?? 'Table of contents',
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                const Divider(height: 1),
+                Expanded(
+                  child: EpubViewTableOfContents(controller: _epubController!),
+                ),
+              ],
+            ),
+          ),
+        ),
+        body: Column(
+          children: [
+            if (_audioPath.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                child: AudioPlayerWidget(
+                  audioPath: _audioPath,
+                  isPlaying: false,
+                  progress: 0,
+                  onAudioPickerPressed: _onAudioPickerPressed,
+                ),
+              ),
+            Expanded(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 980),
+                  child: EpubView(
+                    (url) {
+                      logger.d('External link pressed: $url');
+                      final uri = Uri.tryParse(url);
+                      if (uri != null) {
+                        launchUrl(uri, mode: LaunchMode.externalApplication);
+                      }
+                    },
+                    controller: _epubController!,
+                    onDocumentLoaded: (document) {
+                      logger.d('Document loaded: ${document.Title}');
+                      Future.delayed(const Duration(milliseconds: 700), () {
+                        if (mounted) _goToSavedChapter(_epubController!);
+                      });
+                    },
+                    onChapterChanged: (chapter) {
+                      _updateChapter(_epubController!.generateEpubCfi());
                     },
                   ),
-                  const SizedBox(
-                    width: 10,
-                  ),
-                  audioPlayerWidget(),
-                  const SizedBox(
-                    width: 10,
-                  ),
-                ],
-              ),
-              drawer: Drawer(
-                child: EpubViewTableOfContents(
-                  controller: _epubController,
                 ),
               ),
-              body: EpubView(
-                (url) {
-                  logger.d("External link pressed: $url");
-                  // open url in browser
-                  launchUrl(Uri.parse(url));
-                },
-                controller: _epubController,
-                onDocumentLoaded: (document) {
-                  logger.d("Document loaded: ${document.Title}");
-                  // wait 5 seconds and then go to the chapter
-                  Future.delayed(Duration(seconds: 5), () {
-                    logger.d("Document loaded: ${document.Title}");
-                    goToChapter(_epubController);
-                  });
-                  // goToChapter(_epubController);
-                },
-                onChapterChanged: (chapter) {
-                  // only do it every 5th time
-
-                  // logger.d("Chapter changed: $chapter");
-                  // logger.d(chapter!.position);
-                  updateChapter(_epubController.generateEpubCfi() ?? "error");
-                },
-              ),
-            );
-          } else {
-            return Scaffold(
-              body: Center(
-                child: CircularProgressIndicator(),
-              ),
-            );
-          }
-        });
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
