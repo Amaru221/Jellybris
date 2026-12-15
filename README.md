@@ -201,10 +201,16 @@ test/                               Pruebas unitarias y widget
   - Lectura de PDF con teclado y sincronización de progreso.
   - Lectura de CBZ/CBR con teclado, deslizador y zoom.
   - Favoritos, marcar como leído y persistencia.
+- Pruebas contra un **Jellyfin 12.4.0 real** (biblioteca de tipo Libros con 40 elementos: 39 EPUB y una carpeta):
+  - Autenticación con `AuthenticateByName` y obtención de vistas (`UserViews`).
+  - Obtención y parseo de los 40 elementos con la misma lógica de la app: 40/40 correctos, títulos con acentos, años, portadas y tipos.
+  - Descarga real del EPUB *1984* (557 885 bytes, ZIP válido) con el mismo endpoint y cabeceras que la app.
+  - Renderizado de ese EPUB real en el lector (portada «Cubierta», título «1984») mediante prueba de widget.
+  - Endpoints de favoritos (`FavoriteItems`, HTTP 200) y progreso de reproducción (`Playing/Progress`, HTTP 204).
 
 ### Limitaciones conocidas
 
-- No se ha probado contra una instancia real de Jellyfin en esta máquina; la capa de red es la de JellyBook/Tentacle y se ha validado con un mock fiel de la API. Si tu servidor devuelve datos con campos opcionales ausentes, avísame.
+- El servidor real probado solo contiene EPUB, así que PDF/audiolibros/CBR no se han validado contra ese servidor; sí contra el mock local.
 - El reproductor de audiolibros está implementado y compila, pero la reproducción real de audio no se validó de extremo a extremo en esta máquina.
 - Una sola cuenta/servidor a la vez (limitación heredada de JellyBook).
 - El instalador es portable + script de PowerShell; no hay MSIX firmado.

@@ -10,7 +10,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybook/models/entry.dart';
 import 'package:jellybook/models/folder.dart';
 import 'package:jellybook/models/login.dart';
+import 'dart:ffi' hide Size;
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:jellybook/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -22,7 +24,6 @@ import 'package:jellybook/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/legacy.dart';
-import 'package:window_manager/window_manager.dart' as wm;
 
 Future<String> get _localPath async {
   // Library folder where downloaded books are stored.
@@ -54,29 +55,66 @@ void moveFilesRecursive(Directory dir) {
   });
 }
 
+typedef _GetSystemMetricsNative = Int32 Function(Int32 index);
+typedef _GetSystemMetricsDart = int Function(int index);
+
+/// Size of the primary display in physical pixels (Windows only). Used to
+/// pick an initial window size that fits the screen and to center the window,
+/// even if Windows remembered an off-screen position from a previous run.
+Size _primaryScreenSize() {
+  try {
+    final user32 = DynamicLibrary.open('user32.dll');
+    final getMetrics = user32.lookupFunction<_GetSystemMetricsNative,
+        _GetSystemMetricsDart>('GetSystemMetrics');
+    final width = getMetrics(0); // SM_CXSCREEN
+    final height = getMetrics(1); // SM_CYSCREEN
+    if (width > 0 && height > 0) {
+      return Size(width.toDouble(), height.toDouble());
+    }
+  } catch (e) {
+    debugPrint('Could not read primary screen size: $e');
+  }
+  return const Size(1280, 800);
+}
+
 Future<void> _configureDesktopWindow() async {
   if (!isDesktopPlatform) return;
   await windowManager.ensureInitialized();
-  // Do not use WindowOptions.center: the legacy window_manager centering can
-  // place the window off-screen on multi-monitor / DPI-scaled setups. Let
-  // Windows choose the initial position, then just show and focus the window.
-  const options = WindowOptions(
-    size: Size(1320, 860),
-    minimumSize: Size(960, 640),
+
+  double width = 1320;
+  double height = 860;
+  double minWidth = 960;
+  double minHeight = 640;
+  Offset position = Offset.zero;
+  if (Platform.isWindows) {
+    final screen = _primaryScreenSize();
+    final maxWidth = math.max(640.0, screen.width - 80);
+    final maxHeight = math.max(520.0, screen.height - 80);
+    width = math.min(1320.0, maxWidth);
+    height = math.min(860.0, maxHeight);
+    minWidth = math.min(960.0, width);
+    minHeight = math.min(640.0, height);
+    // Center on the primary display. Setting this explicitly also recovers
+    // from an off-screen position Windows may have remembered for the exe.
+    position = Offset(
+      math.max(0.0, (screen.width - width) / 2),
+      math.max(0.0, (screen.height - height) / 2),
+    );
+  }
+
+  final options = WindowOptions(
+    size: Size(width, height),
+    minimumSize: Size(minWidth, minHeight),
     title: 'JellyBook',
-    backgroundColor: Color(0xFF12141A),
+    backgroundColor: const Color(0xFF12141A),
     titleBarStyle: TitleBarStyle.normal,
   );
   await windowManager.waitUntilReadyToShow(options, () async {
+    if (Platform.isWindows) {
+      await windowManager.setPosition(position);
+    }
     await windowManager.show();
     await windowManager.focus();
-    // Center with the native API (the legacy center option can misplace the
-    // window on multi-monitor/DPI-scaled desktops).
-    try {
-      wm.WindowManager.instance.getCurrent()?.center();
-    } catch (e) {
-      debugPrint('Could not center window: $e');
-    }
   });
 }
 
