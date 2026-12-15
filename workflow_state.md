@@ -88,7 +88,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 | Etapa | Estado | Resumen |
 | --- | --- | --- |
-| 1. Base y plataformas | 🟡 Parcial (~95 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; quedan CI (E1-T7) y ADR (E1-T8). |
+| 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
 | 2. Paquetes y visor con anotaciones | 🟡 Parcial (~35 %) | Plugins problemáticos resueltos/encapsulados y BD local operativa en Windows; faltan motor con anotaciones y modelo `BookAnnotation`. Decisiones de motor y BD ya tomadas. |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~60 %) | Buena base adaptativa y atajos en varios lectores; faltan menús contextuales, anotaciones, teclado EPUB, zoom PDF y pantallas heredadas. |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
@@ -119,6 +119,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | **D-04** | Alcance del MVP de la Etapa 4 | **Subrayados + notas + marcadores** | Exportar/importar, compartir, etiquetas avanzadas y estadísticas pasan al backlog futuro. | 2026-12-15 |
 | **D-05** | Compatibilidad del plugin Jellyfin | **Jellyfin 12.x mínimo** | El manifiesto del plugin debe declarar compatibilidad con 12.x; la versión validada de referencia es 12.4.0. El `TargetFramework` .NET se fijará al del SDK de plugins de Jellyfin 12.x al crear el proyecto (E4-T2). | 2026-12-15 |
 | **D-06** | Futuro de `unrar_file` y `flutter_background_service` | **Mantener encapsulados** | `unrar_file` se usa solo en Android/iOS; en escritorio se usa 7-Zip (Windows/Linux) o la estrategia que resuelva D-07 en macOS. `flutter_background_service` se usa solo en Android/iOS a través de `BackgroundServiceCompat`; en escritorio no se necesita. No se sustituyen por ahora. | 2026-12-15 |
+| **D-08** | Plataforma de CI y matriz | **GitHub Actions**: Windows (`windows-latest`) + Android (`ubuntu-latest`) | Flutter 3.50.3 fijado; Windows ejecuta analyze + tests + build release; Android ejecuta build APK debug con Java 21 y SDK 36/Build Tools 36-37. El job Linux se añadirá en E5-T8. | 2026-12-15 |
 
 ### 3.2 Decisiones pendientes (puertas)
 
@@ -127,7 +128,6 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | ID | Decisión | Opciones | Recomendación inicial | Se necesita en | Estado |
 | --- | --- | --- | --- | --- | --- |
 | **D-07** | Estrategia de extracción RAR en Linux y macOS | A) Depender de `7z`/`unrar` del sistema (paquete recomendado en Linux). B) Empaquetar un extractor propio (7-Zip/UnRAR) para Linux. C) Biblioteca nativa multiplataforma. | En Linux, usar 7-Zip del sistema o empaquetado según formato de distribución; documentar dependencia. Para macOS, decidir al llegar a E3-T5. | E3-T5 (macOS) / E5-T4 (Linux) | Pendiente |
-| **D-08** | Plataforma de CI y matriz | GitHub Actions u otra; Windows + Android (y Linux en E5-T8). | GitHub Actions con jobs Windows, Android y Ubuntu. | E1-T7 | Pendiente |
 | **D-09** | Formato de distribución Linux | A) `tar.gz` portable. B) `.deb`. C) AppImage. D) Combinación. | Empezar por `tar.gz` + `.deb` (o AppImage si se prioriza portabilidad); decidir al empaquetar. | E5-T7 | Pendiente |
 | **D-10** | Motor WebView para Epub.js en Linux | A) `flutter_inappwebview` sobre WebKitGTK si su soporte Linux es viable. B) Otra solución WebKitGTK/CEF. C) Mantener `jellybook_epub_view` como *fallback* temporal en Linux. | Verificar A en E5-T3; si no es estable, usar C hasta integrar B. | E5-T3 / E5-T5 | Pendiente |
 
@@ -142,13 +142,14 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 2026-12-15 | D-04 | MVP: subrayados, notas y marcadores | Decisión del usuario | E4-T1, E4-T10, backlog | Usuario |
 | 2026-12-15 | D-05 | Jellyfin 12.x mínimo (referencia 12.4.0) | Decisión del usuario | E4-T2, E4-T4, E4-T12 | Usuario |
 | 2026-12-15 | D-06 | Mantener `unrar_file` y `flutter_background_service` encapsulados como plugins solo-móviles | No bloquean Windows/Linux y evitan una sustitución innecesaria ahora | E1-T6, E5-T3 | Asistente |
+| 2026-12-15 | D-08 | GitHub Actions con jobs Windows y Android (Flutter 3.50.3) | Decisión del usuario; cubre la matriz de la Etapa 1 y deja Linux para E5-T8 | E1-T7, E5-T8 | Usuario |
 
 ---
 
 ## 4. Etapa 1 — Cerrar la base y habilitar plataformas
 
 **Objetivo:** proyecto compilable en Windows y Android, con llamadas específicas de plataforma encapsuladas en servicios.
-**Estado:** 🟡 Parcial (~80 %).
+**Estado:** ✅ Completada (100 %) — cerrada el 2026-12-15.
 
 ### Tareas
 
@@ -177,13 +178,15 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
     - Se mantienen `lib/utils/background_service_compat.dart` y `lib/services/archive_extractor.dart` como encapsulación de plugins de plataforma.
   - Retirada la migración Android antigua (`migrateToNewVersion`, `moveFilesRecursive`, `_localPath`) de `lib/main.dart`; ahora usa `resolveLibraryDirectory()` directamente.
   - Verificado: `flutter analyze lib` sin errores, `flutter test` 11/11, `flutter build windows --release` OK y `flutter build apk --debug` OK.
-- [ ] **E1-T7 — Pruebas de matriz y CI.**
-  - Resolver **D-08** (plataforma de CI y matriz).
-  - Automatizar build Windows + build Android debug y `flutter test`.
-  - Smoke test de arranque y login (como mínimo manual documentado; idealmente test de integración).
-- [ ] **E1-T8 — Documentar la base técnica (ADR breve).**
-  - Dejar registradas las decisiones ya tomadas (Isar, Epub.js/WebView2, pdfrx, plugin Jellyfin 12.x propio) y la estrategia de extracción de archivos por plataforma.
-  - Mantener `README.md` y `workflow_state.md` sincronizados con la realidad.
+- [x] **E1-T7 — Pruebas de matriz y CI.**
+  - **D-08 tomada:** GitHub Actions con jobs Windows y Android en `.github/workflows/ci.yml` (push/PR a `main` y `workflow_dispatch`), Flutter 3.50.3 fijado.
+  - Job **Windows** (`windows-latest`): `flutter pub get`, `flutter analyze lib`, `flutter test`, `flutter build windows --release`.
+  - Job **Android** (`ubuntu-latest`): Java 21, SDK Android 36 y Build Tools 36.0.0/37.0.0, `flutter pub get`, `flutter build apk --debug`.
+  - Smoke test de arranque/login añadido en `test/login_screen_smoke_test.dart` (marca Jellybris y controles de login); suite local: **12/12 tests**.
+  - Pruebas manuales de login real contra Jellyfin registradas en el historial de la Release v2.0.0.
+- [x] **E1-T8 — Documentar la base técnica (ADR breve).**
+  - Creado `docs/adr/0001-base-tecnica.md` con plataformas, Isar (D-01), Epub.js/WebView (D-02), pdfrx (D-03), plugin Jellyfin 12.x (D-04/D-05), extracción de archivos, servicios de plataforma, ventana de escritorio, CI (D-08) y entorno Linux.
+  - `README.md` y `workflow_state.md` sincronizados con la realidad.
 
 ### Criterio de cierre de Etapa 1
 
@@ -381,7 +384,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 8. Etapa 5 — Linux: desarrollo y compilación
 
 **Objetivo:** Jellybris funcional y empaquetado en Linux, reutilizando la lógica Dart común y los motores elegidos (Epub.js/WebView, pdfrx, Isar, plugin propio).
-**Estado:** 🔴 No iniciado (0 %). Existe `linux/` heredado con ID/título actualizados, pero sin compilar ni probar.
+**Estado:** 🟡 Parcial (~25 %). Entorno Docker y primer build Linux completados (E5-T1/E5-T2); pendientes matriz de plugins, servicios, lectores, empaquetado, CI y pruebas E2E.
 
 **Prerrequisitos:** Etapa 1 cerrada (base y CI). Puede avanzar en paralelo a las Etapas 2–4 en la parte de plataforma, pero para cerrar necesita los lectores, anotaciones y sincronización funcionando en Linux.
 
@@ -464,12 +467,14 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-15 | Asistente | 1 | E1-T5 — Toolchain Android completo y APK debug | — | `flutter doctor` sin avisos; `app-debug.apk` generado; AGP 9.1.1; `kotlin.incremental=false` |
 | 2026-12-15 | Asistente | 5 | E5-T1 — Entorno Linux en Docker verificado | `da8421d` | `docker/linux-dev.Dockerfile`; imagen `jellybris-linux-dev:3.50.3`; `flutter doctor -v` Linux OK |
 | 2026-12-15 | Asistente | 1 | E1-T6 — Auditoría de dependencias, D-06, servicios comunes y retirada de migración Android | — | 10 dependencias eliminadas; 3 servicios nuevos; `flutter analyze` OK; 11/11 tests; builds Windows y Android OK |
-| 2026-12-15 | Asistente | 5 | E5-T2 — Ajustes de `linux/` y primer build Linux en Docker | — | `flutter build linux --release` OK; `.desktop` e icono añadidos; Docker con libcurl + JDK 21 |
+| 2026-12-15 | Asistente | 5 | E5-T2 — Ajustes de `linux/` y primer build Linux en Docker | `e585d2c` | `flutter build linux --release` OK; `.desktop` e icono añadidos; Docker con libcurl + JDK 21 |
+| 2026-12-15 | Asistente | 1 | E1-T7 — CI GitHub Actions (Windows + Android) y smoke test de login | — | `.github/workflows/ci.yml`; `test/login_screen_smoke_test.dart`; 12/12 tests locales |
+| 2026-12-15 | Asistente | 1 | E1-T8 — ADR 0001 de base técnica | — | `docs/adr/0001-base-tecnica.md`; Etapa 1 cerrada |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E1-T7 — Pruebas de matriz y CI** (resolver D-08, automatizar tests + build Windows + build Android debug y smoke test). Después **E1-T8** (ADR breve) para cerrar la Etapa 1. En paralelo, la siguiente tarea Linux es **E5-T3** (matriz de plugins en Linux y resolución de D-07/D-10), seguida de E5-T4 y E5-T5.
+**E2-T1 — Preparar Isar para anotaciones (D-01 tomada)**: definir la colección `BookAnnotation`, su *codegen* y verificar Isar en Linux. Después E2-T2 (Epub.js + WebView2 con `flutter_inappwebview`) y E2-T3 (pdfrx). En paralelo, la siguiente tarea Linux es **E5-T3** (matriz de plugins en Linux, D-07 y D-10), seguida de E5-T4 y E5-T5.
 
 ---
 
