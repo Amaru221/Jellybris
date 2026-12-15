@@ -488,7 +488,7 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-15 | Asistente | 1 | E1-T7 — CI GitHub Actions (Windows + Android) y smoke test de login | `5f58efa` / `c3781a6` | `.github/workflows/ci.yml`; `test/login_screen_smoke_test.dart`; 12/12 tests locales; CI en verde (run 49591887735) |
 | 2026-12-15 | Asistente | 1 | E1-T8 — ADR 0001 de base técnica | `5f58efa` | `docs/adr/0001-base-tecnica.md`; Etapa 1 cerrada |
 | 2026-12-15 | Asistente | 2 | E2-T1 — Colección Isar `BookAnnotation` + codegen + test | `7af49ea` | `book_annotation.dart/.g.dart`; `BookAnnotationSchema` en `main.dart`; test passes en Windows y Linux |
-| 2026-12-15 | Asistente | 2 | E2-T2 — Lector EPUB Epub.js + `flutter_inappwebview` + puente de anotaciones | — | `epubReader.dart`, `legacyEpubReader.dart`, `assets/epub_reader/*`; builds Windows/Android/Linux OK; probe Chromium headless OK |
+| 2026-12-15 | Asistente | 2 | E2-T2 — Lector EPUB Epub.js + `flutter_inappwebview` + puente de anotaciones | `df43c9c` | `epubReader.dart`, `legacyEpubReader.dart`, `assets/epub_reader/*`; builds Windows/Android/Linux OK; probe Chromium headless OK; CI `49618833178` verde (Windows + Android) |
 | 2026-12-15 | Asistente | 5 | E5-T3 — Matriz de plugins Linux, 7-Zip `7zz` empaquetado, D-07/D-10 | — | `docs/linux-plugin-matrix.md`; tests Linux 13/13; build Linux OK; `7zz` + licencia |
 |  |  |  |  |  |  |
 
