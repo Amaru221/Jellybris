@@ -28,6 +28,15 @@ EPUB typography:
   `assets/epub_reader/reader.js` (mirror of `lib/utils/epub_text_fix.dart`).
   CFI generation and paragraph rendering both use the transformed document,
   so they stay consistent.
+- `lib/src/ui/jellybook_epub_view.dart`:
+  - Images inside chapters are resolved against the chapter file path and
+    inlined from `EpubContent.Images` as base64 data URIs so `flutter_html`
+    can render them offline (previously they were left as broken relative
+    URLs). Missing/SVG images are dropped; the cover uses `EpubBook.CoverImage`.
+  - Because the legacy renderer does not load the EPUB stylesheet, chapter
+    headings (`h1`–`h6`) and image-only blocks are centered explicitly, and
+    `<div>`-based paragraphs get a small vertical margin so consecutive
+    paragraphs remain separated.
 
 `pubspec.yaml` points the `jellybook_epub_view` dependency at this directory.
 If upstream adopts the fix (or the legacy reader is retired), switch back to

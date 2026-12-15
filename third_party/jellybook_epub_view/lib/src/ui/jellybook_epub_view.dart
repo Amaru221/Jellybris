@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:collection/collection.dart' show IterableExtension;
@@ -18,6 +19,105 @@ part '../helpers/epub_view_builders.dart';
 
 const _minTrailingEdge = 0.55;
 const _minLeadingEdge = -0.05;
+
+/// Resolves an image `src` (relative to the chapter file) to the key used in
+/// [EpubContent.images] (relative to the OPF directory).
+String _resolveRelativePath(String baseFile, String relative) {
+  var clean = relative.split('#').first.split('?').first;
+  try {
+    clean = Uri.decodeFull(clean);
+  } catch (_) {}
+  final parts = <String>[];
+  if (!clean.startsWith('/')) {
+    final slash = baseFile.lastIndexOf('/');
+    if (slash > 0) {
+      parts.addAll(baseFile.substring(0, slash).split('/'));
+    }
+  }
+  for (final segment in clean.split('/')) {
+    if (segment.isEmpty || segment == '.') continue;
+    if (segment == '..') {
+      if (parts.isNotEmpty) parts.removeLast();
+    } else {
+      parts.add(segment);
+    }
+  }
+  return parts.join('/');
+}
+
+MapEntry<String, EpubByteContentFile>? _lookupImage(
+  Map<String, EpubByteContentFile> images,
+  String chapterFile,
+  String src,
+) {
+  final resolved = _resolveRelativePath(chapterFile, src);
+  if (images.containsKey(resolved)) {
+    return MapEntry(resolved, images[resolved]!);
+  }
+  final stripped = src.replaceFirst(RegExp(r'^(\.\./)+'), '');
+  if (images.containsKey(stripped)) {
+    return MapEntry(stripped, images[stripped]!);
+  }
+  if (images.containsKey(src)) {
+    return MapEntry(src, images[src]!);
+  }
+  final basename = resolved.split('/').last;
+  for (final entry in images.entries) {
+    if (entry.key.split('/').last == basename) return entry;
+  }
+  return null;
+}
+
+String _imageMimeType(String path) {
+  final lower = path.toLowerCase();
+  if (lower.endsWith('.png')) return 'image/png';
+  if (lower.endsWith('.gif')) return 'image/gif';
+  if (lower.endsWith('.webp')) return 'image/webp';
+  if (lower.endsWith('.bmp')) return 'image/bmp';
+  if (lower.endsWith('.svg')) return 'image/svg+xml';
+  return 'image/jpeg';
+}
+
+/// Inlines EPUB archive images as base64 data URIs so flutter_html can render
+/// them without network access, and drops images that cannot be resolved.
+String _prepareParagraphHtml(
+  String html,
+  EpubBook document,
+  EpubChapter? chapter,
+) {
+  final images = document.Content?.Images;
+  if (images == null || images.isEmpty || !html.toLowerCase().contains('<img')) {
+    return html;
+  }
+  final chapterFile = chapter?.ContentFileName ?? '';
+  return html.replaceAllMapped(
+    RegExp(r'<img\b[^>]*>', caseSensitive: false),
+    (match) {
+      final tag = match.group(0)!;
+      final srcMatch = RegExp(
+        r'''\bsrc\s*=\s*(?:"([^"]*)"|'([^']*)')''',
+        caseSensitive: false,
+      ).firstMatch(tag);
+      final src = srcMatch?.group(1) ?? srcMatch?.group(2);
+      if (src == null || src.isEmpty) return '';
+      final entry = _lookupImage(images, chapterFile, src);
+      final bytes = entry?.value.Content;
+      if (entry == null || bytes == null || bytes.isEmpty) return '';
+      final mime = _imageMimeType(entry.key);
+      // flutter_html renders bitmap data URIs but not SVG; SVG covers are
+      // handled separately through EpubBook.CoverImage.
+      if (mime == 'image/svg+xml') return '';
+      final dataUri = 'data:$mime;base64,${base64Encode(bytes)}';
+      if (srcMatch != null) {
+        return tag.replaceRange(srcMatch.start, srcMatch.end, 'src="$dataUri"');
+      }
+      return tag.replaceFirst(
+        RegExp(r'<img\b', caseSensitive: false),
+        '<img src="$dataUri"',
+      );
+    },
+  );
+}
 
 typedef ExternalLinkPressed = void Function(String href);
 
@@ -334,18 +434,57 @@ class _EpubViewState extends State<EpubView> {
     final defaultBuilder = builders as EpubViewBuilders<DefaultBuilderOptions>;
     final options = defaultBuilder.options;
 
+    final chapter = chapterIndex >= 0 && chapterIndex < chapters.length
+        ? chapters[chapterIndex]
+        : null;
+    final prepared = _prepareParagraphHtml(
+      paragraphs[index].element.outerHtml,
+      document,
+      chapter,
+    );
+    final plainText = prepared.replaceAll(RegExp(r'<[^>]*>'), '').trim();
+    final isHeading =
+        RegExp(r'^\s*<h[1-6]\b', caseSensitive: false).hasMatch(prepared);
+    final isImageBlock =
+        plainText.isEmpty && prepared.toLowerCase().contains('<img');
+    final String htmlData;
+    if (!isHeading &&
+        !isImageBlock &&
+        RegExp(r'^\s*<div\b', caseSensitive: false).hasMatch(prepared) &&
+        plainText.isNotEmpty) {
+      // Calibre-style EPUBs use <div> paragraphs without margins; the
+      // stylesheet that separates them is not loaded here.
+      htmlData = '<div style="margin: 0.35em 0;">$prepared</div>';
+    } else {
+      htmlData = prepared;
+    }
+
+    final htmlStyle = <String, Style>{
+      'html': Style(
+        padding: HtmlPaddings.all(0),
+      ).merge(Style.fromTextStyle(options.textStyle)),
+    };
+    if (isHeading) {
+      // The legacy renderer ignores the EPUB stylesheet, which usually centers
+      // chapter titles.
+      for (final tag in const ['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquote']) {
+        htmlStyle[tag] = Style(textAlign: TextAlign.center);
+      }
+    }
+    if (isImageBlock) {
+      for (final tag in const ['div', 'p', 'span', 'center', 'figure']) {
+        htmlStyle[tag] = Style(textAlign: TextAlign.center);
+      }
+    }
+
     return Column(
       children: <Widget>[
         if (chapterIndex >= 0 && paragraphIndex == 0)
           builders.chapterDividerBuilder(chapters[chapterIndex]),
         Html(
-          data: paragraphs[index].element.outerHtml,
+          data: htmlData,
           onLinkTap: (href, _, __) => onExternalLinkPressed(href!),
-          style: {
-            'html': Style(
-              padding: HtmlPaddings.all(0),
-            ).merge(Style.fromTextStyle(options.textStyle)),
-          },
+          style: htmlStyle,
           // extensions: [
           // HtmlExtension(
           //   'img',
@@ -422,23 +561,14 @@ class _EpubViewState extends State<EpubView> {
   }
 
   Image? _getCoverImage() {
-    if (widget.controller._document!.Content!.Images!.entries.first.key !=
-        null) {
-      final coverImage = widget
-          .controller._document!.Content!.Images!.entries.first.value.Content;
-      // save the image to files
-      if (coverImage != null) {
-        return Image(
-          image: MemoryImage(
-            Uint8List.fromList(
-              widget.controller._document!.Content!.Images!.entries.first.value
-                  .Content!,
-            ),
-          ),
-        );
-      }
-    }
-    return null;
+    final cover = widget.controller._document?.CoverImage;
+    if (cover == null) return null;
+    final bytes = cover.getBytes();
+    if (bytes.isEmpty) return null;
+    return Image(
+      image: MemoryImage(Uint8List.fromList(bytes)),
+      fit: BoxFit.contain,
+    );
   }
 
   static Widget _builder(

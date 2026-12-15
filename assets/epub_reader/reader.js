@@ -81,6 +81,55 @@
     return text ? String(text).replace(/\u2060/g, '') : '';
   }
 
+  // Keep illustrations inside the page and centered when the publisher did
+  // not style them. Book CSS still wins for width/height where it is more
+  // specific; these rules only fill in safe defaults.
+  function installBaseStyles(doc) {
+    if (!doc || doc.querySelector('style[data-jellybris="base"]')) return;
+    var style = doc.createElement('style');
+    style.setAttribute('data-jellybris', 'base');
+    style.textContent =
+      'img { max-width: 100% !important; height: auto !important; max-height: 100vh; }\n' +
+      'svg { max-width: 100% !important; }';
+    (doc.head || doc.documentElement).appendChild(style);
+  }
+
+  function isInlineDisplay(display) {
+    return display === 'inline' || display === 'inline-block' ||
+      display === 'inline-flex' || display === 'contents' || display === 'ruby';
+  }
+
+  function centerStandaloneImages(doc) {
+    if (!doc || !doc.body || !doc.defaultView) return;
+    var imgs = doc.body.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      var img = imgs[i];
+      if (isInSkippedTag(img)) continue;
+      var block = img.parentElement;
+      while (block && block !== doc.body) {
+        var display = doc.defaultView.getComputedStyle(block).display;
+        if (!isInlineDisplay(display)) break;
+        block = block.parentElement;
+      }
+      if (!block || block === doc.body) continue;
+      var text = (block.textContent || '').replace(/\s+/g, '');
+      if (text !== '') continue;
+      if (block.querySelectorAll('img').length !== 1) continue;
+      var blockDisplay = doc.defaultView.getComputedStyle(block);
+      if (blockDisplay.float && blockDisplay.float !== 'none') {
+        // Floated image wrappers shrink to the image width; unfloat them so
+        // the illustration can be centered on the page.
+        block.style.setProperty('float', 'none', 'important');
+        block.style.setProperty('margin-left', 'auto', 'important');
+        block.style.setProperty('margin-right', 'auto', 'important');
+        block.style.setProperty('text-align', 'center', 'important');
+      }
+      img.style.setProperty('display', 'block', 'important');
+      img.style.setProperty('margin-left', 'auto', 'important');
+      img.style.setProperty('margin-right', 'auto', 'important');
+    }
+  }
+
   function hasBridge() {
     return !!(window.flutter_inappwebview && window.flutter_inappwebview.callHandler);
   }
@@ -157,6 +206,8 @@
     rendition.hooks.content.register(function (contents) {
       var doc = contents.document;
       protectDashesInDocument(doc);
+      installBaseStyles(doc);
+      centerStandaloneImages(doc);
       doc.addEventListener('copy', function (event) {
         try {
           var selection = contents.window.getSelection();
