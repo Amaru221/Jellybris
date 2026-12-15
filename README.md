@@ -49,7 +49,7 @@ Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servi
 
 ### Opción A: instalador portable (recomendado)
 
-1. Descarga `dist/Jellybris-Windows-x64.zip` y descomprímelo.
+1. Descarga `Jellybris-Windows-x64.zip` desde la página de [Releases](https://github.com/Amaru221/Jellybris/releases/latest) (o usa `dist/Jellybris-Windows-x64.zip` si lo has compilado tú) y descomprímelo.
 2. Ejecuta `Install-Jellybris.ps1` (clic derecho → *Ejecutar con PowerShell*). Instala la app en `%LOCALAPPDATA%\Programs\Jellybris` y crea accesos directos en el menú Inicio y en el Escritorio.
 3. Abre **Jellybris** desde el menú Inicio.
 
@@ -64,6 +64,19 @@ powershell -ExecutionPolicy Bypass -File .\Install-Jellybris.ps1
 Ejecuta directamente `jellybris.exe` desde la carpeta descomprimida. La carpeta `data` y las DLL deben permanecer junto al `.exe`.
 
 > La build no está firmada con un certificado de código, así que SmartScreen puede mostrar un aviso la primera vez (*Más información → Ejecutar de todas formas*).
+
+### Verificar la descarga (SHA-256)
+
+Cada Release publica el archivo `Jellybris-Windows-x64.zip.sha256` junto al ZIP. Para comprobar que la descarga es íntegra en PowerShell:
+
+```powershell
+Get-FileHash .\Jellybris-Windows-x64.zip -Algorithm SHA256
+Get-Content .\Jellybris-Windows-x64.zip.sha256
+```
+
+El hash SHA-256 calculado debe coincidir con el que aparece en el archivo `.sha256` y en la página de la Release.
+
+> Nota sobre hashes: los commits e identificadores internos de Git usan **SHA-1** (es el algoritmo estándar de Git y el que soporta GitHub para repositorios). Para verificar descargas y publicar checksums de la Release se usa **SHA-256**, nunca SHA-1.
 
 ### Desinstalar
 

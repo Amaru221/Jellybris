@@ -32,7 +32,7 @@ try {
     Copy-Item (Join-Path $release '*') $packageDir -Recurse -Force
 
     Write-Host '==> Adding docs and installer scripts'
-    foreach ($file in @('README.md', 'LICENSE.md', 'THIRD_PARTY_NOTICES.md')) {
+    foreach ($file in @('README.md', 'LICENSE', 'LICENSE.md', 'THIRD_PARTY_NOTICES.md')) {
         $src = Join-Path $root $file
         if (Test-Path $src) { Copy-Item $src $packageDir -Force }
     }
