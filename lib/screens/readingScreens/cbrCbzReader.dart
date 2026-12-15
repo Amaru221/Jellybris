@@ -1,18 +1,22 @@
 ﻿// Comic reader for extracted CBZ/CBR (image folders).
-// Desktop-friendly: keyboard navigation, mouse dragging, zoom, page slider
-// and optional background audio.
+// Desktop-friendly: keyboard navigation, mouse dragging, zoom, page slider,
+// optional background audio and per-page annotations (bookmarks, notes and
+// highlighted areas) persisted in Isar.
 
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
+import 'package:jellybris/utils/annotation_rect_utils.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
@@ -34,6 +38,13 @@ class CbrCbzReader extends StatefulWidget {
   State<CbrCbzReader> createState() => _CbrCbzReaderState();
 }
 
+class _AnnotationDraft {
+  final int color;
+  final String note;
+
+  const _AnnotationDraft(this.color, this.note);
+}
+
 class _CbrCbzReaderState extends State<CbrCbzReader> {
   static const _imageExtensions = {
     '.jpg',
@@ -45,6 +56,15 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     '.tif',
     '.tiff',
   };
+
+  static const List<int> _annotationColors = [
+    0xFFFFEB3B, // yellow
+    0xFFA5D6A7, // green
+    0xFF90CAF9, // blue
+    0xFFF48FB1, // pink
+  ];
+
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
   late String title;
   late String comicId;
@@ -58,6 +78,16 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   final TransformationController _transformController =
       TransformationController();
   double _scale = 1.0;
+
+  String _userId = '';
+  String _annotationFormat = 'cbz';
+  List<BookAnnotation> _annotations = [];
+  final Map<int, Size> _pageSizes = {};
+  final Set<int> _pageSizeLoading = {};
+  bool _annotatingArea = false;
+  Offset? _areaDragStart;
+  Offset? _areaDragCurrent;
+  bool _dialogOpen = false;
 
   bool get _isVertical => _direction == 'vertical';
   bool get _isRtl => _direction == 'rtl';
@@ -88,6 +118,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
 
   Future<void> _load() async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getString('UserId') ?? '';
       final isar = Isar.getInstance();
       final entry = await isar?.entrys.where().idEqualTo(comicId).findFirst();
       if (entry == null) {
@@ -103,7 +135,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           .cast<File>()
           .toList();
       final pages = files
-          .where((f) => _imageExtensions.contains(p.extension(f.path).toLowerCase()))
+          .where(
+              (f) => _imageExtensions.contains(p.extension(f.path).toLowerCase()))
           .toList();
       pages.sort((a, b) => compareNatural(
           p.relative(a.path, from: entry.folderPath).replaceAll('\\', '/'),
@@ -112,15 +145,36 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       if (pages.isEmpty) {
         throw 'No images were found inside this comic.';
       }
+
+      final sourceExt = fileExtension(entry.path);
+      final annotationFormat =
+          (sourceExt == 'cbr' || sourceExt == 'rar') ? 'cbr' : 'cbz';
+      final stored = await isar!.bookAnnotations
+          .filter()
+          .itemIdEqualTo(comicId)
+          .and()
+          .userIdEqualTo(userId)
+          .and()
+          .deletedAtIsNull()
+          .sortByCreatedAt()
+          .findAll();
+      final annotations = stored
+          .where((a) => a.format == 'cbz' || a.format == 'cbr')
+          .toList();
+
       final initial = entry.pageNum.clamp(0, pages.length - 1);
       if (!mounted) return;
       setState(() {
+        _userId = userId;
+        _annotationFormat = annotationFormat;
+        _annotations = annotations;
         _pages = pages.map((f) => f.path).toList();
         _currentIndex = initial;
         _pageController = PageController(initialPage: initial);
         _loading = false;
       });
       _precacheAround(initial);
+      unawaited(_ensurePageSize(initial));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -130,12 +184,36 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     }
   }
 
+  Future<void> _ensurePageSize(int index) async {
+    if (index < 0 || index >= _pages.length) return;
+    if (_pageSizes.containsKey(index) || !_pageSizeLoading.add(index)) return;
+    try {
+      final bytes = await File(_pages[index]).readAsBytes();
+      final codec = await ui.instantiateImageCodec(bytes);
+      try {
+        final frame = await codec.getNextFrame();
+        final image = frame.image;
+        final size = Size(image.width.toDouble(), image.height.toDouble());
+        image.dispose();
+        if (!mounted) return;
+        setState(() => _pageSizes[index] = size);
+      } finally {
+        codec.dispose();
+      }
+    } catch (e) {
+      logger.w('Could not read comic page size: $e');
+    } finally {
+      _pageSizeLoading.remove(index);
+    }
+  }
+
   void _precacheAround(int index) {
     if (!mounted) return;
     for (final offset in [-1, 1]) {
       final i = index + offset;
       if (i >= 0 && i < _pages.length) {
         precacheImage(FileImage(File(_pages[i])), context).catchError((_) {});
+        unawaited(_ensurePageSize(i));
       }
     }
   }
@@ -158,9 +236,12 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       _currentIndex = index;
       _scale = 1;
       _transformController.value = Matrix4.identity();
+      _areaDragStart = null;
+      _areaDragCurrent = null;
     });
     _saveProgress(index);
     _precacheAround(index);
+    unawaited(_ensurePageSize(index));
   }
 
   Future<void> _goTo(int index, {bool animate = true}) async {
@@ -210,6 +291,13 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
+    if (_annotatingArea) {
+      if (key == LogicalKeyboardKey.escape) {
+        _cancelAreaSelection();
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
     if (key == LogicalKeyboardKey.arrowLeft) {
       _isRtl ? _next() : _previous();
       return KeyEventResult.handled;
@@ -273,16 +361,378 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // Annotations
+  // ---------------------------------------------------------------------------
+
+  String _newAnnotationId() {
+    final random = math.Random.secure().nextInt(0x7fffffff);
+    return 'ann-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}-'
+        '${random.toRadixString(16)}';
+  }
+
+  String _annotationKindLabel(BookAnnotation annotation) {
+    switch (annotation.kind) {
+      case AnnotationKind.bookmark:
+        return 'Marcador';
+      case AnnotationKind.note:
+        return annotation.rects.isNotEmpty ? 'Nota en zona' : 'Nota';
+      case AnnotationKind.highlight:
+        return annotation.rects.isNotEmpty ? 'Zona resaltada' : 'Resaltado';
+    }
+  }
+
+  IconData _annotationIcon(BookAnnotation annotation) {
+    if (annotation.kind == AnnotationKind.bookmark) return Icons.bookmark;
+    if (annotation.rects.isNotEmpty) return Icons.crop_free;
+    return Icons.sticky_note_2_outlined;
+  }
+
+  Future<void> _saveAnnotation(BookAnnotation annotation) async {
+    final isar = Isar.getInstance();
+    await isar?.writeTxn(() async {
+      await isar.bookAnnotations.put(annotation);
+    });
+    if (!mounted) return;
+    setState(() {
+      final index = _annotations.indexWhere((a) => a.id == annotation.id);
+      if (index >= 0) {
+        _annotations[index] = annotation;
+      } else {
+        _annotations.add(annotation);
+      }
+    });
+  }
+
+  Future<void> _deleteAnnotation(BookAnnotation annotation) async {
+    final now = DateTime.now().toUtc();
+    annotation
+      ..deletedAt = now
+      ..updatedAt = now
+      ..dirty = true;
+    final isar = Isar.getInstance();
+    await isar?.writeTxn(() async {
+      await isar.bookAnnotations.put(annotation);
+    });
+    if (!mounted) return;
+    setState(() => _annotations.removeWhere((a) => a.id == annotation.id));
+  }
+
+  Future<void> _toggleBookmark() async {
+    final page = _currentIndex + 1;
+    final existing = _annotations
+        .where((a) => a.page == page && a.kind == AnnotationKind.bookmark)
+        .toList();
+    if (existing.isNotEmpty) {
+      for (final annotation in existing) {
+        await _deleteAnnotation(annotation);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Marcador eliminado de la página $page')),
+        );
+      }
+      return;
+    }
+    final now = DateTime.now().toUtc();
+    await _saveAnnotation(BookAnnotation(
+      id: _newAnnotationId(),
+      itemId: comicId,
+      userId: _userId,
+      kind: AnnotationKind.bookmark,
+      format: _annotationFormat,
+      page: page,
+      color: 0xFFFFC107,
+      createdAt: now,
+      updatedAt: now,
+      dirty: true,
+    ));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Marcador añadido en la página $page')),
+      );
+    }
+  }
+
+  Future<void> _addPageNote() async {
+    final page = _currentIndex + 1;
+    final draft = await _showAnnotationDraftDialog(
+      title: 'Nueva nota (página $page)',
+      showColors: false,
+      requireNote: true,
+    );
+    if (draft == null || !mounted) return;
+    final now = DateTime.now().toUtc();
+    await _saveAnnotation(BookAnnotation(
+      id: _newAnnotationId(),
+      itemId: comicId,
+      userId: _userId,
+      kind: AnnotationKind.note,
+      format: _annotationFormat,
+      page: page,
+      note: draft.note,
+      color: _annotationColors.first,
+      createdAt: now,
+      updatedAt: now,
+      dirty: true,
+    ));
+  }
+
+  void _toggleAreaSelection() {
+    if (_annotatingArea) {
+      _cancelAreaSelection();
+      return;
+    }
+    _resetZoom();
+    setState(() {
+      _annotatingArea = true;
+      _areaDragStart = null;
+      _areaDragCurrent = null;
+    });
+  }
+
+  void _cancelAreaSelection() {
+    if (!_annotatingArea) return;
+    setState(() {
+      _annotatingArea = false;
+      _areaDragStart = null;
+      _areaDragCurrent = null;
+    });
+  }
+
+  Rect? _currentDragRect(Rect imageRect) {
+    final start = _areaDragStart;
+    final end = _areaDragCurrent;
+    if (start == null || end == null) return null;
+    final rect = Rect.fromPoints(start, end).intersect(imageRect);
+    if (rect.width <= 0 || rect.height <= 0) return null;
+    return rect;
+  }
+
+  Future<void> _finishAreaSelection(int index, Rect imageRect) async {
+    final rect = _currentDragRect(imageRect);
+    setState(() {
+      _areaDragStart = null;
+      _areaDragCurrent = null;
+    });
+    if (rect == null || rect.width < 10 || rect.height < 10) return;
+    final normalized = normalizeRectWithin(rect, imageRect);
+    if (normalized.isEmpty) return;
+    if (!mounted) return;
+    final draft = await _showAnnotationDraftDialog(
+      title: 'Nueva zona (página ${index + 1})',
+      showColors: true,
+    );
+    if (draft == null || !mounted) return;
+    final now = DateTime.now().toUtc();
+    await _saveAnnotation(BookAnnotation(
+      id: _newAnnotationId(),
+      itemId: comicId,
+      userId: _userId,
+      kind: draft.note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note,
+      format: _annotationFormat,
+      page: index + 1,
+      rects: normalized,
+      note: draft.note,
+      color: draft.color,
+      createdAt: now,
+      updatedAt: now,
+      dirty: true,
+    ));
+    if (!mounted) return;
+    setState(() => _annotatingArea = false);
+  }
+
+  Future<_AnnotationDraft?> _showAnnotationDraftDialog({
+    required String title,
+    bool showColors = true,
+    bool requireNote = false,
+  }) async {
+    if (_dialogOpen) return null;
+    _dialogOpen = true;
+    try {
+      var selectedColor = _annotationColors.first;
+      final noteController = TextEditingController();
+      final result = await showDialog<_AnnotationDraft>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(
+          builder: (context, setDialogState) {
+            final canSave =
+                !requireNote || noteController.text.trim().isNotEmpty;
+            return AlertDialog(
+              title: Text(title),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (showColors) ...[
+                      const Text('Color',
+                          style: TextStyle(fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 8),
+                      Row(
+                        children: [
+                          for (final color in _annotationColors)
+                            Padding(
+                              padding: const EdgeInsets.only(right: 10),
+                              child: InkWell(
+                                customBorder: const CircleBorder(),
+                                onTap: () => setDialogState(
+                                    () => selectedColor = color),
+                                child: Container(
+                                  width: 32,
+                                  height: 32,
+                                  decoration: BoxDecoration(
+                                    color: Color(color),
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: selectedColor == color
+                                          ? Theme.of(context)
+                                              .colorScheme
+                                              .primary
+                                          : Colors.transparent,
+                                      width: 3,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+                    TextField(
+                      controller: noteController,
+                      autofocus: true,
+                      maxLines: 4,
+                      onChanged: (_) => setDialogState(() {}),
+                      decoration: InputDecoration(
+                        labelText: requireNote ? 'Nota' : 'Nota (opcional)',
+                        border: const OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(),
+                  child: const Text('Cancelar'),
+                ),
+                FilledButton(
+                  onPressed: canSave
+                      ? () => Navigator.of(dialogContext).pop(
+                            _AnnotationDraft(
+                                selectedColor, noteController.text.trim()),
+                          )
+                      : null,
+                  child: const Text('Guardar'),
+                ),
+              ],
+            );
+          },
+        ),
+      );
+      noteController.dispose();
+      return result;
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _showAnnotationDetails(BookAnnotation annotation) async {
+    if (_dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      final delete = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: Text(_annotationKindLabel(annotation)),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Página ${annotation.page}'),
+                const SizedBox(height: 8),
+                if (annotation.note.isNotEmpty)
+                  Text(annotation.note)
+                else
+                  Text(
+                    annotation.kind == AnnotationKind.bookmark
+                        ? 'Marcador en esta página.'
+                        : 'Sin nota.',
+                    style: const TextStyle(color: Colors.grey),
+                  ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton.icon(
+              onPressed: () => Navigator.of(dialogContext).pop(true),
+              icon: const Icon(Icons.delete_outline),
+              label: const Text('Eliminar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: const Text('Cerrar'),
+            ),
+          ],
+        ),
+      );
+      if (delete == true && mounted) {
+        await _deleteAnnotation(annotation);
+      }
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  // ---------------------------------------------------------------------------
+  // UI
+  // ---------------------------------------------------------------------------
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
+    final page = _currentIndex + 1;
+    final bookmark = _annotations
+        .where((a) => a.page == page && a.kind == AnnotationKind.bookmark)
+        .toList();
     return Scaffold(
+      key: _scaffoldKey,
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
         title: Text(title, overflow: TextOverflow.ellipsis),
         actions: [
+          IconButton(
+            tooltip: bookmark.isEmpty ? 'Añadir marcador' : 'Quitar marcador',
+            icon: Icon(
+              bookmark.isEmpty ? Icons.bookmark_border : Icons.bookmark,
+              color: bookmark.isEmpty ? null : Colors.amber,
+            ),
+            onPressed: _loading || _error != null ? null : _toggleBookmark,
+          ),
+          IconButton(
+            tooltip: 'Añadir nota a esta página',
+            icon: const Icon(Icons.sticky_note_2_outlined),
+            onPressed: _loading || _error != null ? null : _addPageNote,
+          ),
+          IconButton(
+            tooltip: _annotatingArea
+                ? 'Cancelar selección de zona (Esc)'
+                : 'Resaltar una zona de la página',
+            icon: const Icon(Icons.crop_free),
+            color: _annotatingArea ? Colors.yellowAccent : null,
+            onPressed: _loading || _error != null ? null : _toggleAreaSelection,
+          ),
+          IconButton(
+            tooltip: 'Anotaciones (${_annotations.length})',
+            icon: const Icon(Icons.bookmarks_outlined),
+            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+          ),
           if (isDesktopPlatform)
             IconButton(
               tooltip: 'Full screen (F11)',
@@ -297,6 +747,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           const SizedBox(width: 6),
         ],
       ),
+      endDrawer: _buildAnnotationsDrawer(),
       body: _buildBody(loc),
     );
   }
@@ -335,6 +786,30 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       onKeyEvent: _handleKey,
       child: Column(
         children: [
+          if (_annotatingArea)
+            Container(
+              color: const Color(0xFF1F2937),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Row(
+                children: [
+                  const Icon(Icons.crop_free,
+                      color: Colors.yellowAccent, size: 18),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Text(
+                      'Arrastra sobre la página para marcar una zona.',
+                      style: TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                        foregroundColor: Colors.yellowAccent),
+                    onPressed: _cancelAreaSelection,
+                    child: const Text('Cancelar'),
+                  ),
+                ],
+              ),
+            ),
           if (_audioPath.isNotEmpty)
             Container(
               color: const Color(0xFF151821),
@@ -359,17 +834,20 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         PageView.builder(
           controller: _pageController,
           reverse: _isRtl,
+          physics: _annotatingArea ? const NeverScrollableScrollPhysics() : null,
           itemCount: _pages.length,
           onPageChanged: _onPageChanged,
           itemBuilder: (context, index) {
+            final active = index == _currentIndex;
             return InteractiveViewer(
               transformationController:
-                  index == _currentIndex ? _transformController : null,
+                  active ? _transformController : null,
               minScale: 1,
               maxScale: 4,
-              panEnabled: _scale > 1.01,
+              panEnabled: active && !_annotatingArea && _scale > 1.01,
+              scaleEnabled: !_annotatingArea,
               boundaryMargin: const EdgeInsets.all(120),
-              onInteractionUpdate: index == _currentIndex
+              onInteractionUpdate: active
                   ? (_) {
                       final scale =
                           _transformController.value.getMaxScaleOnAxis();
@@ -378,23 +856,13 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                       }
                     }
                   : null,
-              child: SizedBox.expand(
-                child: Image.file(
-                  File(_pages[index]),
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                  filterQuality: FilterQuality.medium,
-                  errorBuilder: (context, error, stackTrace) => const Center(
-                    child: Icon(Icons.broken_image_outlined,
-                        color: Colors.white38, size: 64),
-                  ),
-                ),
-              ),
+              child: SizedBox.expand(child: _buildPageContent(index, vertical: false)),
             );
           },
         ),
-        // Click zones for turning pages (automatically hidden when zoomed).
-        if (_scale <= 1.01) ...[
+        // Click zones for turning pages (automatically hidden when zoomed or
+        // while selecting an area).
+        if (_scale <= 1.01 && !_annotatingArea) ...[
           Positioned(
             left: 0,
             top: 0,
@@ -475,20 +943,330 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       transformationController: _transformController,
       minScale: 1,
       maxScale: 4,
+      panEnabled: !_annotatingArea,
+      scaleEnabled: !_annotatingArea,
       boundaryMargin: const EdgeInsets.all(80),
       child: SingleChildScrollView(
+        physics: _annotatingArea ? const NeverScrollableScrollPhysics() : null,
         child: Column(
           children: [
-            for (final page in _pages)
+            for (var i = 0; i < _pages.length; i++)
               Padding(
                 padding: const EdgeInsets.only(bottom: 4),
-                child: Image.file(
-                  File(page),
-                  fit: BoxFit.fitWidth,
-                  width: double.infinity,
-                  filterQuality: FilterQuality.medium,
+                child: _buildPageContent(i, vertical: true),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPageContent(int index, {required bool vertical}) {
+    final size = _pageSizes[index];
+    if (size == null) {
+      unawaited(_ensurePageSize(index));
+      final image = Image.file(
+        File(_pages[index]),
+        fit: vertical ? BoxFit.fitWidth : BoxFit.contain,
+        width: vertical ? double.infinity : null,
+        gaplessPlayback: true,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (context, error, stackTrace) => const Center(
+          child: Icon(Icons.broken_image_outlined,
+              color: Colors.white38, size: 64),
+        ),
+      );
+      return vertical ? image : SizedBox.expand(child: image);
+    }
+    if (vertical) {
+      return AspectRatio(
+        aspectRatio: size.width / size.height,
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            final boxSize = constraints.biggest;
+            return GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: !_annotatingArea && index != _currentIndex
+                  ? () => setState(() => _currentIndex = index)
+                  : null,
+              child: _buildPageStack(
+                index,
+                boxSize: boxSize,
+                imageRect: Offset.zero & boxSize,
+                vertical: true,
+              ),
+            );
+          },
+        ),
+      );
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final boxSize = constraints.biggest;
+        final imageRect = fittedImageRect(size, boxSize);
+        return _buildPageStack(
+          index,
+          boxSize: boxSize,
+          imageRect: imageRect,
+          vertical: false,
+        );
+      },
+    );
+  }
+
+  Widget _buildPageStack(
+    int index, {
+    required Size boxSize,
+    required Rect imageRect,
+    required bool vertical,
+  }) {
+    final pageNumber = index + 1;
+    final pageAnnotations =
+        _annotations.where((a) => a.page == pageNumber).toList();
+    final bookmarks = pageAnnotations
+        .where((a) => a.kind == AnnotationKind.bookmark && a.rects.isEmpty)
+        .toList();
+    final pageNotes = pageAnnotations
+        .where((a) =>
+            a.kind == AnnotationKind.note &&
+            a.rects.isEmpty &&
+            a.note.isNotEmpty)
+        .toList();
+
+    final overlays = <Widget>[];
+    for (final annotation in pageAnnotations) {
+      if (annotation.rects.length < 4) continue;
+      final color = Color(annotation.color);
+      for (var offset = 0; offset + 3 < annotation.rects.length; offset += 4) {
+        final rect = normalizedRectAt(
+          annotation.rects,
+          offset,
+          pageRect: imageRect,
+        );
+        if (rect.isEmpty) continue;
+        overlays.add(Positioned.fromRect(
+          rect: rect,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _annotatingArea
+                ? null
+                : () => _showAnnotationDetails(annotation),
+            child: MouseRegion(
+              cursor: _annotatingArea
+                  ? SystemMouseCursors.precise
+                  : SystemMouseCursors.click,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color.withOpacity(0.22),
+                  border: Border.all(color: color, width: 2),
                 ),
               ),
+            ),
+          ),
+        ));
+      }
+    }
+
+    final badges = <Widget>[];
+    if (bookmarks.isNotEmpty) {
+      badges.add(_buildBadge(
+        icon: Icons.bookmark,
+        color: Colors.amber,
+        onTap: () => _showAnnotationDetails(bookmarks.first),
+      ));
+    }
+    if (pageNotes.isNotEmpty) {
+      badges.add(_buildBadge(
+        icon: Icons.sticky_note_2,
+        color: Colors.lightBlueAccent,
+        onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
+      ));
+    }
+
+    final showSelection = _annotatingArea && (vertical || index == _currentIndex);
+    final dragRect = showSelection ? _currentDragRect(imageRect) : null;
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.file(
+          File(_pages[index]),
+          fit: vertical ? BoxFit.fill : BoxFit.contain,
+          gaplessPlayback: true,
+          filterQuality: FilterQuality.medium,
+          errorBuilder: (context, error, stackTrace) => const Center(
+            child: Icon(Icons.broken_image_outlined,
+                color: Colors.white38, size: 64),
+          ),
+        ),
+        ...overlays,
+        if (badges.isNotEmpty && imageRect.width > 0 && imageRect.height > 0)
+          Positioned(
+            top: imageRect.top + 8,
+            right: math.max(0.0, boxSize.width - imageRect.right + 8),
+            child: Row(mainAxisSize: MainAxisSize.min, children: badges),
+          ),
+        if (showSelection)
+          Positioned.fill(
+            // Keep the gesture detector at a stable Stack slot while the drag
+            // rectangle appears/disappears; otherwise its recognizer would be
+            // recreated mid-drag and stop receiving updates.
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanStart: (details) {
+                      setState(() {
+                        _areaDragStart = details.localPosition;
+                        _areaDragCurrent = details.localPosition;
+                      });
+                    },
+                    onPanUpdate: (details) {
+                      setState(() => _areaDragCurrent = details.localPosition);
+                    },
+                    onPanEnd: (_) => _finishAreaSelection(index, imageRect),
+                    child: MouseRegion(
+                      cursor: SystemMouseCursors.precise,
+                      child: const ColoredBox(color: Colors.transparent),
+                    ),
+                  ),
+                ),
+                if (dragRect != null)
+                  Positioned.fromRect(
+                    rect: dragRect,
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: Colors.yellow.withOpacity(0.25),
+                          border:
+                              Border.all(color: Colors.yellowAccent, width: 2),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _buildBadge({
+    required IconData icon,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: Material(
+        color: Colors.black54,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Icon(icon, color: color, size: 18),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAnnotationsDrawer() {
+    final sorted = [..._annotations]..sort((a, b) {
+        final pageCompare = a.page.compareTo(b.page);
+        return pageCompare != 0
+            ? pageCompare
+            : a.createdAt.compareTo(b.createdAt);
+      });
+    return Drawer(
+      width: 360,
+      backgroundColor: const Color(0xFF151821),
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+              child: Row(
+                children: [
+                  const Icon(Icons.bookmarks_outlined, color: Colors.white70),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Anotaciones (${sorted.length})',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    icon: const Icon(Icons.close, color: Colors.white70),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(color: Colors.white24, height: 1),
+            Expanded(
+              child: sorted.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'Sin anotaciones todavía.\nUsa los botones de la barra superior para añadir marcadores, notas o zonas.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(color: Colors.white54),
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: sorted.length,
+                      separatorBuilder: (_, __) =>
+                          const Divider(color: Colors.white12, height: 1),
+                      itemBuilder: (context, index) {
+                        final annotation = sorted[index];
+                        return ListTile(
+                          leading: Icon(
+                            _annotationIcon(annotation),
+                            color: Color(annotation.color),
+                          ),
+                          title: Text(
+                            'Página ${annotation.page} · ${_annotationKindLabel(annotation)}',
+                            style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: annotation.note.isNotEmpty
+                              ? Text(
+                                  annotation.note,
+                                  maxLines: 3,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: Colors.white70),
+                                )
+                              : null,
+                          trailing: IconButton(
+                            tooltip: 'Eliminar',
+                            icon: const Icon(Icons.delete_outline,
+                                color: Colors.white70),
+                            onPressed: () => _deleteAnnotation(annotation),
+                          ),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            if (!_isVertical) {
+                              _goTo(annotation.page - 1, animate: false);
+                            }
+                          },
+                        );
+                      },
+                    ),
+            ),
           ],
         ),
       ),
@@ -512,7 +1290,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
             ),
             Text(
               '${_currentIndex + 1} / ${_pages.length}',
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
+              style: const TextStyle(
+                  color: Colors.white, fontWeight: FontWeight.w600),
             ),
             const SizedBox(width: 8),
             Expanded(
