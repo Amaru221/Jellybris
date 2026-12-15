@@ -1,9 +1,11 @@
 # Workflow State — Jellybris
 
 > Documento operativo para agentes (humanos o subagentes) que ejecutan la hoja de ruta de Jellybris.
-> Fuente: hoja de ruta acordada de 4 etapas (base/plataformas → visor y anotaciones → UI/UX → plugin propio y sincronización).
+> Fuente: hoja de ruta acordada de **5 etapas** (base/plataformas → visor y anotaciones → UI/UX → plugin propio y sincronización → Linux).
 >
-> **Regla de oro:** las decisiones marcadas como `DECISIÓN PENDIENTE` **no se asumen ni se implementan por adelantado**. Cuando una tarea llegue a una de ellas, se detiene esa parte, se elige una opción, se documenta en el Registro de decisiones y después se implementa.
+> **Regla de oro:** las decisiones marcadas como `Pendiente` **no se asumen ni se implementan por adelantado**. Cuando una tarea llegue a una de ellas, se detiene esa parte, se elige una opción, se documenta en el Registro de decisiones y después se implementa.
+>
+> **Actualización 2026-12-15:** D-01 a D-05 han sido decididas por el usuario y se incorporan como base fija del desarrollo. Se añade la Etapa 5 (Linux).
 
 ---
 
@@ -20,16 +22,17 @@
 
 ### Reglas para el agente
 
-1. **Trabajar en orden de etapa** (1 → 2 → 3 → 4). No empezar la siguiente sin cumplir el criterio de cierre de la anterior, salvo instrucción expresa.
+1. **Trabajar en orden de etapa** (1 → 2 → 3 → 4 → 5). No empezar la siguiente sin cumplir el criterio de cierre de la anterior, salvo instrucción expresa. La Etapa 5 (Linux) puede adelantarse en paralelo a partir de la Etapa 1 si hay entorno Linux/WSL/CI, pero no se cierra hasta que las Funcionalidades de las Etapas 2–4 funcionen también en Linux.
 2. **Antes de tocar una tarea:** leerla completa, revisar sus referencias y comprobar si tiene una decisión pendiente asociada.
 3. **Al terminar una tarea:** marcar la casilla, añadir una línea en `Registro de progreso` (fecha, agente, tarea, commit, evidencia) y actualizar el estado de la etapa si aplica.
 4. **Al tomar una decisión:** rellenar la fila correspondiente en `Registro de decisiones` con fecha, opción elegida, motivo e impacto. Cambiar el estado de la decisión de `Pendiente` a `Tomada`.
 5. **No romper Windows.** Toda tarea de código debe dejar `flutter analyze lib` sin errores y `flutter test` en verde antes de hacer commit.
 6. **No romper Android.** Cuando la tarea afecte a código común o a `pubspec.yaml`, validar también la build Android si el entorno lo permite; si no, dejarlo anotado como riesgo.
-7. **No eliminar avisos legales.** Mantener `LICENSE`, `LICENSE.md` y `THIRD_PARTY_NOTICES.md`; la marca es Jellybris y el autor de la adaptación es Amaru221. No reintroducir logos antiguos.
-8. **No usar la vía rápida de la Etapa 4.** El plugin será propio de Jellybris (C#/.NET); no se instalará `jellyfin-plugin-bookreader` como solución final.
-9. **Commits pequeños y descriptivos.** Un commit por tarea o por bloque lógico; indicar en el mensaje el ID de tarea (`E2-T5`, etc.) cuando aplique.
-10. **No hacer force-push a `main`** ni reescribir historial salvo petición explícita del usuario.
+7. **No romper Linux.** A partir de la Etapa 5, todo cambio en código común debe comprobar `flutter build linux --release` (en WSL/Ubuntu/CI) antes de considerarse terminado.
+8. **No eliminar avisos legales.** Mantener `LICENSE`, `LICENSE.md` y `THIRD_PARTY_NOTICES.md`; la marca es Jellybris y el autor de la adaptación es Amaru221. No reintroducir logos antiguos.
+9. **No usar la vía rápida de la Etapa 4.** El plugin será propio de Jellybris (C#/.NET); no se instalará `jellyfin-plugin-bookreader` como solución final.
+10. **Commits pequeños y descriptivos.** Un commit por tarea o por bloque lógico; indicar en el mensaje el ID de tarea (`E2-T5`, `E5-T1`, etc.) cuando aplique.
+11. **No hacer force-push a `main`** ni reescribir historial salvo petición explícita del usuario.
 
 ### Entorno conocido (esta máquina)
 
@@ -40,11 +43,12 @@
   ```
 - **Visual Studio:** 2026 Community con escritorio C++ (`flutter doctor` Windows OK).
 - **Android:** SDK 34 presente, pero `flutter doctor` marca `[!]`: faltan `cmdline-tools` y aceptar licencias. No hay APK compilado todavía.
+- **Linux:** existe la carpeta `linux/` (heredada de Flutter, con ID y título actualizados), pero **no se ha compilado ni probado**. No hay toolchain Linux verificada en esta máquina; usar WSL2/Ubuntu, Docker (el daemon debe estar arrancado) o CI Ubuntu.
 - **Submódulos ya clonados:** `submodules/jellybook_epub_view` y `submodules/tentacle`.
 - **Pruebas:** `flutter test` tiene 11 pruebas. La prueba de EPUB copia `isar.dll` desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
-- **Release actual:** `v2.0.0` en GitHub; `dist/` está ignorado por Git. El empaquetado se hace con `scripts/package_windows.ps1` y el instalador con `scripts/Install-Jellybris.ps1`.
+- **Release actual:** `v2.0.0` en GitHub; `dist/` está ignorado por Git. El empaquetado Windows se hace con `scripts/package_windows.ps1` y el instalador con `scripts/Install-Jellybris.ps1`.
 
 ### Comandos de verificación habituales
 
@@ -54,6 +58,14 @@ flutter analyze lib
 flutter test
 flutter build windows --release
 powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
+```
+
+```bash
+# En Linux / WSL2 / CI Ubuntu
+flutter pub get
+flutter analyze lib
+flutter test
+flutter build linux --release
 ```
 
 ---
@@ -70,45 +82,58 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 | Etapa | Estado | Resumen |
 | --- | --- | --- |
 | 1. Base y plataformas | 🟡 Parcial (~80 %) | Windows compila y funciona; Android preservado sin toolchain completo verificado; aislamiento de plataforma avanzado pero no total. |
-| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~35 %) | Plugins problemáticos resueltos/encapsulados y BD local operativa en Windows; faltan motor con anotaciones y modelo `BookAnnotation`. |
+| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~35 %) | Plugins problemáticos resueltos/encapsulados y BD local operativa en Windows; faltan motor con anotaciones y modelo `BookAnnotation`. Decisiones de motor y BD ya tomadas. |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~60 %) | Buena base adaptativa y atajos en varios lectores; faltan menús contextuales, anotaciones, teclado EPUB, zoom PDF y pantallas heredadas. |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
+| 5. Linux (desarrollo y compilación) | 🔴 No iniciado (0 %) | Existe `linux/` heredado, pero no se ha compilado, probado ni empaquetado. |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
-- Nombre: **Jellybris**; autor de la adaptación: **Amaru221**; iconos de cristal propios.
-- El aviso de copyright original de JellyBook se conserva por MIT.
-- La Etapa 4 se resolverá con **plugin propio** en C#/.NET, no con `jellyfin-plugin-bookreader`.
-- Primer objetivo: **Windows**; Android se mantiene; iOS/macOS quedan preparados para cuando haya hardware/entorno.
+- **D-01:** base de datos local = **Isar**.
+- **D-02:** motor EPUB con anotaciones = **Epub.js + WebView2** mediante `flutter_inappwebview`.
+- **D-03:** motor PDF con anotaciones = **pdfrx**.
+- **D-04:** MVP de la Etapa 4 = **subrayados, notas y marcadores**; exportar/importar/compartir quedan para después.
+- **D-05:** el plugin soportará **Jellyfin 12.x** como mínimo.
+- **Etapa 4:** plugin propio de Jellybris en C#/.NET (no `jellyfin-plugin-bookreader`).
+- Nombre: **Jellybris**; autor de la adaptación: **Amaru221**; iconos de cristal propios; se conserva el aviso de copyright original de JellyBook por MIT.
+- Objetivo multiplataforma: Windows, Android y Linux; iOS/macOS quedan preparados para cuando haya hardware/entorno.
 
 ---
 
-## 3. Decisiones pendientes (puertas)
+## 3. Decisiones
 
-> No implementar la parte afectada hasta que la decisión esté tomada y registrada abajo.
+### 3.1 Decisiones tomadas
+
+| ID | Decisión | Elección | Implicaciones | Fecha |
+| --- | --- | --- | --- | --- |
+| **D-01** | Base de datos local | **Isar** | No se migra a `sqflite_common_ffi`. `BookAnnotation` será una colección Isar con *codegen*. Se mantienen `Entry`, `Folder` y `Login`. | 2026-12-15 |
+| **D-02** | Motor EPUB con anotaciones | **Epub.js + WebView2** con `flutter_inappwebview` | Puente JS↔Dart para selección, CFI, resaltados, notas y posición. En Windows se usa WebView2; en Android/iOS/macOS el WebView nativo; en Linux se usará el WebView disponible (ver D-10). `jellybook_epub_view` queda como *fallback* hasta alcanzar paridad. | 2026-12-15 |
+| **D-03** | Motor PDF con anotaciones | **pdfrx** | Sustituye a `pdfx`. Debe cubrir zoom, selección de texto, resaltados, notas, búsqueda y localizadores por página/rectángulos. `pdfx` queda como *fallback* hasta alcanzar paridad. | 2026-12-15 |
+| **D-04** | Alcance del MVP de la Etapa 4 | **Subrayados + notas + marcadores** | Exportar/importar, compartir, etiquetas avanzadas y estadísticas pasan al backlog futuro. | 2026-12-15 |
+| **D-05** | Compatibilidad del plugin Jellyfin | **Jellyfin 12.x mínimo** | El manifiesto del plugin debe declarar compatibilidad con 12.x; la versión validada de referencia es 12.4.0. El `TargetFramework` .NET se fijará al del SDK de plugins de Jellyfin 12.x al crear el proyecto (E4-T2). | 2026-12-15 |
+
+### 3.2 Decisiones pendientes (puertas)
+
+> No implementar la parte afectada hasta que la decisión esté tomada y registrada en el Registro de decisiones.
 
 | ID | Decisión | Opciones | Recomendación inicial | Se necesita en | Estado |
 | --- | --- | --- | --- | --- | --- |
-| **D-01** | Base de datos local | A) Mantener **Isar** (ya operativo en Windows). B) Migrar a **sqflite_common_ffi**/SQLite como pide literalmente la hoja de ruta. | **A)** si no hay obligación externa: ahorra migrar `Entry`, `Folder`, `Login` y acelera la Etapa 2. Si se elige B, planificar migración de datos y nuevas tablas. | E2-T1 | Pendiente |
-| **D-02** | Motor EPUB con anotaciones | A) **Epub.js en WebView2** (Windows) / WebView (Android, iOS, macOS) con `flutter_inappwebview` y puente JS↔Dart para CFI. B) Extender `jellybook_epub_view`/`epubx`. | **A)** para tener selección, CFI y resaltados nativos; mantener el lector actual como *fallback* hasta alcanzar paridad. | E2-T2 | Pendiente |
-| **D-03** | Motor PDF con anotaciones | A) **pdfrx**. B) **Syncfusion Flutter PDF Viewer**. C) Mantener `pdfx` y añadir capa propia. | **A)** por licencia abierta y funciones; revisar licencia de Syncfusion antes de considerar B. | E2-T3 | Pendiente |
-| **D-04** | Alcance del MVP de la Etapa 4 | A) Subrayados + notas + marcadores. B) Añadir también exportar/importar, compartir o varios colores/etiquetas avanzadas. | **A)** primero; el resto pasa a backlog futuro. | E4-T1 | Pendiente |
-| **D-05** | Compatibilidad del plugin Jellyfin | Versión mínima de Jellyfin y API C#/.NET objetivo (el servidor real validado es 12.4.0). | Soportar **12.4.0** como objetivo principal y documentar el mínimo soportado. | E4-T2 | Pendiente |
+| **D-06** | Futuro de `unrar_file` y `flutter_background_service` | A) Mantener encapsulados (móvil) y usar alternativas nativas en escritorio. B) Sustituirlos por alternativas multiplataforma. | Mantener encapsulados si no bloquean Linux; resolver al auditar dependencias. | E1-T6 | Pendiente |
+| **D-07** | Estrategia de extracción RAR en Linux y macOS | A) Depender de `7z`/`unrar` del sistema (paquete recomendado en Linux). B) Empaquetar un extractor propio (7-Zip/UnRAR) para Linux. C) Biblioteca nativa multiplataforma. | En Linux, usar 7-Zip del sistema o empaquetado según formato de distribución; documentar dependencia. Para macOS, decidir al llegar a E3-T5. | E3-T5 (macOS) / E5-T4 (Linux) | Pendiente |
+| **D-08** | Plataforma de CI y matriz | GitHub Actions u otra; Windows + Android (y Linux en E5-T8). | GitHub Actions con jobs Windows, Android y Ubuntu. | E1-T7 | Pendiente |
+| **D-09** | Formato de distribución Linux | A) `tar.gz` portable. B) `.deb`. C) AppImage. D) Combinación. | Empezar por `tar.gz` + `.deb` (o AppImage si se prioriza portabilidad); decidir al empaquetar. | E5-T7 | Pendiente |
+| **D-10** | Motor WebView para Epub.js en Linux | A) `flutter_inappwebview` sobre WebKitGTK si su soporte Linux es viable. B) Otra solución WebKitGTK/CEF. C) Mantener `jellybook_epub_view` como *fallback* temporal en Linux. | Verificar A en E5-T3; si no es estable, usar C hasta integrar B. | E5-T3 / E5-T5 | Pendiente |
 
-### Decisiones operativas derivadas (se tomarán al llegar a su tarea)
-
-| ID | Decisión | Se necesita en | Estado |
-| --- | --- | --- | --- |
-| **D-06** | Futuro de `unrar_file` y `flutter_background_service`: mantener encapsulados o sustituirlos por alternativas multiplataforma. | E1-T5 | Pendiente |
-| **D-07** | Estrategia de extracción RAR en macOS (7-Zip no está empaquetado allí; `unrar_file` es móvil). | E3-T5 | Pendiente |
-| **D-08** | Plataforma de CI (GitHub Actions u otra) y matriz Windows + Android. | E1-T7 | Pendiente |
-
-### Registro de decisiones
+### 3.3 Registro de decisiones
 
 | Fecha | ID | Decisión tomada | Motivo | Impacto / tareas afectadas | Agente |
 | --- | --- | --- | --- | --- | --- |
-| 2026-12-15 | — | Plugin propio de Jellybris en C#/.NET (fijada por el usuario) | Requisito explícito | Etapa 4 completa | Usuario |
-|  |  |  |  |  |  |
+| 2026-12-15 | — | Plugin propio de Jellybris en C#/.NET | Requisito explícito | Etapa 4 completa | Usuario |
+| 2026-12-15 | D-01 | Mantener Isar | Decisión del usuario | E2-T1, E2-T5, E5-T5 | Usuario |
+| 2026-12-15 | D-02 | Epub.js + WebView2 (`flutter_inappwebview`) | Decisión del usuario | E2-T2, E2-T7, E3-T1, E5-T3, E5-T5 | Usuario |
+| 2026-12-15 | D-03 | pdfrx | Decisión del usuario | E2-T3, E2-T7, E3-T1, E5-T3, E5-T5 | Usuario |
+| 2026-12-15 | D-04 | MVP: subrayados, notas y marcadores | Decisión del usuario | E4-T1, E4-T10, backlog | Usuario |
+| 2026-12-15 | D-05 | Jellyfin 12.x mínimo (referencia 12.4.0) | Decisión del usuario | E4-T2, E4-T4, E4-T12 | Usuario |
 
 ---
 
@@ -140,12 +165,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
   - Extraer a servicios comunes: información de dispositivo, almacenamiento seguro, audio en segundo plano y selección de imagen.
   - Revisar la lógica de migración Android antigua de `main.dart` y retirarla o actualizarla si ya no aplica.
 - [ ] **E1-T7 — Pruebas de matriz y CI.**
-  - Resolver **D-08** (plataforma de CI).
+  - Resolver **D-08** (plataforma de CI y matriz).
   - Automatizar build Windows + build Android debug y `flutter test`.
   - Smoke test de arranque y login (como mínimo manual documentado; idealmente test de integración).
-- [ ] **E1-T8 — Documentar decisiones de base (ADR breve).**
-  - Recoger **D-01** (Isar vs sqflite) cuando se aborde en Etapa 2.
-  - Recoger la estrategia de extracción de archivos por plataforma (7-Zip en Windows, `unrar_file` en móvil, pendiente macOS).
+- [ ] **E1-T8 — Documentar la base técnica (ADR breve).**
+  - Dejar registradas las decisiones ya tomadas (Isar, Epub.js/WebView2, pdfrx, plugin Jellyfin 12.x propio) y la estrategia de extracción de archivos por plataforma.
+  - Mantener `README.md` y `workflow_state.md` sincronizados con la realidad.
 
 ### Criterio de cierre de Etapa 1
 
@@ -166,48 +191,55 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 ### Lo que ya existe (no rehacer)
 
 - [x] **Base de plugins:** `permission_handler` eliminado; RAR/CBR en Windows con 7-Zip empaquetado; `file_selector`, `path_provider` y `flutter_secure_storage` operativos en Windows.
-- [x] **BD local en escritorio:** Isar con `isar.dll` de Windows abre en `%APPDATA%\...\Jellybris`.
-- [x] **Lectores funcionales:** `pdfx` para PDF, `jellybook_epub_view` para EPUB, visor propio para CBZ/CBR y `audioplayers` para audio.
+- [x] **BD local en escritorio:** Isar con `isar.dll` de Windows abre en `%APPDATA%\...\Jellybris`. **Se mantiene Isar (D-01).**
+- [x] **Lectores funcionales actuales:** `pdfx` para PDF, `jellybook_epub_view` para EPUB, visor propio para CBZ/CBR y `audioplayers` para audio. Son la base temporal/*fallback* hasta sustituirlos.
 - [x] **Modelos actuales:** `Entry`, `Folder`, `Login` (Isar) en `lib/models/`.
 
 ### Tareas
 
-- [ ] **E2-T1 — ⛔ Resolver D-01 (base de datos) e implementar la decisión.**
-  - Si se mantiene Isar: documentar la decisión y preparar la colección de anotaciones en Isar.
-  - Si se migra a `sqflite_common_ffi`: plan de migración de `Entry`, `Folder`, `Login`, capa de acceso y tests.
-- [ ] **E2-T2 — ⛔ Resolver D-02 (motor EPUB) e integrarlo.**
-  - Implementar el motor elegido (por ejemplo Epub.js + WebView2/WebView con `flutter_inappwebview`).
-  - Puente JS↔Dart para: selección de texto, rangos CFI, resaltados, notas, navegación y restauración de posición.
+- [ ] **E2-T1 — Preparar Isar para anotaciones (D-01 tomada).**
+  - Mantener Isar y `isar_flutter_libs`; **no** añadir `sqflite_common_ffi` ni migrar `Entry`, `Folder` o `Login`.
+  - Definir la colección Isar de anotaciones y su estrategia de *codegen* (`build_runner`).
+  - Verificar que Isar funciona también en Linux (ver E5-T3).
+- [ ] **E2-T2 — Integrar Epub.js + WebView2 con `flutter_inappwebview` (D-02 tomada).**
+  - Sustituir el lector EPUB basado en `jellybook_epub_view` por una vista WebView que cargue Epub.js y los recursos del EPUB local.
+  - En Windows usar el motor WebView2; en Android/iOS/macOS el WebView nativo; en Linux, lo que resuelva D-10 (E5-T3/E5-T5).
+  - Puente JS↔Dart para: selección de texto, rangos CFI, resaltados, notas, navegación, índice y restauración de posición.
   - Mantener `jellybook_epub_view` como *fallback* hasta alcanzar paridad funcional.
-- [ ] **E2-T3 — ⛔ Resolver D-03 (motor PDF) e integrarlo.**
-  - Implementar el motor elegido con soporte de zoom, selección de texto, resaltados, notas y búsqueda.
-  - Puente para localizadores por página/rectángulos de selección.
+  - Criterio de paridad: abrir EPUB, cambiar de capítulo, recordar CFI, índice lateral, enlaces externos, audio de acompañamiento y anotaciones.
+- [ ] **E2-T3 — Integrar pdfrx (D-03 tomada).**
+  - Sustituir `pdfx` por `pdfrx` en el lector PDF.
+  - Soportar zoom, desplazamiento, salto de página, búsqueda, selección de texto, resaltados y notas.
+  - Guardar localizadores por página/rectángulos de selección para las anotaciones.
   - Mantener `pdfx` como *fallback* hasta alcanzar paridad.
+  - Verificar soporte de `pdfrx` en Windows, Android y Linux (y macOS/iOS cuando se aborde).
 - [ ] **E2-T4 — Anotaciones en CBZ/CBR.**
   - Conservar el visor propio.
   - Añadir anotaciones por página (marcador, nota y, si aplica, zona/rectángulo).
-- [ ] **E2-T5 — Modelo local `BookAnnotation` y repositorio offline-first.**
+- [ ] **E2-T5 — Modelo local `BookAnnotation` y repositorio offline-first (Isar).**
   - Campos mínimos: `id`, `itemId`, `userId`, `kind` (`highlight`/`note`/`bookmark`), `format`, `cfiStart`, `cfiEnd`, `page`, `rects`, `selectedText`, `note`, `color`, `createdAt`, `updatedAt`, `deletedAt`, `dirty`, `lastSyncedAt`, `serverRevision`.
-  - Persistencia según D-01 (colección Isar con *codegen* o tabla SQL).
+  - Colección Isar `BookAnnotation` con índices por `itemId` y `userId` (y `updatedAt` para sincronización) y `*.g.dart` generado.
   - Repositorio con CRUD local, consultas por `itemId`/`userId`, marcado de cambios pendientes y *tombstones*.
   - Tests unitarios de serialización, CRUD y filtros.
 - [ ] **E2-T6 — UI mínima de anotación local.**
   - Seleccionar texto → barra flotante → elegir color / añadir nota → guardar.
   - Editar y borrar anotaciones localmente.
+  - Marcadores de página en PDF y CBZ/CBR.
   - Sin servidor ni plugin todavía; todo debe funcionar sin conexión.
-- [ ] **E2-T7 — Limpieza de dependencias heredadas de la etapa.**
-  - Retirar las dependencias que hayan quedado obsoletas tras elegir motores (por ejemplo `pdfx` o `jellybook_epub_view` si ya no se usan como *fallback*).
+- [ ] **E2-T7 — Retirar motores antiguos cuando los nuevos alcancen paridad.**
+  - Eliminar `pdfx` y `jellybook_epub_view` del `pubspec.yaml` (y el submódulo si deja de usarse) solo cuando los nuevos lectores cubran todas las funciones y estén probados en Windows, Android y Linux.
+  - Actualizar `THIRD_PARTY_NOTICES.md` y `LICENSE.md` con los nuevos paquetes (Epub.js, `flutter_inappwebview`, `pdfrx`/PDFium) y retirar avisos de dependencias eliminadas.
 - [ ] **E2-T8 — Pruebas de persistencia y offline.**
   - Las anotaciones sobreviven al reinicio de la app.
   - Funcionan en EPUB y PDF, con la app sin red.
-  - Los localizadores (CFI/página) restauran la anotación correctamente tras reabrir el libro.
+  - Los localizadores (CFI/página/rectángulos) restauran la anotación correctamente tras reabrir el libro.
 
 ### Criterio de cierre de Etapa 2
 
-- Subrayar y añadir notas funciona en EPUB y PDF sin servidor.
-- Las anotaciones persisten tras reiniciar y son recuperables por `itemId`.
+- Subrayar, añadir notas y marcar páginas funciona en EPUB y PDF sin servidor.
+- Las anotaciones persisten en Isar tras reiniciar y son recuperables por `itemId`.
 - `BookAnnotation` y su repositorio tienen tests.
-- Decisiones D-01, D-02 y D-03 registradas y aplicadas.
+- Epub.js + WebView2 y pdfrx integrados y verificados en Windows; `jellybook_epub_view`/`pdfx` retirados o justificados como *fallback*.
 - Windows sigue compilando y los tests pasan.
 
 ---
@@ -227,9 +259,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 ### Tareas
 
 - [ ] **E3-T1 — Teclado y menús contextuales en lectores.**
-  - Añadir atajos de teclado al lector EPUB (equivalente a PDF/cómics).
+  - Añadir atajos de teclado al lector EPUB (equivalente a PDF/cómics) a través del WebView/Epub.js.
   - Menú contextual al seleccionar texto: resaltar, color, añadir/editar nota, copiar, eliminar.
-  - Añadir zoom al lector PDF si el motor elegido lo permite.
+  - Añadir zoom al lector PDF con `pdfrx` (pinch, rueda/`Ctrl+rueda`, botones y atajos).
   - Atajos de anotaciones (por ejemplo crear nota, siguiente/anterior anotación) y ayuda visual de atajos.
 - [ ] **E3-T2 — Panel de notas.**
   - Escritorio: panel lateral dentro del lector.
@@ -246,7 +278,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 - [ ] **E3-T5 — Preparación iOS/macOS.**
   - Crear `macos/` cuando exista un Mac con Xcode.
   - Probar plugins en iOS/macOS (lectores, almacenamiento seguro, audio, anotaciones).
-  - Resolver **D-07** (extracción RAR en macOS).
+  - Resolver **D-07** para macOS (extracción RAR).
   - Evitar dependencias Windows en la lógica común; mantener `Platform.isWindows`/`isDesktopPlatform` encapsulados.
 
 ### Criterio de cierre de Etapa 3
@@ -255,7 +287,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 - Anotaciones cómodas con ratón, teclado y táctil (incluido menú contextual).
 - Panel de notas operativo en escritorio y móvil.
 - Tests responsive/tests de widget representativos pasando.
-- Lógica común sin dependencias Windows obligatorias.
+- Lógica común sin dependencias Windows obligatorias (compatible con Linux y macOS).
 
 ---
 
@@ -264,14 +296,16 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 **Objetivo:** anotaciones por usuario sincronizadas entre dispositivos mediante un plugin propio de Jellyfin.
 **Estado:** 🔴 No iniciado (0 %).
 
-> **Fijado:** se crea un plugin propio en C#/.NET. **No** se usa `jellyfin-plugin-bookreader` como solución final.
+> **Fijado:** plugin propio en C#/.NET, Jellyfin **12.x mínimo** (D-05) y MVP de **subrayados, notas y marcadores** (D-04). **No** se usa `jellyfin-plugin-bookreader` como solución final.
 
 ### 4.1 Plugin Jellyfin en C#/.NET
 
-- [ ] **E4-T1 — ⛔ Resolver D-04 (alcance del MVP).**
-  - Confirmar que el MVP incluye subrayados, notas y marcadores; el resto (exportar/importar, compartir, etiquetas avanzadas) queda para backlog.
-- [ ] **E4-T2 — ⛔ Resolver D-05 (versión de Jellyfin y .NET) y crear el proyecto.**
-  - Manifiesto `plugin.xml` con nombre, GUID, versión y rango de compatibilidad.
+- [ ] **E4-T1 — Congelar el alcance del MVP (D-04 tomada).**
+  - Incluye: subrayados, notas y marcadores; crear, editar, borrar y listar.
+  - No incluye (backlog): exportar/importar, compartir, etiquetas avanzadas, estadísticas.
+- [ ] **E4-T2 — Crear el proyecto de plugin para Jellyfin 12.x (D-05 tomada).**
+  - Manifiesto `plugin.xml` con nombre, GUID, versión y rango de compatibilidad con **Jellyfin 12.x** (referencia probada: 12.4.0).
+  - Fijar `TargetFramework` .NET al que use el SDK de plugins de Jellyfin 12.x.
   - Registrar el plugin con `BasePlugin` e inyección de dependencias.
   - Estructura de carpetas del plugin y proyecto de tests.
 - [ ] **E4-T3 — Controlador REST autenticado.**
@@ -317,47 +351,107 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 - [ ] **E4-T11 — Empaquetar y documentar el plugin.**
   - Generar DLL/ZIP instalable, documentar instalación en Jellyfin y publicar manifiesto de repositorio si se decide.
 - [ ] **E4-T12 — Validación extremo a extremo.**
-  - Probar contra Jellyfin 12.4 real y contenedor Docker.
+  - Probar contra Jellyfin 12.4 real y contenedor Docker (con Jellyfin 12.x).
   - Verificar dos dispositivos con el mismo usuario y el aislamiento entre usuarios distintos.
   - Verificar cambios offline que se sincronizan al reconectar.
 
 ### Criterio de cierre de Etapa 4
 
-- Una anotación creada en Windows aparece en Android/macOS/iOS con el mismo usuario.
+- Una anotación creada en Windows aparece en Android y Linux (y macOS/iOS cuando estén) con el mismo usuario.
 - Los cambios offline se sincronizan al reconectar.
 - Un usuario no puede ver ni modificar anotaciones de otro.
 - La app funciona en modo local si el plugin no está instalado.
-- Plugin empaquetado, documentado y probado contra Jellyfin 12.4.
+- Plugin empaquetado, documentado y probado contra Jellyfin 12.x (referencia 12.4.0).
 
 ---
 
-## 8. Backlog futuro (fuera del alcance de estas 4 etapas)
+## 8. Etapa 5 — Linux: desarrollo y compilación
 
-- Exportar/importar anotaciones y compartirlas entre usuarios.
+**Objetivo:** Jellybris funcional y empaquetado en Linux, reutilizando la lógica Dart común y los motores elegidos (Epub.js/WebView, pdfrx, Isar, plugin propio).
+**Estado:** 🔴 No iniciado (0 %). Existe `linux/` heredado con ID/título actualizados, pero sin compilar ni probar.
+
+**Prerrequisitos:** Etapa 1 cerrada (base y CI). Puede avanzar en paralelo a las Etapas 2–4 en la parte de plataforma, pero para cerrar necesita los lectores, anotaciones y sincronización funcionando en Linux.
+
+### Tareas
+
+- [ ] **E5-T1 — Verificar entorno Linux y estrategia de compilación.**
+  - Elegir entorno: WSL2 Ubuntu 22.04/24.04, Docker/Ubuntu o runner `ubuntu-latest` de CI.
+  - Instalar dependencias de Flutter Linux: `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`, `libsecret-1-dev`, `libwebkit2gtk-4.1-dev`, `libgstreamer1.0-dev`, `libgstreamer-plugins-base1.0-dev` y las que pidan los plugins elegidos.
+  - Habilitar escritorio Linux (`flutter config --enable-linux-desktop`) y comprobar `flutter doctor`.
+- [ ] **E5-T2 — Revisar y ajustar la carpeta `linux/`.**
+  - `CMakeLists.txt`: `BINARY_NAME`, `APPLICATION_ID` (`com.amaru221.jellybris`), versión y metadatos.
+  - Título de ventana, icono de la app y archivo `.desktop` con el icono nuevo de Jellybris.
+  - Tamaño mínimo/ventana inicial y centrado en Linux sin usar la FFI de `user32.dll` (solo Windows).
+  - Pantalla completa (`F11`) mediante `window_manager` u otro mecanismo compatible.
+- [ ] **E5-T3 — Matriz de plugins en Linux.**
+  - Verificar soporte y funcionamiento de: `audioplayers_linux`, `connectivity_plus`, `file_selector_linux`, `flutter_secure_storage_linux` (libsecret/keyring), Isar (`isar_flutter_libs`/`libisar.so`), `pdfrx`/PDFium, `flutter_inappwebview` (o alternativa según **D-10**), `path_provider_linux`, `shared_preferences_linux`, `url_launcher_linux`, `window_manager` y `sentry_flutter` (opt-in).
+  - Resolver **D-06** y **D-07** para Linux (plugins solo-móviles y extracción RAR).
+  - Resolver **D-10** (WebView para Epub.js en Linux).
+  - Retirar o encapsular cualquier plugin sin soporte Linux.
+- [ ] **E5-T4 — Servicios de plataforma Linux.**
+  - Rutas XDG: datos/ajustes en `~/.local/share`/`~/.config` (según `path_provider_linux`) y biblioteca por defecto en `Documents/Jellybris` o ruta XDG equivalente; documentar rutas.
+  - Extracción RAR/CBR según D-07 (7-Zip/`unrar` del sistema, empaquetado o alternativa); documentar dependencias del paquete.
+  - Almacén de credenciales vía keyring/libsecret; diálogo de carpetas nativo; salida de audio.
+- [ ] **E5-T5 — Lectores y anotaciones en Linux.**
+  - EPUB: Epub.js sobre el WebView que resuelva D-10, con el mismo puente JS↔Dart de CFI/anotaciones.
+  - PDF: `pdfrx` con zoom, selección, resaltados, notas y búsqueda.
+  - CBZ/CBR y audiolibros con las mismas funciones que en Windows.
+  - `BookAnnotation` en Isar y sincronización con el plugin de la Etapa 4.
+- [ ] **E5-T6 — UI/UX Linux.**
+  - Barra lateral, atajos de teclado, menús contextuales, panel de notas y diálogos adaptados.
+  - Pruebas de los mismos breakpoints (360, 768, 1280, 1920) y revisión de fuentes/escalado.
+- [ ] **E5-T7 — Compilación Release y empaquetado Linux.**
+  - `flutter build linux --release` en entorno limpio.
+  - Resolver **D-09** (formato de distribución).
+  - Generar paquete(s): `tar.gz` portable y/o `.deb`/AppImage, con `.desktop`, iconos, dependencias declaradas y scripts de instalación/desinstalación.
+  - Publicar checksum SHA-256 del artefacto Linux.
+- [ ] **E5-T8 — CI Linux.**
+  - Job `ubuntu-latest` en CI con dependencias anteriores: `flutter test`, `flutter analyze lib` y `flutter build linux --release`.
+  - Publicar el artefacto o al menos verificar que compila en cada push/PR.
+  - Si es viable, smoke test con `xvfb-run`.
+- [ ] **E5-T9 — Validación extremo a extremo en Linux.**
+  - Login contra Jellyfin 12.x real, biblioteca, descarga, EPUB/PDF/CBZ/CBR/audio, anotaciones y sincronización con el plugin.
+  - Verificar que no hay regresiones en Windows/Android.
+  - Actualizar README con instalación Linux y estado de soporte.
+
+### Criterio de cierre de Etapa 5
+
+- `flutter build linux --release` funciona en Ubuntu LTS limpio (WSL/CI) y el paquete arranca.
+- Paquete Linux instalable/portable generado y documentado (según D-09), con icono y `.desktop`.
+- Lectura, descarga, anotaciones y sincronización funcionan en Linux.
+- CI de Linux en verde y sin regresiones en Windows/Android.
+- Dependencias, licencias y documentación actualizadas.
+
+---
+
+## 9. Backlog futuro (fuera del alcance de estas etapas)
+
+- Exportar/importar anotaciones y compartirlas entre usuarios (diferido por D-04).
 - Etiquetas avanzadas, carpetas de notas y estadísticas de lectura.
 - Sincronización en tiempo real (WebSocket) más allá de la sincronización al abrir/guardar.
-- Publicación oficial en stores (MSIX firmado, App Store, Play Store).
-- Sustitución completa de `jellybook_epub_view`/`pdfx` una vez validados los nuevos motores.
-- CI/CD de releases automáticas y firma de código Windows.
+- Publicación oficial en stores (MSIX firmado, App Store, Play Store) y repositorios Linux (Flatpak, Snap, AUR).
+- Firma de código Windows y CI/CD de releases automáticas.
+- Soporte nativo macOS/iOS una vez exista entorno Xcode.
 
 ---
 
-## 9. Registro de progreso
+## 10. Registro de progreso
 
 Añadir una fila por tarea completada. Formato sugerido:
 
 | Fecha | Agente | Etapa | Tarea | Commit | Evidencia / notas |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-15 | Amaru221 + asistente | 1 | Línea base Windows/Jellybris v2.0.0 | `1642405` | Release v2.0.0 publicada; `flutter test` 11/11; build Windows OK |
+| 2026-12-15 | Usuario + asistente | — | Decisiones D-01 a D-05 tomadas; añadida Etapa 5 Linux a la hoja de ruta | — | `workflow_state.md` actualizado |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E1-T5 — Completar toolchain Android** (instalar `cmdline-tools`, aceptar licencias y compilar APK debug). Después continuar con E1-T6 y E1-T7.
+**E1-T5 — Completar toolchain Android** (instalar `cmdline-tools`, aceptar licencias y compilar APK debug). Después continuar con E1-T6 y E1-T7. Si se dispone de entorno Linux/WSL/CI, puede iniciarse **E5-T1** en paralelo.
 
 ---
 
-## 10. Plantilla de actualización para el agente
+## 11. Plantilla de actualización para el agente
 
 Al completar una tarea:
 
@@ -365,5 +459,5 @@ Al completar una tarea:
 2. Si se tomó una decisión: actualizar su fila en `Decisiones pendientes` (Estado: `Tomada`) y añadir fila en `Registro de decisiones`.
 3. Añadir fila en `Registro de progreso`.
 4. Actualizar el estado de la etapa en `Veredicto por etapa` si cambia el porcentaje.
-5. Ejecutar `flutter analyze lib` y `flutter test`; anotar cualquier fallo conocido.
+5. Ejecutar `flutter analyze lib` y `flutter test`; en cambios comunes, comprobar también `flutter build windows --release` y `flutter build linux --release` (en WSL/CI). Anotar cualquier fallo conocido.
 6. Commit con mensaje `[Etapa X] <descripción> (Tarea E...-T...)` y push a `origin/main` si el usuario lo indica.
