@@ -42,8 +42,8 @@
   $env:Path = '<ruta-del-sdk>\flutter\bin;' + $env:Path
   ```
 - **Visual Studio:** 2026 Community con escritorio C++ (`flutter doctor` Windows OK).
-- **Android:** SDK 34 presente, pero `flutter doctor` marca `[!]`: faltan `cmdline-tools` y aceptar licencias. No hay APK compilado todavía.
-- **Linux:** existe la carpeta `linux/` (heredada de Flutter, con ID y título actualizados), pero **no se ha compilado ni probado**. No hay toolchain Linux verificada en esta máquina; usar WSL2/Ubuntu, Docker (el daemon debe estar arrancado) o CI Ubuntu.
+- **Android:** toolchain completo (E1-T5): `cmdline-tools` 13114758, licencias aceptadas, Android SDK 36 y Build Tools 36.0.0; `flutter doctor` sin avisos; APK debug compilado correctamente.
+- **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La carpeta `linux/` todavía **no se ha compilado ni probado**; eso corresponde a E5-T2+.
 - **Submódulos ya clonados:** `submodules/jellybook_epub_view` y `submodules/tentacle`.
 - **Pruebas:** `flutter test` tiene 11 pruebas. La prueba de EPUB copia `isar.dll` desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
@@ -68,6 +68,13 @@ flutter test
 flutter build linux --release
 ```
 
+```powershell
+# Entorno Linux en Docker (Windows)
+docker build -f docker\linux-dev.Dockerfile -t jellybris-linux-dev:3.50.3 docker
+docker run --rm jellybris-linux-dev:3.50.3 flutter doctor -v
+docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 bash -lc "flutter pub get && flutter build linux --release"
+```
+
 ---
 
 ## 2. Estado actual del repositorio
@@ -81,11 +88,11 @@ flutter build linux --release
 
 | Etapa | Estado | Resumen |
 | --- | --- | --- |
-| 1. Base y plataformas | 🟡 Parcial (~80 %) | Windows compila y funciona; Android preservado sin toolchain completo verificado; aislamiento de plataforma avanzado pero no total. |
+| 1. Base y plataformas | 🟡 Parcial (~90 %) | Windows y Android compilan; `flutter doctor` limpio; quedan auditoría de dependencias/servicios, CI y ADR. |
 | 2. Paquetes y visor con anotaciones | 🟡 Parcial (~35 %) | Plugins problemáticos resueltos/encapsulados y BD local operativa en Windows; faltan motor con anotaciones y modelo `BookAnnotation`. Decisiones de motor y BD ya tomadas. |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~60 %) | Buena base adaptativa y atajos en varios lectores; faltan menús contextuales, anotaciones, teclado EPUB, zoom PDF y pantallas heredadas. |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
-| 5. Linux (desarrollo y compilación) | 🔴 No iniciado (0 %) | Existe `linux/` heredado, pero no se ha compilado, probado ni empaquetado. |
+| 5. Linux (desarrollo y compilación) | 🟡 Parcial (~10 %) | Entorno Linux en Docker verificado (E5-T1); `linux/` aún no se ha compilado, probado ni empaquetado. |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
@@ -154,11 +161,11 @@ flutter build linux --release
   - `lib/utils/scroll_behavior.dart`: arrastre con ratón en escritorio.
   - `lib/main.dart`: ventana y `SystemChrome` condicionados por plataforma.
   - `lib/providers/login.dart`: nombre/dispositivo según plataforma.
-- [ ] **E1-T5 — Completar toolchain Android.**
-  - Instalar `cmdline-tools` del Android SDK.
-  - Aceptar licencias (`flutter doctor --android-licenses`).
-  - Conseguir `flutter doctor` sin avisos en Android y Windows.
-  - Ejecutar `flutter build apk --debug` y anotar el resultado.
+- [x] **E1-T5 — Completar toolchain Android.**
+  - Instalado `cmdline-tools` 13114758 y aceptadas las licencias del SDK.
+  - Instalados `platforms;android-36` y `build-tools;36.0.0`; `flutter doctor` sin avisos (Android SDK 36.0.0).
+  - APK debug compilado: `build/app/outputs/flutter-apk/app-debug.apk` (~109 MB).
+  - Ajustes necesarios: AGP 9.1.0 → 9.1.1 en `android/settings.gradle`, BOM eliminado de `android/app/build.gradle`, `kotlin.incremental=false` en `android/gradle.properties` (evita el fallo de cierre de cachés incrementales de Kotlin en Windows).
 - [ ] **E1-T6 — Auditar dependencias y servicios pendientes.**
   - Eliminar dependencias no usadas (`open_filex`, `flutter_settings_screens`, `turn_page_transition`, `palette_generator_master`, revisar el resto).
   - Resolver **D-06** (futuro de `unrar_file` y `flutter_background_service`).
@@ -374,10 +381,12 @@ flutter build linux --release
 
 ### Tareas
 
-- [ ] **E5-T1 — Verificar entorno Linux y estrategia de compilación.**
-  - Elegir entorno: WSL2 Ubuntu 22.04/24.04, Docker/Ubuntu o runner `ubuntu-latest` de CI.
-  - Instalar dependencias de Flutter Linux: `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`, `libsecret-1-dev`, `libwebkit2gtk-4.1-dev`, `libgstreamer1.0-dev`, `libgstreamer-plugins-base1.0-dev` y las que pidan los plugins elegidos.
-  - Habilitar escritorio Linux (`flutter config --enable-linux-desktop`) y comprobar `flutter doctor`.
+- [x] **E5-T1 — Verificar entorno Linux y estrategia de compilación.**
+  - Estrategia elegida: **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. El runner `ubuntu-latest` se añadirá en E5-T8.
+  - Imagen con Flutter 3.50.3 Linux y dependencias: `clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`, `libsecret-1-dev`, `libwebkit2gtk-4.1-dev`, `libgstreamer1.0-dev`, `libgstreamer-plugins-base1.0-dev`, `libasound2-dev`, `libjsoncpp-dev`, `g++`, `file`, `git`, `curl`, `unzip`, `xz-utils`, `zip`.
+  - `flutter config --enable-linux-desktop` aplicado en la imagen.
+  - `docker run --rm jellybris-linux-dev:3.50.3 flutter doctor -v`: Flutter ✓, Linux toolchain ✓ (clang 18.1.3, cmake 3.28.3, ninja 1.11.1, pkg-config 1.8.1), Connected device (Linux) ✓, Network ✓. Android/Chrome no están en el contenedor por diseño (es una imagen solo-Linux).
+  - La compilación del proyecto en Linux (`flutter build linux --release`) queda para E5-T2+.
 - [ ] **E5-T2 — Revisar y ajustar la carpeta `linux/`.**
   - `CMakeLists.txt`: `BINARY_NAME`, `APPLICATION_ID` (`com.amaru221.jellybris`), versión y metadatos.
   - Título de ventana, icono de la app y archivo `.desktop` con el icono nuevo de Jellybris.
@@ -442,12 +451,14 @@ Añadir una fila por tarea completada. Formato sugerido:
 | Fecha | Agente | Etapa | Tarea | Commit | Evidencia / notas |
 | --- | --- | --- | --- | --- | --- |
 | 2026-12-15 | Amaru221 + asistente | 1 | Línea base Windows/Jellybris v2.0.0 | `1642405` | Release v2.0.0 publicada; `flutter test` 11/11; build Windows OK |
-| 2026-12-15 | Usuario + asistente | — | Decisiones D-01 a D-05 tomadas; añadida Etapa 5 Linux a la hoja de ruta | — | `workflow_state.md` actualizado |
+| 2026-12-15 | Usuario + asistente | — | Decisiones D-01 a D-05 tomadas; añadida Etapa 5 Linux a la hoja de ruta | `e438f05` | `workflow_state.md` actualizado |
+| 2026-12-15 | Asistente | 1 | E1-T5 — Toolchain Android completo y APK debug | — | `flutter doctor` sin avisos; `app-debug.apk` generado; AGP 9.1.1; `kotlin.incremental=false` |
+| 2026-12-15 | Asistente | 5 | E5-T1 — Entorno Linux en Docker verificado | — | `docker/linux-dev.Dockerfile`; imagen `jellybris-linux-dev:3.50.3`; `flutter doctor -v` Linux OK |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E1-T5 — Completar toolchain Android** (instalar `cmdline-tools`, aceptar licencias y compilar APK debug). Después continuar con E1-T6 y E1-T7. Si se dispone de entorno Linux/WSL/CI, puede iniciarse **E5-T1** en paralelo.
+**E1-T6 — Auditar dependencias y servicios pendientes** (limpieza de paquetes no usados, D-06, servicios comunes y retirada de la migración Android antigua). Después continuar con **E1-T7** (CI, D-08) y **E1-T8** (ADR). En paralelo, la siguiente tarea Linux es **E5-T2** (revisar/ajustar `linux/`) usando la imagen Docker ya creada.
 
 ---
 
