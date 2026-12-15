@@ -68,3 +68,7 @@ lib/l10n/
 
 # Android Gradle reports
 /android/build/
+
+# Isar native libraries copied by tests
+/libisar.so
+/libisar.dylib

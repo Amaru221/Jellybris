@@ -6,6 +6,7 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
@@ -123,7 +124,8 @@ Future<void> main() async {
   // the user's Documents folder only contains the library they chose.
   final Directory dataDir = await getAppDataDirectory();
   await dataDir.create(recursive: true);
-  final isar = await Isar.open([EntrySchema, FolderSchema, LoginSchema],
+  final isar = await Isar.open(
+      [EntrySchema, FolderSchema, LoginSchema, BookAnnotationSchema],
       directory: dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
 

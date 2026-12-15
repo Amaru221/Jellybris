@@ -54,7 +54,8 @@ class ArchiveExtractor {
     final extractor = await _findSevenZip();
     if (extractor == null) {
       throw const ArchiveExtractionException(
-        'No RAR extractor is available. Reinstall Jellybris or install 7-Zip.',
+        'No RAR extractor is available. Reinstall Jellybris or install 7-Zip '
+        '(on Linux: sudo apt install 7zip).',
       );
     }
     final result = await Process.run(
@@ -73,12 +74,14 @@ class ArchiveExtractor {
   static Future<String?> _findSevenZip() async {
     final candidates = <String>[];
 
+    final exeDir = p.dirname(Platform.resolvedExecutable);
     if (Platform.isWindows) {
       // <app>/data/tools/7z.exe (bundled with the Flutter Windows app)
-      final exeDir = p.dirname(Platform.resolvedExecutable);
       candidates.add(p.join(exeDir, 'data', 'tools', '7z.exe'));
       candidates.add(p.join(exeDir, 'tools', '7z.exe'));
       candidates.add(p.join(exeDir, 'data', 'tools', '7za.exe'));
+      // Repo checkout (used when running `flutter test` from the project root).
+      candidates.add(p.join(Directory.current.path, 'windows', 'tools', '7z.exe'));
       if (Platform.environment.containsKey('ProgramFiles')) {
         candidates.add(p.join(
             Platform.environment['ProgramFiles']!, '7-Zip', '7z.exe'));
@@ -87,6 +90,11 @@ class ArchiveExtractor {
         candidates.add(p.join(Platform.environment['ProgramFiles(x86)']!,
             '7-Zip', '7z.exe'));
       }
+    } else if (Platform.isLinux) {
+      // Linux bundles 7-Zip 26.06 as `7zz` (D-07): data/tools/7zz next to the exe.
+      candidates.add(p.join(exeDir, 'data', 'tools', '7zz'));
+      candidates.add(p.join(exeDir, 'tools', '7zz'));
+      candidates.add(p.join(Directory.current.path, 'linux', 'tools', '7zz'));
     }
 
     // `where` / `which` lookup for a tool installed on PATH.

@@ -9,29 +9,15 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/readingScreens/epubReader.dart';
 import 'package:path/path.dart' as p;
 
+import 'test_bootstrap.dart';
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late Directory tempDir;
   late Isar isar;
 
   setUpAll(() async {
-    // `flutter test` runs without the Windows plugin bundle, so Isar's native
-    // DLL has to sit next to the working directory. Copy it from pub-cache.
-    final localDll = File(p.join(Directory.current.path, 'isar.dll'));
-    if (!localDll.existsSync() && Platform.isWindows) {
-      final pubGit = Directory(p.join(
-          Platform.environment['LOCALAPPDATA']!, 'Pub', 'Cache', 'git'));
-      if (pubGit.existsSync()) {
-        for (final dir in pubGit.listSync().whereType<Directory>()) {
-          if (!p.basename(dir.path).startsWith('isar_flutter_libs')) continue;
-          final dll = File(p.join(dir.path, 'windows', 'isar.dll'));
-          if (dll.existsSync()) {
-            await dll.copy(localDll.path);
-            break;
-          }
-        }
-      }
-    }
+    await ensureIsarNativeLibrary();
     tempDir = await Directory.systemTemp.createTemp('jb_epub_test');
     isar = await Isar.open([EntrySchema], directory: tempDir.path);
     final epub = File(p.join('test', 'fixtures', 'sample.epub'));

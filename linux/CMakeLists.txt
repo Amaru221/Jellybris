@@ -122,6 +122,13 @@ foreach(bundled_library ${PLUGIN_BUNDLED_LIBRARIES})
     COMPONENT Runtime)
 endforeach(bundled_library)
 
+# Bundle 7-Zip's console extractor + license for RAR/CBR comics (D-07).
+# 7-Zip is LGPL-2.1+ with the unRAR restriction; see tools/7zz-License.txt.
+install(PROGRAMS "${CMAKE_CURRENT_SOURCE_DIR}/tools/7zz"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/tools" COMPONENT Runtime)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/tools/7zz-License.txt"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}/tools" COMPONENT Runtime)
+
 # Fully re-copy the assets directory on each build to avoid having stale files
 # from a previous install.
 set(FLUTTER_ASSET_DIR_NAME "flutter_assets")

@@ -18,6 +18,7 @@ ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
 RUN apt-get update && apt-get install -y --no-install-recommends \
     bash \
     ca-certificates \
+    7zip \
     clang \
     cmake \
     curl \

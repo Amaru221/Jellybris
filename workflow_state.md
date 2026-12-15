@@ -43,7 +43,7 @@
   ```
 - **Visual Studio:** 2026 Community con escritorio C++ (`flutter doctor` Windows OK).
 - **Android:** toolchain completo (E1-T5): `cmdline-tools` 13114758, licencias aceptadas, Android SDK 36 y Build Tools 36.0.0; `flutter doctor` sin avisos; APK debug compilado correctamente.
-- **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` ya compila correctamente dentro del contenedor (E5-T2).**
+- **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos ya clonados:** `submodules/jellybook_epub_view` y `submodules/tentacle`.
 - **Pruebas:** `flutter test` tiene 11 pruebas. La prueba de EPUB copia `isar.dll` desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
@@ -90,10 +90,10 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | Etapa | Estado | Resumen |
 | --- | --- | --- |
 | 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
-| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~35 %) | Plugins problemáticos resueltos/encapsulados y BD local operativa en Windows; faltan motor con anotaciones y modelo `BookAnnotation`. Decisiones de motor y BD ya tomadas. |
+| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~45 %) | Isar preparado con la colección `BookAnnotation` y codegen (E2-T1, verificado en Windows y Linux); faltan los nuevos motores Epub.js/pdfrx, el repositorio y la UI de anotaciones. |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~60 %) | Buena base adaptativa y atajos en varios lectores; faltan menús contextuales, anotaciones, teclado EPUB, zoom PDF y pantallas heredadas. |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
-| 5. Linux (desarrollo y compilación) | 🟡 Parcial (~25 %) | Entorno Docker verificado y primera build Linux correcta (E5-T1/E5-T2); faltan matriz de plugins, servicios, lectores, empaquetado, CI y pruebas E2E. |
+| 5. Linux (desarrollo y compilación) | 🟡 Parcial (~45 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado y tests Linux 13/13 (E5-T1/E5-T2/E5-T3); faltan servicios de plataforma, lectores/anotaciones en Linux, UI, empaquetado, CI y E2E. |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
@@ -121,6 +121,8 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | **D-05** | Compatibilidad del plugin Jellyfin | **Jellyfin 12.x mínimo** | El manifiesto del plugin debe declarar compatibilidad con 12.x; la versión validada de referencia es 12.4.0. El `TargetFramework` .NET se fijará al del SDK de plugins de Jellyfin 12.x al crear el proyecto (E4-T2). | 2026-12-15 |
 | **D-06** | Futuro de `unrar_file` y `flutter_background_service` | **Mantener encapsulados** | `unrar_file` se usa solo en Android/iOS; en escritorio se usa 7-Zip (Windows/Linux) o la estrategia que resuelva D-07 en macOS. `flutter_background_service` se usa solo en Android/iOS a través de `BackgroundServiceCompat`; en escritorio no se necesita. No se sustituyen por ahora. | 2026-12-15 |
 | **D-08** | Plataforma de CI y matriz | **GitHub Actions**: Windows (`windows-latest`) + Android (`ubuntu-latest`) | Flutter 3.50.3 fijado; Windows ejecuta analyze + tests + build release; Android ejecuta build APK debug con Java 21 y SDK 36/Build Tools 36-37. El job Linux se añadirá en E5-T8. | 2026-12-15 |
+| **D-07** | Extracción RAR en Linux y macOS | **Linux: empaquetar 7-Zip 26.06 (`7zz`)**; macOS se decidirá en E3-T5 | `7zz` oficial x64 + licencia en `linux/tools/`, instalado en `data/tools/7zz`; `ArchiveExtractor` lo busca junto al ejecutable y luego en PATH. Motivo: el `7zip` 23.01 de Ubuntu 24.04 no soporta RAR5 de WinRAR 7.x. | 2026-12-15 |
+| **D-10** | Motor WebView para Epub.js en Linux | **C: mantener `jellybook_epub_view` como lector EPUB temporal en Linux** | `flutter_inappwebview` 6.1.5 no soporta Linux; `flutter_inappwebview_linux` es beta y depende de WPE WebKit (ausente en Ubuntu 24.04); `webview_cef` queda como candidato futuro para paridad Epub.js. | 2026-12-15 |
 
 ### 3.2 Decisiones pendientes (puertas)
 
@@ -128,9 +130,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 | ID | Decisión | Opciones | Recomendación inicial | Se necesita en | Estado |
 | --- | --- | --- | --- | --- | --- |
-| **D-07** | Estrategia de extracción RAR en Linux y macOS | A) Depender de `7z`/`unrar` del sistema (paquete recomendado en Linux). B) Empaquetar un extractor propio (7-Zip/UnRAR) para Linux. C) Biblioteca nativa multiplataforma. | En Linux, usar 7-Zip del sistema o empaquetado según formato de distribución; documentar dependencia. Para macOS, decidir al llegar a E3-T5. | E3-T5 (macOS) / E5-T4 (Linux) | Pendiente |
 | **D-09** | Formato de distribución Linux | A) `tar.gz` portable. B) `.deb`. C) AppImage. D) Combinación. | Empezar por `tar.gz` + `.deb` (o AppImage si se prioriza portabilidad); decidir al empaquetar. | E5-T7 | Pendiente |
-| **D-10** | Motor WebView para Epub.js en Linux | A) `flutter_inappwebview` sobre WebKitGTK si su soporte Linux es viable. B) Otra solución WebKitGTK/CEF. C) Mantener `jellybook_epub_view` como *fallback* temporal en Linux. | Verificar A en E5-T3; si no es estable, usar C hasta integrar B. | E5-T3 / E5-T5 | Pendiente |
 
 ### 3.3 Registro de decisiones
 
@@ -144,6 +144,8 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 2026-12-15 | D-05 | Jellyfin 12.x mínimo (referencia 12.4.0) | Decisión del usuario | E4-T2, E4-T4, E4-T12 | Usuario |
 | 2026-12-15 | D-06 | Mantener `unrar_file` y `flutter_background_service` encapsulados como plugins solo-móviles | No bloquean Windows/Linux y evitan una sustitución innecesaria ahora | E1-T6, E5-T3 | Asistente |
 | 2026-12-15 | D-08 | GitHub Actions con jobs Windows y Android (Flutter 3.50.3) | Decisión del usuario; cubre la matriz de la Etapa 1 y deja Linux para E5-T8 | E1-T7, E5-T8 | Usuario |
+| 2026-12-15 | D-07 | Empaquetar 7-Zip 26.06 `7zz` en Linux; macOS pendiente en E3-T5 | El 7-Zip de Ubuntu 24.04 no extrae RAR5 de WinRAR 7.x; empaquetar garantiza paridad con Windows | E5-T3, E5-T4, E5-T7, E3-T5 | Asistente |
+| 2026-12-15 | D-10 | Mantener `jellybook_epub_view` como lector EPUB temporal en Linux | `flutter_inappwebview` no soporta Linux; la implementación Linux es beta y depende de WPE WebKit no disponible en Ubuntu 24.04; CEF queda como candidato futuro | E2-T2, E5-T3, E5-T5, backlog | Asistente |
 
 ---
 
@@ -204,7 +206,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 5. Etapa 2 — Visor con anotaciones y modelo local
 
 **Objetivo:** lectores EPUB/PDF con selección y anotaciones, y anotaciones guardadas localmente de forma offline-first.
-**Estado:** 🟡 Parcial (~35 %).
+**Estado:** 🟡 Parcial (~45 %).
 
 ### Lo que ya existe (no rehacer)
 
@@ -215,13 +217,16 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ### Tareas
 
-- [ ] **E2-T1 — Preparar Isar para anotaciones (D-01 tomada).**
-  - Mantener Isar y `isar_flutter_libs`; **no** añadir `sqflite_common_ffi` ni migrar `Entry`, `Folder` o `Login`.
-  - Definir la colección Isar de anotaciones y su estrategia de *codegen* (`build_runner`).
-  - Verificar que Isar funciona también en Linux (ver E5-T3).
+- [x] **E2-T1 — Preparar Isar para anotaciones (D-01 tomada).**
+  - Se mantiene Isar + `isar_flutter_libs`; no se añade `sqflite_common_ffi` ni se migran `Entry`, `Folder` o `Login`.
+  - Creada la colección `BookAnnotation` en `lib/models/book_annotation.dart` con enum `AnnotationKind` (`highlight`, `note`, `bookmark`).
+  - Campos: `id` (UUID cliente, índice único), `itemId`, `userId`, `kind`, `format`, `cfiStart`, `cfiEnd`, `page`, `rects`, `selectedText`, `note`, `color`, `createdAt`, `updatedAt`, `deletedAt`, `dirty`, `lastSyncedAt`, `serverRevision`; índices en `id`, `itemId`, `userId`, `dirty`.
+  - *Codegen* con `dart run build_runner build --delete-conflicting-outputs` → `lib/models/book_annotation.g.dart`; `BookAnnotationSchema` registrado en `Isar.open(...)` de `main.dart`.
+  - Test `test/book_annotation_model_test.dart`: alta de subrayado/nota/marcador, filtro por `itemId` + `userId`, estado `dirty`, edición y borrado lógico (*tombstone*).
+  - **Verificado en Windows y Linux (Docker):** Isar con `libisar.so` pasa el test dentro del contenedor (ver E5-T3).
 - [ ] **E2-T2 — Integrar Epub.js + WebView2 con `flutter_inappwebview` (D-02 tomada).**
   - Sustituir el lector EPUB basado en `jellybook_epub_view` por una vista WebView que cargue Epub.js y los recursos del EPUB local.
-  - En Windows usar el motor WebView2; en Android/iOS/macOS el WebView nativo; en Linux, lo que resuelva D-10 (E5-T3/E5-T5).
+  - En Windows usar el motor WebView2; en Android/iOS/macOS el WebView nativo; en Linux se mantiene `jellybook_epub_view` como lector EPUB temporal (D-10 tomada), por lo que esta tarea no sustituye el lector en Linux.
   - Puente JS↔Dart para: selección de texto, rangos CFI, resaltados, notas, navegación, índice y restauración de posición.
   - Mantener `jellybook_epub_view` como *fallback* hasta alcanzar paridad funcional.
   - Criterio de paridad: abrir EPUB, cambiar de capítulo, recordar CFI, índice lateral, enlaces externos, audio de acompañamiento y anotaciones.
@@ -386,7 +391,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 8. Etapa 5 — Linux: desarrollo y compilación
 
 **Objetivo:** Jellybris funcional y empaquetado en Linux, reutilizando la lógica Dart común y los motores elegidos (Epub.js/WebView, pdfrx, Isar, plugin propio).
-**Estado:** 🟡 Parcial (~25 %). Entorno Docker y primer build Linux completados (E5-T1/E5-T2); pendientes matriz de plugins, servicios, lectores, empaquetado, CI y pruebas E2E.
+**Estado:** 🟡 Parcial (~45 %). Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado y tests Linux 13/13 completados (E5-T1/E5-T2/E5-T3); pendientes servicios de plataforma, lectores/anotaciones en Linux, UI, empaquetado, CI y pruebas E2E.
 
 **Prerrequisitos:** Etapa 1 cerrada (base y CI). Puede avanzar en paralelo a las Etapas 2–4 en la parte de plataforma, pero para cerrar necesita los lectores, anotaciones y sincronización funcionando en Linux.
 
@@ -406,17 +411,20 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
   - Imagen Docker actualizada con `libcurl4-openssl-dev` (necesaria para `sentry-native`) y `openjdk-21-jdk-headless` + `JAVA_HOME` (necesaria para el plugin FFI `jni`).
   - **Primer build Linux correcto dentro del contenedor:** `✓ Built build/linux/x64/release/bundle/jellybris` (Ubuntu 24.04, Flutter 3.50.3). La pantalla completa `F11` sigue gestionándose vía `window_manager` en `homeScreen.dart`/lectores.
   - Nota para E5-T3: el plugin `sentry_flutter` exige `libcurl` en Linux y `jni` exige un JDK; ya están en la imagen. Queda validar en ejecución cada plugin (WebView, keyring, audio, etc.).
-- [ ] **E5-T3 — Matriz de plugins en Linux.**
-  - Verificar soporte y funcionamiento de: `audioplayers_linux`, `connectivity_plus`, `file_selector_linux`, `flutter_secure_storage_linux` (libsecret/keyring), Isar (`isar_flutter_libs`/`libisar.so`), `pdfrx`/PDFium, `flutter_inappwebview` (o alternativa según **D-10**), `path_provider_linux`, `shared_preferences_linux`, `url_launcher_linux`, `window_manager` y `sentry_flutter` (opt-in).
-  - Aplicar **D-06** (plugins solo-móviles encapsulados) y resolver **D-07** para Linux (extracción RAR).
-  - Resolver **D-10** (WebView para Epub.js en Linux).
-  - Retirar o encapsular cualquier plugin sin soporte Linux.
+- [x] **E5-T3 — Matriz de plugins en Linux.**
+  - Matriz completa documentada en `docs/linux-plugin-matrix.md` (soporte, dependencias del sistema, verificación y notas de cada plugin).
+  - Verificados en compilación Linux: `audioplayers_linux`, `connectivity_plus`, `file_selector_linux`, `flutter_secure_storage_linux`, Isar (`libisar.so` + test), `pdfx`, `path_provider_linux`, `shared_preferences_linux`, `url_launcher_linux`, `window_manager`, `sentry_flutter`, `device_info_plus`, `image_picker` y `jni` (JDK 21 añadido a la imagen).
+  - `pdfrx` 3.7.0 declara soporte Linux (se integrará en E2-T3).
+  - **D-07 tomada (Linux):** se empaqueta 7-Zip 26.06 x64 como `linux/tools/7zz` (+ licencia), instalado en `data/tools/7zz`; `ArchiveExtractor` lo usa antes que el `PATH`. Motivo: el `7zip` 23.01 de Ubuntu 24.04 no extrae RAR5 de WinRAR 7.x. La parte macOS se decidirá en E3-T5.
+  - **D-10 tomada:** `flutter_inappwebview` 6.1.5 no soporta Linux y `flutter_inappwebview_linux` (WPE WebKit, beta) no es viable en Ubuntu 24.04; se mantiene `jellybook_epub_view` como lector EPUB temporal en Linux y `webview_cef` queda como candidato futuro para paridad Epub.js.
+  - **D-06 aplicada:** `unrar_file` y `flutter_background_service` siguen encapsulados y fuera de la build Linux.
+  - **Verificación Linux:** `flutter test` 13/13 en el contenedor (incluye Isar con `libisar.so`, extracción RAR con `7zz` y renderizado EPUB) y `flutter build linux --release` OK; runtime de audio/keyring/ventana se validará en E5-T9.
 - [ ] **E5-T4 — Servicios de plataforma Linux.**
   - Rutas XDG: datos/ajustes en `~/.local/share`/`~/.config` (según `path_provider_linux`) y biblioteca por defecto en `Documents/Jellybris` o ruta XDG equivalente; documentar rutas.
   - Extracción RAR/CBR según D-07 (7-Zip/`unrar` del sistema, empaquetado o alternativa); documentar dependencias del paquete.
   - Almacén de credenciales vía keyring/libsecret; diálogo de carpetas nativo; salida de audio.
 - [ ] **E5-T5 — Lectores y anotaciones en Linux.**
-  - EPUB: Epub.js sobre el WebView que resuelva D-10, con el mismo puente JS↔Dart de CFI/anotaciones.
+  - EPUB: en la primera versión Linux se mantiene `jellybook_epub_view` (D-10); las anotaciones se integrarán en ese lector o se pospondrá la paridad Epub.js hasta evaluar `webview_cef`.
   - PDF: `pdfrx` con zoom, selección, resaltados, notas y búsqueda.
   - CBZ/CBR y audiolibros con las mismas funciones que en Windows.
   - `BookAnnotation` en Isar y sincronización con el plugin de la Etapa 4.
@@ -455,6 +463,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 - Publicación oficial en stores (MSIX firmado, App Store, Play Store) y repositorios Linux (Flatpak, Snap, AUR).
 - Firma de código Windows y CI/CD de releases automáticas.
 - Soporte nativo macOS/iOS una vez exista entorno Xcode.
+- Integrar `webview_cef` + Epub.js en Linux para paridad total con Windows (D-10, candidato futuro).
 
 ---
 
@@ -472,11 +481,13 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-15 | Asistente | 5 | E5-T2 — Ajustes de `linux/` y primer build Linux en Docker | `e585d2c` | `flutter build linux --release` OK; `.desktop` e icono añadidos; Docker con libcurl + JDK 21 |
 | 2026-12-15 | Asistente | 1 | E1-T7 — CI GitHub Actions (Windows + Android) y smoke test de login | `5f58efa` / `c3781a6` | `.github/workflows/ci.yml`; `test/login_screen_smoke_test.dart`; 12/12 tests locales; CI en verde (run 49591887735) |
 | 2026-12-15 | Asistente | 1 | E1-T8 — ADR 0001 de base técnica | `5f58efa` | `docs/adr/0001-base-tecnica.md`; Etapa 1 cerrada |
+| 2026-12-15 | Asistente | 2 | E2-T1 — Colección Isar `BookAnnotation` + codegen + test | — | `book_annotation.dart/.g.dart`; `BookAnnotationSchema` en `main.dart`; test passes en Windows y Linux |
+| 2026-12-15 | Asistente | 5 | E5-T3 — Matriz de plugins Linux, 7-Zip `7zz` empaquetado, D-07/D-10 | — | `docs/linux-plugin-matrix.md`; tests Linux 13/13; build Linux OK; `7zz` + licencia |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E2-T1 — Preparar Isar para anotaciones (D-01 tomada)**: definir la colección `BookAnnotation`, su *codegen* y verificar Isar en Linux. Después E2-T2 (Epub.js + WebView2 con `flutter_inappwebview`) y E2-T3 (pdfrx). En paralelo, la siguiente tarea Linux es **E5-T3** (matriz de plugins en Linux, D-07 y D-10), seguida de E5-T4 y E5-T5.
+**E2-T2 — Integrar Epub.js + WebView2 con `flutter_inappwebview` (D-02)** en Windows/Android/iOS/macOS, manteniendo `jellybook_epub_view` como *fallback* y como lector EPUB de Linux (D-10). Después E2-T3 (pdfrx). En paralelo, la siguiente tarea Linux es **E5-T4** (servicios de plataforma Linux: rutas XDG, 7-Zip `7zz`, keyring, diálogos), seguida de E5-T5.
 
 ---
 

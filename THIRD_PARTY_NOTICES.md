@@ -52,12 +52,13 @@ submodule directories and are included in the app's license page.
 
 ## 7-Zip (bundled RAR/CBR extractor)
 
-- Files bundled: `data/tools/7z.exe`, `data/tools/7z.dll`
+- Windows files bundled: `data/tools/7z.exe`, `data/tools/7z.dll` (from `windows/tools/`).
+- Linux file bundled: `data/tools/7zz` (from `linux/tools/7zz`, 7-Zip 26.06 x64).
 - Project: https://www.7-zip.org/
 - Copyright: Igor Pavlov
 - License: GNU LGPL-2.1-or-later, with the unRAR restriction.
-- Full license text: `windows/tools/7z-License.txt` and
-  `data/tools/7z-License.txt` in the packaged app.
+- Full license text: `windows/tools/7z-License.txt` / `linux/tools/7zz-License.txt`
+  (copied to `data/tools/` in the packaged apps).
 
 7-Zip is used only as a standalone command-line extractor for RAR/CBR archives.
 It is not linked into the Jellybris executable.
