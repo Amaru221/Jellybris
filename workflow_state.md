@@ -490,7 +490,7 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-15 | Asistente | 2 | E2-T1 — Colección Isar `BookAnnotation` + codegen + test | `7af49ea` | `book_annotation.dart/.g.dart`; `BookAnnotationSchema` en `main.dart`; test passes en Windows y Linux |
 | 2026-12-15 | Asistente | 2 | E2-T2 — Lector EPUB Epub.js + `flutter_inappwebview` + puente de anotaciones | `df43c9c` | `epubReader.dart`, `legacyEpubReader.dart`, `assets/epub_reader/*`; builds Windows/Android/Linux OK; probe Chromium headless OK; CI `49618833178` verde (Windows + Android) |
 | 2026-12-15 | Asistente | 5 | E5-T3 — Matriz de plugins Linux, 7-Zip `7zz` empaquetado, D-07/D-10 | — | `docs/linux-plugin-matrix.md`; tests Linux 13/13; build Linux OK; `7zz` + licencia |
-| 2026-12-15 | Asistente | — | Extra — Actualizador in-app desde GitHub Releases (aviso al inicio + Ajustes) para Windows/Linux/Android/macOS/iOS | — | `update_service.dart`, `update_installer.dart`, `updateProvider.dart`, `updateDialog.dart`, sección Updates en Ajustes, `MainActivity.kt` (instalador APK), `docs/updates.md`; 37/37 tests; builds Windows/Android/Linux OK |
+| 2026-12-15 | Asistente | — | Extra — Actualizador in-app desde GitHub Releases (aviso al inicio + Ajustes) para Windows/Linux/Android/macOS/iOS | `a3a163d` | `update_service.dart`, `update_installer.dart`, `updateProvider.dart`, `updateDialog.dart`, sección Updates en Ajustes, `MainActivity.kt` (instalador APK), `docs/updates.md`; 37/37 tests; builds Windows/Android/Linux OK; CI `49631143418` verde (Windows + Android) |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
