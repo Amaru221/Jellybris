@@ -5,6 +5,8 @@ Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servi
 > **Autor de Jellybris:** Amaru221  
 > **Basado en:** JellyBook (MIT). El aviso de copyright original y el texto completo de la licencia MIT se conservan en [`LICENSE.md`](LICENSE.md) y en [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
+> **Próximamente:** Jellybris también estará disponible para **iOS y macOS**.
+
 ---
 
 ## ✨ Qué incluye
