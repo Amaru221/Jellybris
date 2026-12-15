@@ -1,12 +1,12 @@
 // Login screen: connects to a Jellyfin server or opens the offline reader.
 
 import 'package:flutter/material.dart';
-import 'package:jellybook/providers/login.dart';
-import 'package:jellybook/screens/homeScreen.dart';
-import 'package:jellybook/screens/offlineBookReader.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
+import 'package:jellybris/providers/login.dart';
+import 'package:jellybris/screens/homeScreen.dart';
+import 'package:jellybris/screens/offlineBookReader.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/variables.dart';
 
 class LoginScreen extends StatefulWidget {
   final String? url;
@@ -275,13 +275,13 @@ class _LoginScreenState extends State<LoginScreen> {
           large ? CrossAxisAlignment.start : CrossAxisAlignment.center,
       children: [
         Image.asset(
-          'assets/images/Logo.png',
+          'assets/images/logo_512.png',
           width: large ? 132 : 96,
           height: large ? 132 : 96,
         ),
         const SizedBox(height: 18),
         Text(
-          'JellyBook',
+          'Jellybris',
           textAlign: large ? TextAlign.left : TextAlign.center,
           style: TextStyle(
             fontSize: large ? 52 : 38,
@@ -295,7 +295,7 @@ class _LoginScreenState extends State<LoginScreen> {
               ? (Localizations.localeOf(context).languageCode == 'es'
                   ? 'Tu biblioteca de Jellyfin, nativa en Windows.\nLee ebooks, cómics y PDFs, y escucha audiolibros.'
                   : 'Your Jellyfin library, native on Windows.\nRead ebooks, comics and PDFs, and listen to audiobooks.')
-              : (loc?.appName ?? 'JellyBook'),
+              : (loc?.appName ?? 'Jellybris'),
           textAlign: large ? TextAlign.left : TextAlign.center,
           style: theme.textTheme.titleMedium?.copyWith(
             color: theme.colorScheme.onSurfaceVariant,

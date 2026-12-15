@@ -5,8 +5,8 @@ import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/variables.dart';
 
 class AudioPlayerWidget extends StatefulWidget {
   final String audioPath;

@@ -1,6 +1,6 @@
 // Platform-aware paths and file-name helpers.
 //
-// JellyBook was originally written for Android/iOS, where paths always use
+// Jellybris is based on JellyBook, originally written for Android/iOS, where paths always use
 // forward slashes and the application documents directory is the right place
 // for downloaded books. On Windows we keep application data (database, logs)
 // separate from the user's library and use `package:path` everywhere.
@@ -12,7 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String libraryPathPreference = 'libraryPath';
-const String defaultLibraryFolderName = 'JellyBook';
+const String defaultLibraryFolderName = 'Jellybris';
 
 bool get isDesktopPlatform =>
     Platform.isWindows || Platform.isLinux || Platform.isMacOS;
@@ -37,7 +37,7 @@ Future<String> getDefaultLibraryDirectory() async {
   return p.join(documents.path, defaultLibraryFolderName);
 }
 
-/// Returns the configured library folder, falling back to Documents/JellyBook.
+/// Returns the configured library folder, falling back to Documents/Jellybris.
 /// The directory is created if it does not exist.
 Future<String> resolveLibraryDirectory() async {
   final prefs = await SharedPreferences.getInstance();

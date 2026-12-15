@@ -2,7 +2,7 @@
 import 'package:tentacle/tentacle.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 Future<void> updatePagenum(String id, int pagenum) async {
@@ -14,7 +14,7 @@ Future<void> updatePagenum(String id, int pagenum) async {
   final server = prefs.getString('server')!;
   final token = prefs.getString('accessToken')!;
   final version = packageInfo.version;
-  const _client = "JellyBook";
+  const _client = "Jellybris";
   const _device = "Unknown Device";
   const _deviceId = "Unknown Device id";
 

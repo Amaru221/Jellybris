@@ -1,4 +1,4 @@
-name: JellyBook Android Builder
+name: Jellybris Android Builder
 
 on:
   push:

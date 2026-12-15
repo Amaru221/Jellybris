@@ -1,5 +1,5 @@
-﻿name: jellybook
-description: A eReader that intigrates well with Jellyfin.
+name: jellybris
+description: Jellybris, a native Windows eReader and audiobook player for Jellyfin, adapted from JellyBook.
 
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
@@ -17,7 +17,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.4.2+28
+version: 2.0.0+1
 
 environment:
   sdk: '>=3.0.0'
@@ -56,7 +56,6 @@ dependencies:
   # flutter_pdfview: ^1.2.5
   open_filex: ^4.7.0
   jellybook_epub_view:
-    # git: https://github.com/Kara-Zor-El/jellybook_epub_view.git
     path: ./submodules/jellybook_epub_view
   isar: ^3.1.0
   # Use version of isar core with android compilation fixes.  If this version or ref changes,
@@ -150,7 +149,9 @@ flutter:
 
   # To add assets to your application, add an assets section, like this:
   assets:
-    - assets/images/Logo.png
+    - assets/images/logo_1024.png
+    - assets/images/logo_512.png
+    - assets/images/logo_192.png
     - assets/images/NoCoverArt.png
     - assets/images/ProfilePicture.png
 
@@ -188,19 +189,22 @@ flutter:
 
 # Icons
 icons_launcher:
-  image_path: 'assets/images/Icon.png'
+  image_path: 'assets/images/logo_1024.png'
   platforms:
     ios:
       enable: true
     android:
       enable: true
-      adaptive_round_image: 'assets/images/Logo.png'
-      adaptive_background_color: '#E7E7E7'
-      adaptive_foreground_image: 'assets/images/IconRound.png'
-  # remove_alpha_ios: true
+      adaptive_round_image: 'assets/images/logo_1024.png'
+      adaptive_background_color: '#0B1E4A'
+      adaptive_foreground_image: 'assets/images/logo_1024.png'
+    windows:
+      enable: true
+      image_path: 'assets/images/logo_1024.png'
+      icon_size: 256
 
 
 sentry:
   upload_debug_symbols: true
-  project: "jellybook"
-  org: "jellybook"
+  project: "jellybris"
+  org: "amaru221"

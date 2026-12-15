@@ -7,10 +7,10 @@ import 'package:built_collection/built_collection.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 // database imports
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/models/folder.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/folder.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/variables.dart';
 
 // get comics
 Future<void> getComics(String comicsId) async {

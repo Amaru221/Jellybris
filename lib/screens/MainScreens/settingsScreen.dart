@@ -11,11 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tentacle/tentacle.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/providers/languageProvider.dart';
-import 'package:jellybook/providers/themeProvider.dart';
-import 'package:jellybook/utils/app_paths.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/providers/languageProvider.dart';
+import 'package:jellybris/providers/themeProvider.dart';
+import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/variables.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -105,7 +105,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         headers: {
           'Accept': 'image/*',
           'Authorization':
-              'MediaBrowser Client="JellyBook", Device="${prefs.getString('device') ?? 'Windows PC'}", DeviceId="${prefs.getString('deviceId') ?? 'JellyBook-Windows'}", Version="${info.version}", Token="$token"',
+              'MediaBrowser Client="Jellybris", Device="${prefs.getString('device') ?? 'Windows PC'}", DeviceId="${prefs.getString('deviceId') ?? 'Jellybris-Windows'}", Version="${info.version}", Token="$token"',
         },
       );
       if (response.statusCode == 200 &&
@@ -308,7 +308,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       child: ListTile(
                         leading: const Icon(Icons.bug_report_outlined),
                         title: Text(loc?.useSentry ?? 'Send anonymous crash reports'),
-                        subtitle: const Text('Takes effect after restarting JellyBook'),
+                        subtitle: const Text('Takes effect after restarting Jellybris'),
                         trailing: DropdownButton<String>(
                           value: (prefs!.getBool('useSentry') ?? false)
                               ? 'true'
@@ -338,14 +338,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           children: [
                             Row(
                               children: [
-                                Image.asset('assets/images/Logo.png',
+                                Image.asset('assets/images/logo_512.png',
                                     width: 44, height: 44),
                                 const SizedBox(width: 12),
                                 Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Text(
-                                      'JellyBook for Windows',
+                                      'Jellybris for Windows',
                                       style: TextStyle(
                                           fontSize: 17, fontWeight: FontWeight.bold),
                                     ),
@@ -360,7 +360,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             ),
                             const SizedBox(height: 14),
                             Text(
-                              'A native Windows adaptation of JellyBook, the open-source book and comic reader for Jellyfin. MIT License.',
+                              'Jellybris is a native Windows adaptation of JellyBook, the open-source book and comic reader for Jellyfin. Created by Amaru221. MIT License.',
                               style: theme.textTheme.bodyMedium?.copyWith(
                                   color: theme.colorScheme.onSurfaceVariant),
                             ),
@@ -373,20 +373,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   onPressed: () =>
                                       _launch('https://github.com/JellyBookOrg/JellyBook'),
                                   icon: const Icon(Icons.open_in_new, size: 16),
-                                  label: const Text('Upstream JellyBook'),
+                                  label: const Text('Original JellyBook (MIT)'),
                                 ),
                                 TextButton.icon(
                                   onPressed: () => showLicensePage(
                                     context: context,
-                                    applicationName: 'JellyBook for Windows',
+                                    applicationName: 'Jellybris',
                                     applicationVersion: version,
                                     applicationIcon: Image.asset(
-                                      'assets/images/Logo.png',
+                                      'assets/images/logo_512.png',
                                       width: 64,
                                       height: 64,
                                     ),
                                     applicationLegalese:
-                                        'MIT License. Original JellyBook by Kara Wilson.',
+                                        'MIT License. Jellybris by Amaru221. Based on JellyBook (MIT).',
                                   ),
                                   icon: const Icon(Icons.description_outlined,
                                       size: 16),

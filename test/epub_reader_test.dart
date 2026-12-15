@@ -4,9 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/screens/readingScreens/epubReader.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/screens/readingScreens/epubReader.dart';
 import 'package:path/path.dart' as p;
 
 void main() {

@@ -2,11 +2,11 @@
 
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/providers/fixRichText.dart';
-import 'package:jellybook/screens/infoScreen.dart';
-import 'package:jellybook/widgets/roundedImageWithShadow.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/providers/fixRichText.dart';
+import 'package:jellybris/screens/infoScreen.dart';
+import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:string_similarity/string_similarity.dart';
 
 class SearchScreen extends StatefulWidget {

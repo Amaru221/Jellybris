@@ -1,6 +1,6 @@
 {
   "@@locale": "de",
-  "appName": "JellyBook",
+  "appName": "Jellybris",
   "@appName": {},
   "pageLoginAddress": "Web-Adresse",
   "@pageLoginAddress": {},
@@ -82,11 +82,11 @@
   "@serverError": {},
   "badGateway": "Bad Gateway\nBitte überprüfe die Server Logs",
   "@badGateway": {},
-  "permissionExplanation": "JellyBook benötigt Zugriff auf deine Dateien um deine Comics anzeigen zu können",
+  "permissionExplanation": "Jellybris benötigt Zugriff auf deine Dateien um deine Comics anzeigen zu können",
   "@permissionExplanation": {},
-  "downloadExplanation": "JellyBook muss den Comic herunterladen bevor du ihn lesen kannst",
+  "downloadExplanation": "Jellybris muss den Comic herunterladen bevor du ihn lesen kannst",
   "@downloadExplanation": {},
-  "unsupportedFileTypeExplanation": "JellyBook unterstützt diesen Dateityp nicht. Bitte lade eine andere Datei herunter",
+  "unsupportedFileTypeExplanation": "Jellybris unterstützt diesen Dateityp nicht. Bitte lade eine andere Datei herunter",
   "@unsupportedFileTypeExplanation": {},
   "downloadOffline": "Du bist offline. Bitte verbinde dich mit dem Internet und lade die App neu um diesen Comic herunterzuladen",
   "@downloadOffline": {},
@@ -204,6 +204,6 @@
   "@giveFeedback": {},
   "verticalSeamless": "nahtloses vertikales Scrollen",
   "@verticalSeamless": {},
-  "sentryExplanation": "Aktiviere Sentry-Logging, um Probleme schnell zu diagnostizieren und zu beheben! Dies bietet uns eine Echtzeit-Fehlerverfolgung, ohne deine Privatsphäre zu beeinträchtigen. Bitte unterstütze die Entwicklung von JellyBook, indem du das Logging einschaltest.",
+  "sentryExplanation": "Aktiviere Sentry-Logging, um Probleme schnell zu diagnostizieren und zu beheben! Dies bietet uns eine Echtzeit-Fehlerverfolgung, ohne deine Privatsphäre zu beeinträchtigen. Bitte unterstütze die Entwicklung von Jellybris, indem du das Logging einschaltest.",
   "@sentryExplanation": {}
 }

@@ -1,14 +1,15 @@
-# JellyBook para Windows
+# Jellybris
 
-Adaptación nativa para Windows de [JellyBook](https://github.com/JellyBookOrg/JellyBook): la misma idea (conectarse a tu servidor Jellyfin con tus credenciales y leer/escuchar tu biblioteca de libros, cómics, PDFs y audiolibros), con una interfaz y experiencia de escritorio pensadas para Windows.
+Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servidor **Jellyfin**. Jellybris es una adaptación de [JellyBook](https://github.com/JellyBookOrg/JellyBook) creada por **Amaru221**, con identidad propia, iconos nuevos y mejoras de escritorio para Windows.
 
-> Proyecto basado en el código MIT de JellyBookOrg/JellyBook. El logo, los textos originales y el diseño base pertenecen a sus autores. Esta adaptación añade la plataforma Windows, mejoras de escritorio y correcciones específicas para rutas, descargas y lectores.
+> **Autor de Jellybris:** Amaru221  
+> **Basado en:** JellyBook (MIT). El aviso de copyright original y el texto completo de la licencia MIT se conservan en [`LICENSE.md`](LICENSE.md) y en [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
 ---
 
 ## ✨ Qué incluye
 
-### Funcionalidad de JellyBook
+### Funcionalidad
 
 - Inicio de sesión contra Jellyfin (URL, usuario y contraseña) y sesión recordada.
 - Biblioteca con colecciones y rejilla de libros, cómics y audiolibros.
@@ -29,12 +30,18 @@ Adaptación nativa para Windows de [JellyBook](https://github.com/JellyBookOrg/J
 - **Atajos de teclado** en toda la app y en los lectores.
 - **Rejilla responsive** que se adapta al tamaño de la ventana.
 - **Ratón**: arrastrar páginas, rueda, clic en los laterales para pasar página, zoom en cómics.
-- **Pantalla completa (F11)** y tamaño mínimo de ventana.
-- **Rutas de Windows**: base de datos y logs en `%APPDATA%`, biblioteca de descargas configurable (por defecto `Documentos\JellyBook`).
+- **Pantalla completa (F11)**, tamaño mínimo de ventana y ventana centrada al iniciar.
+- **Rutas de Windows**: base de datos y logs en `%APPDATA%`, biblioteca de descargas configurable (por defecto `Documentos\Jellybris`).
 - **Descargas en streaming** a disco (sin cargar el archivo entero en memoria), con progreso, cancelación y reintento.
 - **Extracción CBR/RAR incluida**: se empaqueta 7-Zip (`7z.exe` + `7z.dll`) dentro de la app; no hace falta instalar WinRAR ni 7-Zip.
 - **Correcciones de compatibilidad**: llamadas Android/iOS protegidas, extracción segura frente a *zip-slip*, nombres de archivo válidos en Windows (Unicode, nombres reservados, longitud), detección de extensiones, eliminación completa de descargas y varios errores de la versión original.
 - **Tema e idioma del sistema** respetados por defecto.
+
+### Identidad Jellybris
+
+- Nombre y marca **Jellybris** en la app, el ejecutable, el instalador, los textos y los metadatos de Windows.
+- Nuevos iconos de libro de cristal futurista en tres tamaños: `logo_1024.png`, `logo_512.png` y `logo_192.png` (`assets/images/`), usados también para el icono de Windows, Android e iOS.
+- Todos los iconos y logotipos antiguos de JellyBook han sido retirados del proyecto.
 
 ---
 
@@ -42,25 +49,25 @@ Adaptación nativa para Windows de [JellyBook](https://github.com/JellyBookOrg/J
 
 ### Opción A: instalador portable (recomendado)
 
-1. Descarga `dist/JellyBook-Windows-x64.zip` y descomprímelo.
-2. Ejecuta `Install-JellyBook.ps1` (clic derecho → *Ejecutar con PowerShell*). Instala la app en `%LOCALAPPDATA%\Programs\JellyBook` y crea accesos directos en el menú Inicio y en el Escritorio.
-3. Abre **JellyBook** desde el menú Inicio.
+1. Descarga `dist/Jellybris-Windows-x64.zip` y descomprímelo.
+2. Ejecuta `Install-Jellybris.ps1` (clic derecho → *Ejecutar con PowerShell*). Instala la app en `%LOCALAPPDATA%\Programs\Jellybris` y crea accesos directos en el menú Inicio y en el Escritorio.
+3. Abre **Jellybris** desde el menú Inicio.
 
 Si PowerShell bloquea el script por la política de ejecución:
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File .\Install-JellyBook.ps1
+powershell -ExecutionPolicy Bypass -File .\Install-Jellybris.ps1
 ```
 
 ### Opción B: portable
 
-Ejecuta directamente `jellybook.exe` desde la carpeta descomprimida. La carpeta `data` y las DLL deben permanecer junto al `.exe`.
+Ejecuta directamente `jellybris.exe` desde la carpeta descomprimida. La carpeta `data` y las DLL deben permanecer junto al `.exe`.
 
 > La build no está firmada con un certificado de código, así que SmartScreen puede mostrar un aviso la primera vez (*Más información → Ejecutar de todas formas*).
 
 ### Desinstalar
 
-Ejecuta `Uninstall-JellyBook.ps1` desde la carpeta de instalación (o desde el paquete descomprimido). Elimina la app y los accesos directos; tus libros descargados en `Documentos\JellyBook` no se borran.
+Ejecuta `Uninstall-Jellybris.ps1` desde la carpeta de instalación (o desde el paquete descomprimido). Elimina la app y los accesos directos; tus libros descargados en `Documentos\Jellybris` no se borran.
 
 ---
 
@@ -130,11 +137,13 @@ La disponibilidad real de cada formato de audio depende de tu servidor Jellyfin 
 
 | Dato | Ubicación |
 | --- | --- |
-| Base de datos, logs, preferencias | `%APPDATA%\JellyBook\JellyBook\` (build Release) |
-| Biblioteca descargada | `Documentos\JellyBook\` por defecto; cambiable en **Configuración → Biblioteca → Cambiar carpeta** |
+| Base de datos, logs, preferencias | `%APPDATA%\Amaru221\Jellybris\` (build Release) |
+| Biblioteca descargada | `Documentos\Jellybris\` por defecto; cambiable en **Configuración → Biblioteca → Cambiar carpeta** |
 | Credenciales | Almacén seguro de Windows (`flutter_secure_storage`) y preferencias locales para la sesión |
 
 Cambiar la carpeta de biblioteca no mueve las descargas existentes; solo afecta a las nuevas.
+
+> **¿Vienes de la versión anterior JellyBookW?** Jellybris usa carpetas nuevas (`Amaru221\Jellybris` y `Documentos\Jellybris`). Si quieres conservar tus descargas anteriores, copia el contenido de `Documentos\JellyBook` a `Documentos\Jellybris` y vuelve a iniciar sesión.
 
 ---
 
@@ -148,14 +157,14 @@ Requisitos:
 - Soporte de enlaces simbólicos para plugins (Activar **Modo para desarrolladores** en Windows, o ejecutar la terminal como administrador).
 
 ```powershell
-git clone --recurse-submodules <este-repositorio> JellyBookW
-cd JellyBookW
+git clone --recurse-submodules <este-repositorio> Jellybris
+cd Jellybris
 flutter pub get
 flutter test
 flutter build windows --release
 ```
 
-El ejecutable queda en `build\windows\x64\runner\Release\jellybook.exe`.
+El ejecutable queda en `build\windows\x64\runner\Release\jellybris.exe`.
 
 Para generar el paquete distribuible (carpeta + ZIP en `dist/`):
 
@@ -166,6 +175,9 @@ powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 ### Estructura relevante
 
 ```
+assets/images/
+  logo_1024.png, logo_512.png, logo_192.png   Iconos de Jellybris
+  NoCoverArt.png, ProfilePicture.png          Placeholders genéricos
 lib/
   main.dart                         Arranque, ventana, proveedores, tema/idioma
   screens/homeScreen.dart           Barra lateral de escritorio + navegación móvil
@@ -183,6 +195,8 @@ windows/
   tools/                            7z.exe + 7z.dll + licencia (extracción RAR)
 scripts/                            Empaquetado e instalación
 test/                               Pruebas unitarias y widget
+LICENSE.md                          Licencia MIT de Jellybris + aviso original de JellyBook
+THIRD_PARTY_NOTICES.md              Avisos de JellyBook, submódulos, 7-Zip y dependencias
 ```
 
 ---
@@ -221,7 +235,7 @@ test/                               Pruebas unitarias y widget
 
 ## 📄 Licencia y créditos
 
-- Código original: [JellyBookOrg/JellyBook](https://github.com/JellyBookOrg/JellyBook), MIT, por Kara Wilson y colaboradores.
-- Esta adaptación a Windows: MIT (ver `LICENSE.md`).
-- 7-Zip: LGPL-2.1+ con la restricción unRAR; licencia incluida en `data\tools\7z-License.txt`.
+- **Jellybris:** Copyright (c) 2026 **Amaru221**. Licencia MIT.
+- **Basado en JellyBook:** https://github.com/JellyBookOrg/JellyBook — Copyright (c) 2022 Kara. Licencia MIT. El aviso de copyright original y el texto MIT completo se conservan en `LICENSE.md`; los submódulos (`jellybook_epub_view` y `tentacle`) tienen sus propios avisos MIT en `THIRD_PARTY_NOTICES.md`.
+- **7-Zip:** LGPL-2.1+ con restricción unRAR; licencia incluida en `data\tools\7z-License.txt`.
 - Flutter, Tentacle, `pdfx`, `audioplayers`, `jellybook_epub_view`, Isar y el resto de dependencias mantienen sus licencias respectivas (ver `THIRD_PARTY_NOTICES.md` y la página de licencias dentro de la app).

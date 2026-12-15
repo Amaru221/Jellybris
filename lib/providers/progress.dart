@@ -2,9 +2,9 @@
 
 // import 'package:hive_flutter/hive_flutter.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/variables.dart';
-import 'package:jellybook/providers/updatePagenum.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/variables.dart';
+import 'package:jellybris/providers/updatePagenum.dart';
 
 Future<void> saveProgress({
   required int page,

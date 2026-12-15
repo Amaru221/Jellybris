@@ -8,12 +8,12 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart' as package_info;
 import 'package:isar/isar.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/models/login.dart';
-import 'package:jellybook/utils/app_paths.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/login.dart';
+import 'package:jellybris/utils/app_paths.dart';
 import 'package:tentacle/tentacle.dart';
 import 'package:device_info_plus/device_info_plus.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class LoginProvider {
@@ -38,9 +38,9 @@ class LoginProvider {
     logger.d("LoginStatic called");
     const storage = FlutterSecureStorage();
     final BuildContext _context = context;
-    const _client = "JellyBook";
+    const _client = "Jellybris";
     String _device = "Windows PC";
-    String _deviceId = "JellyBook-Windows";
+    String _deviceId = "Jellybris-Windows";
 
     if (username.trim().isEmpty) {
       return AppLocalizations.of(_context)?.invalidCredentials ??
@@ -61,10 +61,10 @@ class LoginProvider {
       } else if (Platform.isWindows) {
         final info = await deviceInfo.windowsInfo;
         _device = info.computerName.isNotEmpty ? info.computerName : "Windows PC";
-        _deviceId = "JellyBook-Windows-${info.computerName}";
+        _deviceId = "Jellybris-Windows-${info.computerName}";
       } else if (Platform.isLinux || Platform.isMacOS) {
         _device = Platform.isMacOS ? "Mac" : "Linux PC";
-        _deviceId = "JellyBook-${Platform.operatingSystem}";
+        _deviceId = "Jellybris-${Platform.operatingSystem}";
       }
     } catch (e) {
       logger.w("Could not read device info: $e");

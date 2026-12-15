@@ -1,4 +1,4 @@
-﻿// Microsoft Visual C++ generated resource script.
+// Microsoft Visual C++ generated resource script.
 //
 #pragma code_page(65001)
 #include "resource.h"
@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "JellyBook" "\0"
-            VALUE "FileDescription", "JellyBook for Windows" "\0"
+            VALUE "CompanyName", "Amaru221" "\0"
+            VALUE "FileDescription", "Jellybris" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "JellyBook" "\0"
-            VALUE "LegalCopyright", "MIT License. Original JellyBook (C) Kara Wilson; Windows adaptation contributors." "\0"
-            VALUE "OriginalFilename", "jellybook.exe" "\0"
-            VALUE "ProductName", "JellyBook" "\0"
+            VALUE "InternalName", "Jellybris" "\0"
+            VALUE "LegalCopyright", "Copyright (c) 2026 Amaru221. Based on JellyBook, Copyright (c) 2022 Kara (MIT License)." "\0"
+            VALUE "OriginalFilename", "jellybris.exe" "\0"
+            VALUE "ProductName", "Jellybris" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

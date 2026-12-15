@@ -7,13 +7,13 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/providers/ComicInfoXML.dart';
-import 'package:jellybook/providers/parseEpub.dart';
-import 'package:jellybook/services/archive_extractor.dart';
-import 'package:jellybook/utils/app_paths.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/providers/ComicInfoXML.dart';
+import 'package:jellybris/providers/parseEpub.dart';
+import 'package:jellybris/services/archive_extractor.dart';
+import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/variables.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -88,9 +88,9 @@ class _DownloadScreenState extends State<DownloadScreen> {
 
   Map<String, String> _headers(SharedPreferences prefs) {
     final token = prefs.getString('accessToken') ?? '';
-    final client = prefs.getString('client') ?? 'JellyBook';
+    final client = prefs.getString('client') ?? 'Jellybris';
     final device = prefs.getString('device') ?? 'Windows PC';
-    final deviceId = prefs.getString('deviceId') ?? 'JellyBook-Windows';
+    final deviceId = prefs.getString('deviceId') ?? 'Jellybris-Windows';
     final version = prefs.getString('version') ?? '';
     return {
       'Accept': '*/*',
@@ -323,7 +323,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
       if (await target.exists()) await target.delete(recursive: true);
     } catch (_) {}
     throw ArchiveExtractionException(
-        'The file type ".$extension" is not supported by JellyBook.');
+        'The file type ".$extension" is not supported by Jellybris.');
   }
 
   Future<void> _retry() async {

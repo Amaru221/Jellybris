@@ -2,13 +2,13 @@
 
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tentacle/tentacle.dart';
-import 'package:jellybook/providers/fetchBooks.dart';
-import 'package:jellybook/providers/folderProvider.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/models/folder.dart';
+import 'package:jellybris/providers/fetchBooks.dart';
+import 'package:jellybris/providers/folderProvider.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/folder.dart';
 import 'package:isar/isar.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 // have optional perameter to have the function return the list of folders
@@ -22,7 +22,7 @@ Future<(List<Entry>, List<Folder>)> getServerCategories({
   final token = prefs.getString('accessToken') ?? "";
   final url = prefs.getString('server') ?? "";
   final userId = prefs.getString('UserId') ?? "";
-  final client = prefs.getString('client') ?? "JellyBook";
+  final client = prefs.getString('client') ?? "Jellybris";
   final device = prefs.getString('device') ?? "";
   final deviceId = prefs.getString('deviceId') ?? "";
   final version = prefs.getString('version') ?? packageInfo.version;

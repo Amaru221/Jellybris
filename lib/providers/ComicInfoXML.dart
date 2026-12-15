@@ -2,9 +2,9 @@
 
 import 'dart:io';
 import 'package:xml/xml.dart' as xml;
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/variables.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/models/entry.dart';
+import 'package:jellybris/models/entry.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 

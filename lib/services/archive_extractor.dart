@@ -54,7 +54,7 @@ class ArchiveExtractor {
     final extractor = await _findSevenZip();
     if (extractor == null) {
       throw const ArchiveExtractionException(
-        'No RAR extractor is available. Reinstall JellyBook or install 7-Zip.',
+        'No RAR extractor is available. Reinstall Jellybris or install 7-Zip.',
       );
     }
     final result = await Process.run(

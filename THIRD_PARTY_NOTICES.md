@@ -1,24 +1,66 @@
-# Third-party notices
+# Third-party notices — Jellybris
 
-JellyBook for Windows is distributed under the MIT License (see `LICENSE.md`).
-It is a Windows adaptation of JellyBook and bundles or depends on the following
-open-source components. Their licenses remain in effect.
+Jellybris is a native Windows adaptation of JellyBook, developed by
+**Amaru221**, and is distributed under the MIT License (see `LICENSE.md`).
+
+Original JellyBook copyright and license notice (preserved as required by the
+MIT License):
+
+> Copyright (c) 2022 Kara (JellyBook original)
+>
+> MIT License
+>
+> Permission is hereby granted, free of charge, to any person obtaining a copy
+> of this software and associated documentation files (the "Software"), to deal
+> in the Software without restriction, including without limitation the rights
+> to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+> copies of the Software, and to permit persons to whom the Software is
+> furnished to do so, subject to the following conditions:
+>
+> The above copyright notice and this permission notice shall be included in all
+> copies or substantial portions of the Software.
+>
+> THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+> IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+> FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+> AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+> LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+> OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+> SOFTWARE.
+
+The complete MIT text for both the Jellybris adaptation and the original
+JellyBook project is in `LICENSE.md`.
 
 ## JellyBook (upstream)
 
 - Project: https://github.com/JellyBookOrg/JellyBook
 - License: MIT
-- Copyright: 2022 Kara Wilson and JellyBook contributors
+- Copyright: 2022 Kara and JellyBook contributors
+- Jellybris is an independent Windows adaptation. The Jellybris name, icons and
+  branding are original to the Jellybris project (Amaru221) and replace the
+  original JellyBook branding in the Windows application.
+
+## Git submodules
+
+| Submodule | Purpose | Copyright | License |
+| --- | --- | --- | --- |
+| `submodules/jellybook_epub_view` | EPUB parsing and rendering | Copyright (c) 2019 RBC, Serge Shkurko | MIT (`submodules/jellybook_epub_view/LICENSE`) |
+| `submodules/tentacle` | Jellyfin API client (OpenAPI) | Copyright (c) 2023 Kara | MIT (`submodules/tentacle/LICENSE`) |
+
+Both submodule license texts are retained unmodified inside their respective
+submodule directories and are included in the app's license page.
 
 ## 7-Zip (bundled RAR/CBR extractor)
 
 - Files bundled: `data/tools/7z.exe`, `data/tools/7z.dll`
 - Project: https://www.7-zip.org/
+- Copyright: Igor Pavlov
 - License: GNU LGPL-2.1-or-later, with the unRAR restriction.
-- The full license text is included at `data/tools/7z-License.txt`.
+- Full license text: `windows/tools/7z-License.txt` and
+  `data/tools/7z-License.txt` in the packaged app.
 
 7-Zip is used only as a standalone command-line extractor for RAR/CBR archives.
-It is not linked into the JellyBook executable.
+It is not linked into the Jellybris executable.
 
 ## Flutter and Dart
 
@@ -26,7 +68,7 @@ It is not linked into the JellyBook executable.
 - Dart: BSD-3-Clause
 - Project: https://flutter.dev/
 
-## Notable Dart/Flutter packages
+## Dart/Flutter packages
 
 The complete dependency list and versions are in `pubspec.lock`. The in-app
 **Settings → About → Licenses** page also lists the licenses shipped with the
@@ -52,7 +94,7 @@ Flutter application.
 | `unrar_file` | RAR extraction on Android/iOS only | MIT |
 | `sentry_flutter` | Optional crash reporting (opt-in) | MIT |
 | `path`, `path_provider`, `package_info_plus`, `device_info_plus`, `connectivity_plus` | Platform utilities | BSD-3-Clause |
-| `google_nav_bar`, `auto_size_text`, `like_button`, `flutter_star`, `fancy_shimmer_image`, `drop_cap_text`, `infinite_scroll_pagination`, `palette_generator_master`, `string_similarity`, `xml`, `intl`, `logger`, `provider` | UI/utility dependencies | MIT / BSD-3-Clause / Apache-2.0 |
+| `google_nav_bar`, `auto_size_text`, `like_button`, `flutter_star`, `fancy_shimmer_image`, `drop_cap_text`, `infinite_scroll_pagination`, `palette_generator_master`, `string_similarity`, `xml`, `intl`, `logger` | UI/utility dependencies | MIT / BSD-3-Clause / Apache-2.0 |
 
 ## Test fixture
 

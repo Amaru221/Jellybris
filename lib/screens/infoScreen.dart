@@ -5,17 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_star/flutter_star.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/providers/Author.dart';
-import 'package:jellybook/providers/deleteComic.dart';
-import 'package:jellybook/providers/fixRichText.dart';
-import 'package:jellybook/providers/updateLike.dart';
-import 'package:jellybook/screens/EditScreen.dart';
-import 'package:jellybook/screens/downloaderScreen.dart';
-import 'package:jellybook/screens/readingScreen.dart';
-import 'package:jellybook/variables.dart';
-import 'package:jellybook/widgets/roundedImageWithShadow.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/providers/Author.dart';
+import 'package:jellybris/providers/deleteComic.dart';
+import 'package:jellybris/providers/fixRichText.dart';
+import 'package:jellybris/providers/updateLike.dart';
+import 'package:jellybris/screens/EditScreen.dart';
+import 'package:jellybris/screens/downloaderScreen.dart';
+import 'package:jellybris/screens/readingScreen.dart';
+import 'package:jellybris/variables.dart';
+import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -104,7 +104,7 @@ class _InfoScreenState extends State<InfoScreen> {
     final headers = {
       'Accept': 'application/json',
       'Authorization':
-          'MediaBrowser Client="JellyBook", Device="${prefs.getString('device') ?? 'Windows PC'}", DeviceId="${prefs.getString('deviceId') ?? 'JellyBook-Windows'}", Version="${info.version}", Token="$token"',
+          'MediaBrowser Client="Jellybris", Device="${prefs.getString('device') ?? 'Windows PC'}", DeviceId="${prefs.getString('deviceId') ?? 'Jellybris-Windows'}", Version="${info.version}", Token="$token"',
     };
     final api = Tentacle(basePathOverride: server).getPersonApi();
     final person = await api.getPerson(name: author, headers: headers);

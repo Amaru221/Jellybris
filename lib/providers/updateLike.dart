@@ -1,11 +1,11 @@
 // The purpose of this file is to update the like status of a book/comic entry in the database
 
 import 'package:isar/isar.dart';
-import 'package:jellybook/models/entry.dart';
+import 'package:jellybris/models/entry.dart';
 import 'package:tentacle/tentacle.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 Future<void> updateLike(String id) async {
@@ -21,7 +21,7 @@ Future<void> updateLike(String id) async {
   final userId = prefs.getString('UserId')!;
   final token = prefs.getString('accessToken')!;
   final version = packageInfo.version;
-  const _client = "JellyBook";
+  const _client = "Jellybris";
   const _device = "Unknown Device";
   const _deviceId = "Unknown Device id";
 

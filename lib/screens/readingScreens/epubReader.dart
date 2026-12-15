@@ -5,12 +5,12 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/screens/AudioPicker.dart';
-import 'package:jellybook/utils/app_paths.dart';
-import 'package:jellybook/variables.dart';
-import 'package:jellybook/widgets/AudioPlayerWidget.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/screens/AudioPicker.dart';
+import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/variables.dart';
+import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybook_epub_view/jellybook_epub_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/legacy.dart';

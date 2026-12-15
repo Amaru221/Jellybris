@@ -4,14 +4,14 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/screens/readingScreens/audiobookReader.dart';
-import 'package:jellybook/screens/readingScreens/cbrCbzReader.dart';
-import 'package:jellybook/screens/readingScreens/epubReader.dart';
-import 'package:jellybook/screens/readingScreens/pdfReader.dart';
-import 'package:jellybook/utils/app_paths.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/screens/readingScreens/audiobookReader.dart';
+import 'package:jellybris/screens/readingScreens/cbrCbzReader.dart';
+import 'package:jellybris/screens/readingScreens/epubReader.dart';
+import 'package:jellybris/screens/readingScreens/pdfReader.dart';
+import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/variables.dart';
 
 class ReadingScreen extends StatefulWidget {
   final String title;
@@ -93,7 +93,7 @@ class _ReadingScreenState extends State<ReadingScreen> {
     if (!entry.downloaded) {
       _showError(
         AppLocalizations.of(context)?.downloadExplanation ??
-            'JellyBook needs to download the comic before you can read it',
+            'Jellybris needs to download the comic before you can read it',
       );
       return;
     }

@@ -1,4 +1,4 @@
-# Builds the Windows Release bundle and creates dist\JellyBook-Windows-x64.zip
+# Builds the Windows Release bundle and creates dist\Jellybris-Windows-x64.zip
 # Usage: powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1 [-SkipBuild]
 param([switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
@@ -18,12 +18,12 @@ try {
     }
 
     $release = Join-Path $root 'build\windows\x64\runner\Release'
-    if (-not (Test-Path (Join-Path $release 'jellybook.exe'))) {
+    if (-not (Test-Path (Join-Path $release 'jellybris.exe'))) {
         throw "Release build not found at $release. Run without -SkipBuild first."
     }
     $distRoot = Join-Path $root 'dist'
-    $packageDir = Join-Path $distRoot 'JellyBook-Windows-x64'
-    $zipPath = Join-Path $distRoot 'JellyBook-Windows-x64.zip'
+    $packageDir = Join-Path $distRoot 'Jellybris-Windows-x64'
+    $zipPath = Join-Path $distRoot 'Jellybris-Windows-x64.zip'
     if (Test-Path $packageDir) { Remove-Item $packageDir -Recurse -Force }
     if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
     New-Item -ItemType Directory -Force -Path $packageDir | Out-Null
@@ -36,8 +36,8 @@ try {
         $src = Join-Path $root $file
         if (Test-Path $src) { Copy-Item $src $packageDir -Force }
     }
-    Copy-Item (Join-Path $root 'scripts\Install-JellyBook.ps1') $packageDir -Force
-    Copy-Item (Join-Path $root 'scripts\Uninstall-JellyBook.ps1') $packageDir -Force
+    Copy-Item (Join-Path $root 'scripts\Install-Jellybris.ps1') $packageDir -Force
+    Copy-Item (Join-Path $root 'scripts\Uninstall-Jellybris.ps1') $packageDir -Force
 
     $tools = Join-Path $packageDir 'data\tools'
     if (-not (Test-Path (Join-Path $tools '7z.exe'))) {

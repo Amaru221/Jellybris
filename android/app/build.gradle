@@ -1,4 +1,4 @@
-plugins {
+﻿plugins {
     id "com.android.application"
     id "dev.flutter.flutter-gradle-plugin"
 }
@@ -55,7 +55,7 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.KaraWilson.JellyBook"
+        applicationId "com.amaru221.jellybris"
         minSdkVersion flutter.minSdkVersion 
         targetSdkVersion flutter.targetSdkVersion
         multiDexEnabled true
@@ -84,10 +84,10 @@ android {
         }
         debug {
             applicationIdSuffix '.debug'
-            resValue "string", "app_name", "JellyBook Debug"
+            resValue "string", "app_name", "Jellybris Debug"
         }
     }
-    namespace 'com.KaraWilson.JellyBook'
+    namespace 'com.amaru221.jellybris'
 
     dependenciesInfo {
         // Disables dependency metadata when building APKs.

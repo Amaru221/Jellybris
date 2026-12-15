@@ -4,13 +4,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
-import 'package:jellybook/l10n/app_localizations.dart';
-import 'package:jellybook/screens/MainScreens/continueReadingScreen.dart';
-import 'package:jellybook/screens/MainScreens/downloadsScreen.dart';
-import 'package:jellybook/screens/MainScreens/mainMenu.dart';
-import 'package:jellybook/screens/MainScreens/searchScreen.dart';
-import 'package:jellybook/screens/MainScreens/settingsScreen.dart';
-import 'package:jellybook/utils/app_paths.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/screens/MainScreens/continueReadingScreen.dart';
+import 'package:jellybris/screens/MainScreens/downloadsScreen.dart';
+import 'package:jellybris/screens/MainScreens/mainMenu.dart';
+import 'package:jellybris/screens/MainScreens/searchScreen.dart';
+import 'package:jellybris/screens/MainScreens/settingsScreen.dart';
+import 'package:jellybris/utils/app_paths.dart';
 import 'package:window_manager/legacy.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -197,7 +197,7 @@ class _DesktopSidebar extends StatelessWidget {
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(10),
-                          child: Image.asset('assets/images/Logo.png',
+                          child: Image.asset('assets/images/logo_512.png',
                               width: 36, height: 36),
                         ),
                         const SizedBox(width: 10),
@@ -205,7 +205,7 @@ class _DesktopSidebar extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'JellyBook',
+                              'Jellybris',
                               style: theme.textTheme.titleMedium?.copyWith(
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: -0.3,
@@ -222,10 +222,10 @@ class _DesktopSidebar extends StatelessWidget {
                       ],
                     )
                   : Tooltip(
-                      message: 'JellyBook',
+                      message: 'Jellybris',
                       child: ClipRRect(
                         borderRadius: BorderRadius.circular(10),
-                        child: Image.asset('assets/images/Logo.png',
+                        child: Image.asset('assets/images/logo_512.png',
                             width: 36, height: 36),
                       ),
                     ),

@@ -1,26 +1,26 @@
 ﻿import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
-import 'package:jellybook/screens/loginScreen.dart';
+import 'package:jellybris/screens/loginScreen.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybook/screens/offlineBookReader.dart';
+import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:jellybook/models/entry.dart';
-import 'package:jellybook/models/folder.dart';
-import 'package:jellybook/models/login.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/folder.dart';
+import 'package:jellybris/models/login.dart';
 import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:jellybook/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
-import 'package:jellybook/providers/languageProvider.dart';
-import 'package:jellybook/providers/themeProvider.dart';
-import 'package:jellybook/utils/app_paths.dart';
-import 'package:jellybook/utils/scroll_behavior.dart';
-import 'package:jellybook/variables.dart';
+import 'package:jellybris/providers/languageProvider.dart';
+import 'package:jellybris/providers/themeProvider.dart';
+import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/utils/scroll_behavior.dart';
+import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/legacy.dart';
@@ -36,7 +36,7 @@ Future<void> migrateToNewVersion() async {
   final current = await getExternalStorageDirectory() ??
       await getApplicationDocumentsDirectory();
   final oldPath = Directory(current.path
-      .replaceFirst("com.KaraWilson.JellyBook", "com.example.jellybook"));
+      .replaceFirst("com.amaru221.jellybris", "com.example.jellybris"));
   if (await oldPath.exists()) {
     moveFilesRecursive(oldPath);
     oldPath.deleteSync(recursive: true);
@@ -47,7 +47,7 @@ void moveFilesRecursive(Directory dir) {
   dir.listSync().forEach((element) {
     if (element is File) {
       element.copySync(element.path
-          .replaceFirst("com.example.jellybook", "com.KaraWilson.JellyBook"));
+          .replaceFirst("com.example.jellybris", "com.amaru221.jellybris"));
       element.deleteSync();
     } else if (element is Directory) {
       moveFilesRecursive(element);
@@ -105,7 +105,7 @@ Future<void> _configureDesktopWindow() async {
   final options = WindowOptions(
     size: Size(width, height),
     minimumSize: Size(minWidth, minHeight),
-    title: 'JellyBook',
+    title: 'Jellybris',
     backgroundColor: const Color(0xFF12141A),
     titleBarStyle: TitleBarStyle.normal,
   );
@@ -160,7 +160,7 @@ Future<void> main() async {
   localPath = await _localPath;
   logStoragePath = p.join(dataDir.path, 'logs');
   await Directory(logStoragePath).create(recursive: true);
-  final logFile = File(p.join(dataDir.path, 'jellybook.log'));
+  final logFile = File(p.join(dataDir.path, 'jellybris.log'));
   if (!await logFile.exists()) {
     await logFile.create(recursive: true);
   }
@@ -223,7 +223,7 @@ class MyApp extends StatelessWidget {
         return Consumer2<LocaleChangeNotifier, ThemeChangeNotifier>(
             builder: (context, localeChangeNotifier, themeChangeNotifier, _) {
           return MaterialApp(
-            title: 'JellyBook',
+            title: 'Jellybris',
             debugShowCheckedModeBanner: false,
             scrollBehavior: const DeskScrollBehavior(),
             localizationsDelegates: AppLocalizations.localizationsDelegates,

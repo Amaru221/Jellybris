@@ -49,54 +49,54 @@ ios_release: create_output_dir
 	@echo "Building iOS release IPA..."
 	@flutter build ipa --release --dart-define-from-file=./sentry.json
 	@echo "Complete release IPA"
-	@mv build/ios/ipa/jellybook.ipa "$(OUTPUT_DIR)/JellyBook-Release.ipa"
+	@mv build/ios/ipa/jellybris.ipa "$(OUTPUT_DIR)/Jellybris-Release.ipa"
 
 .PHONY: ios_debug
 ios_debug: create_output_dir
 	@echo "Building iOS debug IPA..."
 	@flutter build ipa --debug --dart-define-from-file=./sentry.json
 	@echo "Complete debug IPA"
-	@mv build/ios/ipa/jellybook.ipa "$(OUTPUT_DIR)/JellyBook-Debug.ipa"
+	@mv build/ios/ipa/jellybris.ipa "$(OUTPUT_DIR)/Jellybris-Debug.ipa"
 
 .PHONY: android_release
 android_release: create_output_dir
 	@echo "Building Android release APK..."
 	@flutter build apk --release --dart-define-from-file=./sentry.json
 	@echo "Complete release APK"
-	@mv build/app/outputs/flutter-apk/app-release.apk "$(OUTPUT_DIR)/JellyBook-Release.apk"
+	@mv build/app/outputs/flutter-apk/app-release.apk "$(OUTPUT_DIR)/Jellybris-Release.apk"
 	@echo "Building Android release APK (split by ABI)..."
 	@flutter build apk --split-per-abi --release --dart-define-from-file=./sentry.json
 	@echo "Complete release APK (split by ABI)"
-	@mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "$(OUTPUT_DIR)/JellyBook-Release-arm32.apk"
-	@mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$(OUTPUT_DIR)/JellyBook-Release-arm64.apk"
-	@mv build/app/outputs/flutter-apk/app-x86_64-release.apk "$(OUTPUT_DIR)/JellyBook-Release-x86_64.apk"
+	@mv build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk "$(OUTPUT_DIR)/Jellybris-Release-arm32.apk"
+	@mv build/app/outputs/flutter-apk/app-arm64-v8a-release.apk "$(OUTPUT_DIR)/Jellybris-Release-arm64.apk"
+	@mv build/app/outputs/flutter-apk/app-x86_64-release.apk "$(OUTPUT_DIR)/Jellybris-Release-x86_64.apk"
 
 .PHONY: android_debug
 android_debug: create_output_dir
 	@echo "Building Android debug APK..."
 	@flutter build apk --debug --dart-define-from-file=./sentry.json
 	@echo "Complete debug APK"
-	@mv build/app/outputs/flutter-apk/app-debug.apk "$(OUTPUT_DIR)/JellyBook-Debug.apk"
+	@mv build/app/outputs/flutter-apk/app-debug.apk "$(OUTPUT_DIR)/Jellybris-Debug.apk"
 	@echo "Building Android debug APK (split by ABI)..."
 	@flutter build apk --split-per-abi --debug --dart-define-from-file=./sentry.json
 	@echo "Complete debug APK (split by ABI)"
-	@mv build/app/outputs/flutter-apk/app-armeabi-v7a-debug.apk "$(OUTPUT_DIR)/JellyBook-Debug-arm32.apk"
-	@mv build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk "$(OUTPUT_DIR)/JellyBook-Debug-arm64.apk"
-	@mv build/app/outputs/flutter-apk/app-x86_64-debug.apk "$(OUTPUT_DIR)/JellyBook-Debug-x86_64.apk"
+	@mv build/app/outputs/flutter-apk/app-armeabi-v7a-debug.apk "$(OUTPUT_DIR)/Jellybris-Debug-arm32.apk"
+	@mv build/app/outputs/flutter-apk/app-arm64-v8a-debug.apk "$(OUTPUT_DIR)/Jellybris-Debug-arm64.apk"
+	@mv build/app/outputs/flutter-apk/app-x86_64-debug.apk "$(OUTPUT_DIR)/Jellybris-Debug-x86_64.apk"
 
 .PHONY: app_bundle_release
 app_bundle_release: create_output_dir
 	@echo "Building Android release App Bundle..."
 	@flutter build appbundle --release --dart-define-from-file=./sentry.json
 	@echo "Complete release App Bundle"
-	@mv build/app/outputs/bundle/release/app-release.aab "$(OUTPUT_DIR)/JellyBook-Release.aab"
+	@mv build/app/outputs/bundle/release/app-release.aab "$(OUTPUT_DIR)/Jellybris-Release.aab"
 
 .PHONY: app_bundle_debug
 app_bundle_debug: create_output_dir
 	@echo "Building Android debug App Bundle..."
 	@flutter build appbundle --debug --dart-define-from-file=./sentry.json
 	@echo "Complete debug App Bundle"
-	@mv build/app/outputs/bundle/debug/app-debug.aab "$(OUTPUT_DIR)/JellyBook-Debug.aab"
+	@mv build/app/outputs/bundle/debug/app-debug.aab "$(OUTPUT_DIR)/Jellybris-Debug.aab"
 
 .PHONY: sha1_hashes
 sha1_hashes:
