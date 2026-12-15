@@ -1,4 +1,4 @@
-import 'dart:io';
+﻿import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
-import 'package:jellybris/screens/readingScreens/epubReader.dart';
+import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
 import 'package:path/path.dart' as p;
 
 import 'test_bootstrap.dart';
@@ -57,7 +57,7 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       locale: const Locale('en'),
-      home: const EpubReader(title: 'El Principito', comicId: 'epub-test'),
+      home: const LegacyEpubReader(title: 'El Principito', comicId: 'epub-test'),
     ));
 
     // EPUB parsing does real file I/O, so give it real time inside runAsync.
@@ -79,3 +79,4 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 }
+

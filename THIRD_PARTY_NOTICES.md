@@ -78,8 +78,11 @@ Flutter application.
 | Package | Purpose | License |
 | --- | --- | --- |
 | `tentacle` (submodule, Jellyfin OpenAPI client) | Jellyfin API | MIT |
-| `jellybook_epub_view` (submodule) + `epubx` | EPUB parsing and rendering | MIT / Apache-2.0 |
-| `pdfx` + PDFium | PDF rendering | MIT / BSD-3-Clause (PDFium) |
+| `jellybook_epub_view` (submodule) + `epubx` | EPUB parsing and rendering (legacy/fallback reader) | MIT / Apache-2.0 |
+| `flutter_inappwebview` (+ patched `flutter_inappwebview_android` 1.1.3 copy in `third_party/`) | WebView2/WebView host for Epub.js | Apache-2.0 |
+| `epubjs` 0.3.93 (`assets/epub_reader/epub.min.js`) | EPUB rendering and CFI annotations | BSD-3-Clause |
+| `jszip` 3.10.1 (`assets/epub_reader/jszip.min.js`) | EPUB container unzip for Epub.js | MIT (dual MIT/GPLv3, used under MIT) |
+| `pdfx` + PDFium | PDF rendering (legacy reader, replaced by pdfrx in E2-T3) | MIT / BSD-3-Clause (PDFium) |
 | `audioplayers` | Audiobook and read-along audio | MIT |
 | `isar` (community fork) | Local database | Apache-2.0 |
 | `dio` | HTTP client | MIT |

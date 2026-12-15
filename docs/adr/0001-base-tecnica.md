@@ -41,6 +41,9 @@ decisiones que condicionan el resto del desarrollo.
 - Se añade un puente JS↔Dart para selección, rangos CFI, resaltados, notas,
   índice, navegación y restauración de posición.
 - `jellybook_epub_view` se mantiene como *fallback* hasta alcanzar paridad.
+- Implementación (E2-T2): `assets/epub_reader/` contiene `reader.html`, `reader.css`, `reader.js`, `epub.min.js` (Epub.js 0.3.93) y `jszip.min.js` (JSZip 3.10.1). El lector está en `lib/screens/readingScreens/epubReader.dart` y el *fallback* en `legacyEpubReader.dart`.
+- En Windows `flutter_inappwebview_windows` necesita `nuget` en el `PATH` (descarga WebView2, Windows Implementation Library y nlohmann.json) y MSVC moderno exige definir `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`.
+- En Android se usa una copia parcheada de `flutter_inappwebview_android` 1.1.3 en `third_party/` porque AGP 9 rechaza `proguard-android.txt`.
 
 ### 4. Motor PDF — pdfrx (D-03)
 
@@ -103,7 +106,8 @@ Las diferencias entre sistemas se concentran en servicios:
 ### 9. Integración continua — GitHub Actions (D-08)
 
 - Workflow `.github/workflows/ci.yml` con dos jobs en cada push/PR a `main`:
-  - **Windows (`windows-latest`):** `flutter pub get`, `flutter analyze lib`,
+  - **Windows (`windows-latest`):** `nuget/setup-nuget@v2` (requerido por
+    `flutter_inappwebview_windows`), `flutter pub get`, `flutter analyze lib`,
     `flutter test`, `flutter build windows --release`.
   - **Android (`ubuntu-latest`):** Java 21, Flutter 3.50.3, SDK Android 36 y
     Build Tools 36/37, `flutter build apk --debug`.

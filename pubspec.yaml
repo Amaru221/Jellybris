@@ -88,6 +88,7 @@ dependencies:
   # Logging
   logger: ^2.7.0
   sentry_flutter: ^9.28.0
+  flutter_inappwebview: 6.1.5
 
 dev_dependencies:
   flutter_test:
@@ -117,6 +118,11 @@ dev_dependencies:
 
 dependency_overrides:
   html: 0.15.6
+  # Patched copy of flutter_inappwebview_android 1.1.3: AGP 9.1+ rejects
+  # getDefaultProguardFile('proguard-android.txt'); the vendored copy uses
+  # 'proguard-android-optimize.txt'. See third_party/flutter_inappwebview_android.
+  flutter_inappwebview_android:
+    path: third_party/flutter_inappwebview_android
   # force isar_generator community fork to accept baseline isar.
   # generated files are identical, so there should be no incompatibilities
   # fork also allows custom build of linux arm binaries
@@ -144,6 +150,7 @@ flutter:
     - assets/images/logo_192.png
     - assets/images/NoCoverArt.png
     - assets/images/ProfilePicture.png
+    - assets/epub_reader/
 
   generate: true
   # assets:
