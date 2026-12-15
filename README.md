@@ -208,28 +208,7 @@ THIRD_PARTY_NOTICES.md              Avisos de JellyBook, submódulos, 7-Zip y de
 
 ---
 
-## ✅ Estado de pruebas
-
-- `flutter analyze lib`: sin errores de compilación.
-- `flutter test`: **11 pruebas superadas**:
-  - Saneamiento de nombres de archivo, rutas, URL, orden natural y seguridad *zip-slip*.
-  - Extracción ZIP y extracción RAR/CBR con el 7-Zip del sistema/empaquetado.
-  - Renderizado del lector EPUB con un EPUB real de Project Gutenberg.
-- Pruebas manuales de extremo a extremo contra un servidor local compatible con la API de Jellyfin 10.11 (mock):
-  - Login y sesión recordada.
-  - Carga de biblioteca, colecciones, portadas, búsqueda y ficha.
-  - Descarga de PDF, CBZ, CBR y EPUB; extracción y estado offline.
-  - Lectura de PDF con teclado y sincronización de progreso.
-  - Lectura de CBZ/CBR con teclado, deslizador y zoom.
-  - Favoritos, marcar como leído y persistencia.
-- Pruebas contra un **Jellyfin 12.4.0 real** (biblioteca de tipo Libros con 40 elementos: 39 EPUB y una carpeta):
-  - Autenticación con `AuthenticateByName` y obtención de vistas (`UserViews`).
-  - Obtención y parseo de los 40 elementos con la misma lógica de la app: 40/40 correctos, títulos con acentos, años, portadas y tipos.
-  - Descarga real del EPUB *1984* (557 885 bytes, ZIP válido) con el mismo endpoint y cabeceras que la app.
-  - Renderizado de ese EPUB real en el lector (portada «Cubierta», título «1984») mediante prueba de widget.
-  - Endpoints de favoritos (`FavoriteItems`, HTTP 200) y progreso de reproducción (`Playing/Progress`, HTTP 204).
-
-### Limitaciones conocidas
+## Limitaciones conocidas
 
 - El servidor real probado solo contiene EPUB, así que PDF/audiolibros/CBR no se han validado contra ese servidor; sí contra el mock local.
 - El reproductor de audiolibros está implementado y compila, pero la reproducción real de audio no se validó de extremo a extremo en esta máquina.
