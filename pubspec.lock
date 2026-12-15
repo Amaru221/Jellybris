@@ -946,7 +946,7 @@ packages:
   jellybook_epub_view:
     dependency: "direct main"
     description:
-      path: "submodules/jellybook_epub_view"
+      path: "third_party/jellybook_epub_view"
       relative: true
     source: path
     version: "3.0.0"

@@ -49,8 +49,10 @@ dependencies:
   url_launcher: ^6.3.2
   #http: ^1.1.0
   # flutter_pdfview: ^1.2.5
+  # Vendored copy of submodules/jellybook_epub_view 3.0.0 with the dialogue
+  # dash typography fix (see third_party/README.md).
   jellybook_epub_view:
-    path: ./submodules/jellybook_epub_view
+    path: ./third_party/jellybook_epub_view
   isar: ^3.1.0
   # Use version of isar core with android compilation fixes.  If this version or ref changes,
   # the linux arm build in upload-assets.yml must be updated.

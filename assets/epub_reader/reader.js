@@ -16,6 +16,71 @@
   var tocList = [];
   var annotationCfi = new Map();
 
+  // UAX #14 lets em dashes break on both sides (class B). Spanish dialogue
+  // uses "—" as a quotation dash, so engines may leave the dash at the end of
+  // the previous line and start the next line without it. WORD JOINER
+  // (U+2060) next to non-space characters forbids that break (LB11) without
+  // changing the rendered text. Mirrors lib/utils/epub_text_fix.dart.
+  var WORD_JOINER = '\u2060';
+  var EM_DASH = '\u2014';
+  var SKIPPED_TAGS = {
+    PRE: true,
+    CODE: true,
+    SCRIPT: true,
+    STYLE: true,
+    TEXTAREA: true,
+    SVG: true,
+    MATH: true
+  };
+
+  function protectDashesInText(text) {
+    if (text.indexOf(EM_DASH) === -1) return text;
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if (ch === EM_DASH) {
+        var prev = i > 0 ? text.charAt(i - 1) : '';
+        var next = i + 1 < text.length ? text.charAt(i + 1) : '';
+        var needsBefore = prev !== '' && prev !== WORD_JOINER && !/\s/.test(prev);
+        var needsAfter = next !== '' && next !== WORD_JOINER && !/\s/.test(next);
+        if (needsBefore) out += WORD_JOINER;
+        out += ch;
+        if (needsAfter) out += WORD_JOINER;
+      } else {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  function isInSkippedTag(node) {
+    var el = node.parentNode;
+    while (el && el.nodeType === 1) {
+      if (SKIPPED_TAGS[el.tagName]) return true;
+      el = el.parentNode;
+    }
+    return false;
+  }
+
+  function protectDashesInDocument(doc) {
+    if (!doc || !doc.body) return;
+    var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, null);
+    var nodes = [];
+    var node;
+    while ((node = walker.nextNode())) {
+      if (node.nodeValue && node.nodeValue.indexOf(EM_DASH) !== -1 && !isInSkippedTag(node)) {
+        nodes.push(node);
+      }
+    }
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].nodeValue = protectDashesInText(nodes[i].nodeValue);
+    }
+  }
+
+  function stripWordJoiners(text) {
+    return text ? String(text).replace(/\u2060/g, '') : '';
+  }
+
   function hasBridge() {
     return !!(window.flutter_inappwebview && window.flutter_inappwebview.callHandler);
   }
@@ -91,6 +156,17 @@
   function setupContentHooks() {
     rendition.hooks.content.register(function (contents) {
       var doc = contents.document;
+      protectDashesInDocument(doc);
+      doc.addEventListener('copy', function (event) {
+        try {
+          var selection = contents.window.getSelection();
+          if (!selection || selection.isCollapsed || !event.clipboardData) return;
+          event.clipboardData.setData('text/plain', stripWordJoiners(selection.toString()));
+          event.preventDefault();
+        } catch (e) {
+          console.warn('Copy cleanup error: ' + e);
+        }
+      }, true);
       doc.addEventListener('click', function (event) {
         var anchor = event.target && event.target.closest ? event.target.closest('a') : null;
         if (!anchor) return;
@@ -116,7 +192,7 @@
           text = contents.window.getSelection().toString();
         } catch (ignored) {}
       }
-      call('onSelected', { cfiRange: String(cfiRange), selectedText: text || '' });
+      call('onSelected', { cfiRange: String(cfiRange), selectedText: stripWordJoiners(text) });
     });
 
     rendition.on('relocated', function (location) {

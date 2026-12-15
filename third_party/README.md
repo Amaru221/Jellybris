@@ -13,3 +13,22 @@ with Android Gradle Plugin 9.1+:
 override and this directory when upstream publishes a release compatible with
 AGP 9, or switch back to `flutter_inappwebview` 6.2.x once its Linux dependency
 policy is compatible with the project (D-10).
+
+## `jellybook_epub_view` 3.0.0
+
+Vendored copy of `submodules/jellybook_epub_view` 3.0.0 (MIT, see `LICENSE`),
+used by the legacy/fallback EPUB reader and on Linux (D-10). Patched only for
+EPUB typography:
+
+- `lib/src/data/text_fix.dart` + `lib/src/data/epub_cfi_reader.dart`:
+  `protectEmDashesInDocument` inserts WORD JOINER (U+2060) next to em dashes
+  touching non-space characters, so an opening dialogue dash (`—contesté`)
+  cannot be left at the end of the previous line by UAX #14 line breaking.
+  The WebView/Epub.js reader applies the same fix in
+  `assets/epub_reader/reader.js` (mirror of `lib/utils/epub_text_fix.dart`).
+  CFI generation and paragraph rendering both use the transformed document,
+  so they stay consistent.
+
+`pubspec.yaml` points the `jellybook_epub_view` dependency at this directory.
+If upstream adopts the fix (or the legacy reader is retired), switch back to
+the submodule and remove `third_party/jellybook_epub_view`.

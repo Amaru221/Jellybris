@@ -20,6 +20,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -233,7 +234,8 @@ class _EpubReaderState extends State<EpubReader> {
   Future<void> _handleSelected(dynamic args) async {
     final data = _firstArg(args);
     final cfi = (data['cfiRange'] ?? '').toString();
-    final selectedText = (data['selectedText'] ?? '').toString().trim();
+    final selectedText =
+        stripWordJoiners((data['selectedText'] ?? '').toString()).trim();
     if (cfi.isEmpty) return;
 
     var selectedColor = _annotationColors.first;
