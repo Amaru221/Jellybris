@@ -4,15 +4,15 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart' as package_info;
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/login.dart';
+import 'package:jellybris/services/device_info_service.dart';
+import 'package:jellybris/services/secure_storage_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:tentacle/tentacle.dart';
-import 'package:device_info_plus/device_info_plus.dart';
 import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -36,11 +36,8 @@ class LoginProvider {
     String password = "",
   ]) async {
     logger.d("LoginStatic called");
-    const storage = FlutterSecureStorage();
     final BuildContext _context = context;
     const _client = "Jellybris";
-    String _device = "Windows PC";
-    String _deviceId = "Jellybris-Windows";
 
     if (username.trim().isEmpty) {
       return AppLocalizations.of(_context)?.invalidCredentials ??
@@ -48,27 +45,9 @@ class LoginProvider {
     }
 
     // Get a human-friendly device name per platform.
-    try {
-      final DeviceInfoPlugin deviceInfo = DeviceInfoPlugin();
-      if (Platform.isAndroid) {
-        final info = await deviceInfo.androidInfo;
-        _device = info.model;
-        _deviceId = "Android ${info.version.release}";
-      } else if (Platform.isIOS) {
-        final info = await deviceInfo.iosInfo;
-        _device = info.name;
-        _deviceId = info.identifierForVendor ?? "Unknown Device id";
-      } else if (Platform.isWindows) {
-        final info = await deviceInfo.windowsInfo;
-        _device = info.computerName.isNotEmpty ? info.computerName : "Windows PC";
-        _deviceId = "Jellybris-Windows-${info.computerName}";
-      } else if (Platform.isLinux || Platform.isMacOS) {
-        _device = Platform.isMacOS ? "Mac" : "Linux PC";
-        _deviceId = "Jellybris-${Platform.operatingSystem}";
-      }
-    } catch (e) {
-      logger.w("Could not read device info: $e");
-    }
+    final DeviceIdentity _identity = await DeviceInfoService.getCurrent();
+    final String _device = _identity.name;
+    final String _deviceId = _identity.id;
 
     final package_info.PackageInfo packageInfo =
         await package_info.PackageInfo.fromPlatform();
@@ -132,21 +111,18 @@ class LoginProvider {
 
       // Store credentials securely (Windows Credential Manager on Windows).
       try {
-        await storage.write(key: "server", value: _url);
-        await storage.write(key: "username", value: username.trim());
-        await storage.write(key: "password", value: password);
-        await storage.write(
-            key: "accessToken", value: response.data?.accessToken ?? "");
-        await storage.write(
-            key: "ServerId", value: response.data?.serverId ?? "");
-        await storage.write(
-          key: "UserId",
-          value: response.data?.sessionInfo?.userId ?? "",
+        await SecureStorageService.saveSession(
+          server: _url,
+          username: username.trim(),
+          password: password,
+          accessToken: response.data?.accessToken ?? "",
+          serverId: response.data?.serverId ?? "",
+          userId: response.data?.sessionInfo?.userId ?? "",
+          client: _client,
+          device: _device,
+          deviceId: _deviceId,
+          version: _version,
         );
-        await storage.write(key: "client", value: _client);
-        await storage.write(key: "device", value: _device);
-        await storage.write(key: "deviceId", value: _deviceId);
-        await storage.write(key: "version", value: _version);
       } catch (e) {
         logger.w("Secure storage unavailable, using preferences only: $e");
       }

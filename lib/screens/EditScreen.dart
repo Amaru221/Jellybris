@@ -10,7 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:jellybris/providers/fixRichText.dart';
 import 'package:jellybris/widgets/ToggleEditPreviewButton.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
-import 'package:jellybris/providers/updateLike.dart';
+import 'package:jellybris/services/image_picker_service.dart';
 import 'package:isar/isar.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -20,7 +20,6 @@ import 'package:jellybris/variables.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
 import 'package:tentacle/tentacle.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:built_collection/built_collection.dart';
 import 'package:flutter/cupertino.dart';
 import 'dart:io';
@@ -57,7 +56,6 @@ class _EditScreenState extends State<EditScreen> {
   double imageWidth = 0;
   bool updatedImageWidth = false;
   bool isEditingDescription = false;
-  final picker = ImagePicker();
   TextEditingController _descriptionController = TextEditingController();
   final TextEditingController _tagController = TextEditingController();
   List<String> tags = [];
@@ -111,10 +109,9 @@ class _EditScreenState extends State<EditScreen> {
 
   // pick an image from the gallery
   Future<void> _pickImage() async {
-    final pickedFile = await picker.pickImage(source: ImageSource.gallery);
-    if (pickedFile != null) {
-      File image = File(pickedFile.path);
-      saveImageToDocumentsDirectory(image);
+    final File? image = await ImagePickerService.pickImage();
+    if (image != null) {
+      await saveImageToDocumentsDirectory(image);
     }
   }
 

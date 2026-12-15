@@ -1,0 +1,12 @@
+[Desktop Entry]
+Name=Jellybris
+GenericName=Jellyfin Book Reader
+Comment=Read ebooks, comics, PDFs and listen to audiobooks from Jellyfin
+Exec=jellybris %U
+Icon=jellybris
+Terminal=false
+Type=Application
+Categories=Office;Viewer;Education;
+Keywords=jellyfin;ebook;epub;comic;cbz;cbr;pdf;audiobook;
+StartupNotify=true
+StartupWMClass=com.amaru221.jellybris

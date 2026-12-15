@@ -10,6 +10,7 @@ FROM ubuntu:24.04
 ARG FLUTTER_VERSION=3.50.3
 ENV DEBIAN_FRONTEND=noninteractive
 ENV FLUTTER_ROOT=/opt/flutter
+ENV JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64
 ENV PATH="/opt/flutter/bin:/opt/flutter/bin/cache/dart-sdk/bin:${PATH}"
 
 # Base toolchain for Flutter Linux desktop + dependencies needed by the
@@ -21,6 +22,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     cmake \
     curl \
     file \
+    libcurl4-openssl-dev \
     g++ \
     git \
     libasound2-dev \
@@ -32,6 +34,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libsecret-1-dev \
     libwebkit2gtk-4.1-dev \
     ninja-build \
+    openjdk-21-jdk-headless \
     pkg-config \
     unzip \
     xz-utils \

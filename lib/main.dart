@@ -5,7 +5,6 @@ import 'package:jellybris/screens/loginScreen.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
@@ -24,36 +23,6 @@ import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/legacy.dart';
-
-Future<String> get _localPath async {
-  // Library folder where downloaded books are stored.
-  return resolveLibraryDirectory();
-}
-
-Future<void> migrateToNewVersion() async {
-  // Android-only migration of the old application id folder.
-  if (!Platform.isAndroid) return;
-  final current = await getExternalStorageDirectory() ??
-      await getApplicationDocumentsDirectory();
-  final oldPath = Directory(current.path
-      .replaceFirst("com.amaru221.jellybris", "com.example.jellybris"));
-  if (await oldPath.exists()) {
-    moveFilesRecursive(oldPath);
-    oldPath.deleteSync(recursive: true);
-  }
-}
-
-void moveFilesRecursive(Directory dir) {
-  dir.listSync().forEach((element) {
-    if (element is File) {
-      element.copySync(element.path
-          .replaceFirst("com.example.jellybris", "com.amaru221.jellybris"));
-      element.deleteSync();
-    } else if (element is Directory) {
-      moveFilesRecursive(element);
-    }
-  });
-}
 
 typedef _GetSystemMetricsNative = Int32 Function(Int32 index);
 typedef _GetSystemMetricsDart = int Function(int index);
@@ -115,6 +84,11 @@ Future<void> _configureDesktopWindow() async {
     }
     await windowManager.show();
     await windowManager.focus();
+    if (Platform.isLinux) {
+      // Center on the current monitor using window_manager's native Linux
+      // implementation (no Windows FFI involved).
+      await windowManager.center();
+    }
   });
 }
 
@@ -137,10 +111,6 @@ Future<void> main() async {
     ]);
   }
 
-  if (Platform.isAndroid) {
-    await migrateToNewVersion();
-  }
-
   await _configureDesktopWindow();
 
   final SharedPreferences prefs = await SharedPreferences.getInstance();
@@ -157,7 +127,7 @@ Future<void> main() async {
       directory: dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
 
-  localPath = await _localPath;
+  localPath = await resolveLibraryDirectory();
   logStoragePath = p.join(dataDir.path, 'logs');
   await Directory(logStoragePath).create(recursive: true);
   final logFile = File(p.join(dataDir.path, 'jellybris.log'));

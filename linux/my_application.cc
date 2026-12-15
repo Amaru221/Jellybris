@@ -47,7 +47,25 @@ static void my_application_activate(GApplication* application) {
     gtk_window_set_title(window, "Jellybris");
   }
 
-  gtk_window_set_default_size(window, 1280, 720);
+  gtk_window_set_default_size(window, 1320, 860);
+
+  // Minimum window size; Dart's window_manager applies the same values at
+  // runtime, but setting them here also protects the first frames.
+  GdkGeometry geometry;
+  geometry.min_width = 960;
+  geometry.min_height = 640;
+  gtk_window_set_geometry_hints(window, nullptr, &geometry, GDK_HINT_MIN_SIZE);
+
+  // Use the Jellybris icon bundled in flutter_assets (assets/images/logo_512.png).
+  g_autofree gchar* exe_path = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe_path != nullptr) {
+    g_autofree gchar* exe_dir = g_path_get_dirname(exe_path);
+    g_autofree gchar* icon_path = g_build_filename(
+        exe_dir, "data", "flutter_assets", "assets", "images",
+        "logo_512.png", nullptr);
+    gtk_window_set_icon_from_file(window, icon_path, nullptr);
+  }
+
   gtk_widget_show(GTK_WIDGET(window));
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
