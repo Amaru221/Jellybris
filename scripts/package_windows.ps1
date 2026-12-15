@@ -46,6 +46,9 @@ try {
 
     Write-Host '==> Creating ZIP'
     Compress-Archive -Path (Join-Path $packageDir '*') -DestinationPath $zipPath -CompressionLevel Optimal
+    # The in-app updater verifies <asset>.sha256 when it is published alongside the asset.
+    $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLower()
+    "$hash  $(Split-Path -Leaf $zipPath)" | Set-Content -LiteralPath "$zipPath.sha256" -Encoding ascii
     $size = [math]::Round((Get-Item $zipPath).Length / 1MB, 1)
     Write-Host "Package ready: $zipPath ($size MB)"
     Write-Host "Portable folder: $packageDir"

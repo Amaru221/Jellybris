@@ -14,8 +14,11 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
+import 'package:jellybris/providers/updateProvider.dart';
+import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
+import 'package:jellybris/widgets/updateDialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
@@ -155,11 +158,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  Future<void> _checkForUpdates() async {
+    final updater = Provider.of<UpdateChangeNotifier>(context, listen: false);
+    final available = await updater.check(manual: true);
+    if (!mounted) return;
+    if (updater.phase == UpdatePhase.error) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(updater.error ?? 'Could not check for updates.')),
+      );
+      return;
+    }
+    if (available) {
+      await showUpdateAvailableDialog(context, updater);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'You are on the latest version (${updater.currentVersion}).'),
+        ),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final themeNotifier = Provider.of<ThemeChangeNotifier>(context);
     final localeNotifier = Provider.of<LocaleChangeNotifier>(context, listen: false);
+    final updater = Provider.of<UpdateChangeNotifier>(context);
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -329,6 +355,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ),
                     ),
                     const SizedBox(height: 24),
+                    _sectionTitle('Updates', theme),
+                    _updateCard(updater, theme),
+                    const SizedBox(height: 24),
                     _sectionTitle('About', theme),
                     Card(
                       child: Padding(
@@ -345,7 +374,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     const Text(
-                                      'Jellybris for Windows',
+                                      'Jellybris',
                                       style: TextStyle(
                                           fontSize: 17, fontWeight: FontWeight.bold),
                                     ),
@@ -403,6 +432,159 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _updateCard(UpdateChangeNotifier updater, ThemeData theme) {
+    final release = updater.latestRelease;
+    final busy = updater.isChecking || updater.isDownloading;
+    final available = updater.hasUpdate;
+    final current = updater.currentVersion.isEmpty
+        ? version
+        : updater.currentVersion;
+
+    String subtitle;
+    switch (updater.phase) {
+      case UpdatePhase.checking:
+        subtitle = 'Checking GitHub for a new release…';
+        break;
+      case UpdatePhase.downloading:
+        subtitle = updater.statusMessage ?? 'Downloading the update…';
+        break;
+      case UpdatePhase.available:
+        subtitle =
+            'Version ${release?.displayVersion ?? ''} is available (installed: $current).';
+        break;
+      case UpdatePhase.upToDate:
+        subtitle = 'You are on the latest version ($current).';
+        break;
+      case UpdatePhase.error:
+        subtitle = updater.error ?? 'Could not check for updates.';
+        break;
+      case UpdatePhase.idle:
+        subtitle = 'Installed version: $current. Updates are delivered from GitHub Releases.';
+        break;
+    }
+
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.system_update_alt,
+                    color: theme.colorScheme.onSurfaceVariant),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Jellybris updates',
+                        style: TextStyle(fontWeight: FontWeight.w600),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: updater.phase == UpdatePhase.error
+                              ? theme.colorScheme.error
+                              : theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: busy ? null : _checkForUpdates,
+                  icon: updater.isChecking
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.refresh, size: 18),
+                  label: const Text('Check for updates'),
+                ),
+              ],
+            ),
+            if (available && release != null) ...[
+              const SizedBox(height: 14),
+              Wrap(
+                spacing: 10,
+                runSpacing: 8,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilledButton.icon(
+                    onPressed: updater.isDownloading
+                        ? null
+                        : () => showUpdateAvailableDialog(context, updater),
+                    icon: const Icon(Icons.system_update_alt, size: 18),
+                    label: Text('Update to ${release.displayVersion}'),
+                  ),
+                  TextButton.icon(
+                    onPressed: () => updater.openReleasePage(),
+                    icon: const Icon(Icons.open_in_new, size: 16),
+                    label: const Text('View release on GitHub'),
+                  ),
+                  if (updater.assetName != null)
+                    Text(
+                      updater.assetName!,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                ],
+              ),
+              if (updater.isDownloading) ...[
+                const SizedBox(height: 12),
+                LinearProgressIndicator(
+                  value: updater.totalBytes > 0
+                      ? updater.downloadProgress
+                      : null,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  updater.totalBytes > 0
+                      ? '${(updater.downloadProgress * 100).round()}% downloaded'
+                      : 'Downloading…',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
+              if (!updater.isDownloading &&
+                  updater.statusMessage != null &&
+                  updater.statusMessage!.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  updater.statusMessage!,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.primary),
+                ),
+              ],
+              if (updater.error != null && updater.error!.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Text(
+                  updater.error!,
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.error),
+                ),
+              ],
+            ],
+            const Divider(height: 26),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.notifications_outlined),
+              title: const Text('Notify me when a new version is available'),
+              subtitle: const Text('Shown when Jellybris starts; you can also check here at any time.'),
+              value: updater.notifyOnStartup,
+              onChanged: (value) => updater.notifyOnStartup = value,
+            ),
+          ],
+        ),
+      ),
     );
   }
 

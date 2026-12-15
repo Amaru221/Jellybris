@@ -89,6 +89,7 @@ dependencies:
   logger: ^2.7.0
   sentry_flutter: ^9.28.0
   flutter_inappwebview: 6.1.5
+  crypto: ^3.0.8
 
 dev_dependencies:
   flutter_test:

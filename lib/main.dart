@@ -18,9 +18,13 @@ import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
+import 'package:jellybris/providers/updateProvider.dart';
+import 'package:jellybris/services/update_installer.dart';
+import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/scroll_behavior.dart';
 import 'package:jellybris/variables.dart';
+import 'package:jellybris/widgets/updateDialog.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:path/path.dart' as p;
 import 'package:window_manager/legacy.dart';
@@ -190,6 +194,18 @@ class MyApp extends StatelessWidget {
             create: (context) => LocaleChangeNotifier(context, prefs)),
         ChangeNotifierProvider<ThemeChangeNotifier>(
             create: (context) => ThemeChangeNotifier(context, prefs)),
+        ChangeNotifierProvider<UpdateChangeNotifier>(
+          create: (context) {
+            final service = UpdateService();
+            final controller = UpdateChangeNotifier(
+              service: service,
+              installer: UpdateInstaller(service),
+              prefs: prefs,
+            );
+            controller.loadCurrentVersion();
+            return controller;
+          },
+        ),
       ],
       builder: (context, _) {
         return Consumer2<LocaleChangeNotifier, ThemeChangeNotifier>(
@@ -243,6 +259,20 @@ class _StartupGateState extends State<_StartupGate> {
   void initState() {
     super.initState();
     _check();
+    _scheduleUpdateNotice();
+  }
+
+  void _scheduleUpdateNotice() {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await Future<void>.delayed(const Duration(seconds: 2));
+      if (!mounted || _online == false) return;
+      final updater = Provider.of<UpdateChangeNotifier>(context, listen: false);
+      await updater.check();
+      if (!mounted) return;
+      if (updater.shouldPromptOnStartup()) {
+        await showUpdateAvailableDialog(context, updater, atStartup: true);
+      }
+    });
   }
 
   Future<void> _check() async {

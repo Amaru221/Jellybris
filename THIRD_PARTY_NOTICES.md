@@ -85,7 +85,8 @@ Flutter application.
 | `pdfx` + PDFium | PDF rendering (legacy reader, replaced by pdfrx in E2-T3) | MIT / BSD-3-Clause (PDFium) |
 | `audioplayers` | Audiobook and read-along audio | MIT |
 | `isar` (community fork) | Local database | Apache-2.0 |
-| `dio` | HTTP client | MIT |
+| `dio` | HTTP client (Jellyfin and GitHub Releases update checks) | MIT |
+| `crypto` | SHA-256 verification of downloaded updates | BSD-3-Clause |
 | `provider` | State management | MIT |
 | `window_manager` / `nativeapi` | Desktop window control | MIT |
 | `flutter_secure_storage` | Credential storage | BSD-3-Clause |
