@@ -41,3 +41,19 @@ EPUB typography:
 `pubspec.yaml` points the `jellybook_epub_view` dependency at this directory.
 If upstream adopts the fix (or the legacy reader is retired), switch back to
 the submodule and remove `third_party/jellybook_epub_view`.
+
+## `epubx` 4.0.0
+
+Vendored copy of `epubx` 4.0.0 (Apache-2.0, see `epubx/LICENSE`), patched for
+`image` 4.x (required by `pdfrx`/`pdfrx_engine`, which also need `archive`
+4.x; `dependency_overrides` in `pubspec.yaml` selects those majors):
+
+- `lib/src/readers/book_cover_reader.dart`: wraps the cover bytes in
+  `Uint8List.fromList(...)` before calling `images.decodeImage` (image 4
+  requires `Uint8List`).
+- `pubspec.yaml`: dependency constraints updated to `archive ^4.7.1` and
+  `image ^4.13.1`.
+
+`pubspec.yaml` overrides `epubx` to this path. Remove this directory and the
+override once upstream publishes an `epubx` release compatible with
+`archive 4`/`image 4`.

@@ -78,11 +78,12 @@ Flutter application.
 | Package | Purpose | License |
 | --- | --- | --- |
 | `tentacle` (submodule, Jellyfin OpenAPI client) | Jellyfin API | MIT |
-| `jellybook_epub_view` (vendored 3.0.0 in `third_party/`, patched) + `epubx` | EPUB parsing and rendering (legacy/fallback reader) | MIT / Apache-2.0 |
+| `jellybook_epub_view` (vendored 3.0.0 in `third_party/`, patched) + `epubx` (vendored 4.0.0 in `third_party/`, patched for image 4.x) | EPUB parsing and rendering (legacy/fallback reader) | MIT / Apache-2.0 |
 | `flutter_inappwebview` (+ patched `flutter_inappwebview_android` 1.1.3 copy in `third_party/`) | WebView2/WebView host for Epub.js | Apache-2.0 |
 | `epubjs` 0.3.93 (`assets/epub_reader/epub.min.js`) | EPUB rendering and CFI annotations | BSD-3-Clause |
 | `jszip` 3.10.1 (`assets/epub_reader/jszip.min.js`) | EPUB container unzip for Epub.js | MIT (dual MIT/GPLv3, used under MIT) |
-| `pdfx` + PDFium | PDF rendering (legacy reader, replaced by pdfrx in E2-T3) | MIT / BSD-3-Clause (PDFium) |
+| `pdfrx` + PDFium | PDF rendering (zoom, search, text selection, highlights/notes) | MIT / BSD-3-Clause (PDFium) |
+| `pdfx` + PDFium | Legacy PDF reader fallback | MIT / BSD-3-Clause (PDFium) |
 | `audioplayers` | Audiobook and read-along audio | MIT |
 | `isar` (community fork) | Local database | Apache-2.0 |
 | `dio` | HTTP client (Jellyfin and GitHub Releases update checks) | MIT |
@@ -95,7 +96,7 @@ Flutter application.
 | `url_launcher` | Open links in the browser | BSD-3-Clause |
 | `shared_preferences` | User preferences | BSD-3-Clause |
 | `flutter_html`, `flutter_markdown_plus`, `markdown` | Rich text | MIT / BSD-3-Clause |
-| `archive` | ZIP/CBZ extraction | MIT |
+| `archive` | ZIP/CBZ extraction and PDF/epub dependencies | MIT |
 | `unrar_file` | RAR extraction on Android/iOS only | MIT |
 | `sentry_flutter` | Optional crash reporting (opt-in) | MIT |
 | `path`, `path_provider`, `package_info_plus`, `device_info_plus`, `connectivity_plus` | Platform utilities | BSD-3-Clause |

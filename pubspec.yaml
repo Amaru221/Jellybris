@@ -36,7 +36,8 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   shared_preferences: ^2.5.5
-  archive: ^3.3.8
+  archive: ^4.7.1
+  pdfrx: ^3.7.0
   provider: ^6.1.5+1
   dio: ^5.10.0
   flutter_secure_storage: ^11.0.0
@@ -60,7 +61,6 @@ dependencies:
     git:
       url: https://github.com/Komodo5197/isar_flutter_libs.git
       ref: 21c20862e94bb33fca9e9c14b5ca72fc41307f4b
-  pdfx: ^2.11.0
   package_info_plus: ^10.2.1
   auto_size_text: ^3.0.0
   google_nav_bar: ^5.0.7
@@ -92,6 +92,7 @@ dependencies:
   sentry_flutter: ^9.28.0
   flutter_inappwebview: 6.1.5
   crypto: ^3.0.8
+  pdfx: 2.11.0
 
 dev_dependencies:
   flutter_test:
@@ -121,6 +122,11 @@ dev_dependencies:
 
 dependency_overrides:
   html: 0.15.6
+  # pdfrx 3.x requires archive 4.x and image 4.x while epubx 4.0.0 pins older majors.
+  archive: ^4.7.1
+  image: ^4.13.1
+  epubx:
+    path: third_party/epubx
   # Patched copy of flutter_inappwebview_android 1.1.3: AGP 9.1+ rejects
   # getDefaultProguardFile('proguard-android.txt'); the vendored copy uses
   # 'proguard-android-optimize.txt'. See third_party/flutter_inappwebview_android.

@@ -50,6 +50,8 @@ decisiones que condicionan el resto del desarrollo.
 - Se sustituye `pdfx` por **pdfrx** para tener zoom, selección de texto,
   resaltados, notas, búsqueda y localizadores por página/rectángulos.
 - `pdfx` se mantiene como *fallback* hasta alcanzar paridad.
+- Implementación (E2-T3): `lib/screens/readingScreens/pdfReader.dart` usa `pdfrx` 3.7.0 (`PdfViewer.file`, `PdfViewerController`, `PdfTextSearcher`) con zoom, paneo, salto de página, búsqueda, selección de texto y anotaciones `BookAnnotation` (`format='pdf'`, `page`, `rects` normalizados 0..1). `legacyPdfReader.dart` conserva el lector `pdfx`.
+- `pdfrx` 3.7 y `pdfx` 2.11 requieren `archive ^4.7.1` e `image ^4.13.1` vía `dependency_overrides`; `epubx` 4.0.0 se vendoriza en `third_party/epubx` con `decodeImage(Uint8List)` adaptado a `image 4.x`.
 
 ### 5. Anotaciones y plugin propio (D-04, D-05)
 

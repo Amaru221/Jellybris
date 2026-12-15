@@ -46,7 +46,7 @@
 - **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos ya clonados:** `submodules/jellybook_epub_view` y `submodules/tentacle`.
 - **NuGet (Windows):** `flutter_inappwebview_windows` necesita `nuget` en el `PATH` para descargar WebView2/WIL/nlohmann.json. En Windows, `nuget.exe` 8.0.1 está en `D:\Personal-D\tools\nuget`; anteponerlo al `PATH` al compilar. En CI lo instala `nuget/setup-nuget@v2`. `windows/CMakeLists.txt` define `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` para MSVC 2026.
-- **Pruebas:** `flutter test` tiene 45 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
+- **Pruebas:** `flutter test` tiene 51 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
 - **Release actual:** `v2.1.0` (`2.1.0+2`) en GitHub; `dist/` está ignorado por Git. Assets: `Jellybris-Windows-x64.zip` (+ `.sha256`, empaquetado con `scripts/package_windows.ps1`, instalador `scripts/Install-Jellybris.ps1`), `Jellybris-Android.apk` (+ `.sha256`, firmado con la clave de release en `D:\Personal-D\garcis\Proyects\Jellybris-signing` y `android/key.properties` ignorado por Git) y `Jellybris-Linux-x64.tar.gz` (+ `.sha256`, bundle portable con `7zz` incluido).
@@ -91,7 +91,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | Etapa | Estado | Resumen |
 | --- | --- | --- |
 | 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
-| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~65 %) | Isar con `BookAnnotation` (E2-T1) y lector EPUB con Epub.js + `flutter_inappwebview` + puente de anotaciones (E2-T2) funcionando; faltan pdfrx, repositorio formal, UI completa y retirada de motores antiguos. |
+| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~80 %) | Isar con `BookAnnotation` (E2-T1), lector EPUB Epub.js + `flutter_inappwebview` (E2-T2) y lector PDF pdfrx con zoom/búsqueda/selección/resaltados/notas (E2-T3); faltan anotaciones CBZ/CBR, repositorio formal, UI completa y retirada de motores antiguos. |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~60 %) | Buena base adaptativa y atajos en varios lectores; faltan menús contextuales, anotaciones, teclado EPUB, zoom PDF y pantallas heredadas. |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
 | 5. Linux (desarrollo y compilación) | 🟡 Parcial (~45 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado y tests Linux 13/13 (E5-T1/E5-T2/E5-T3); faltan servicios de plataforma, lectores/anotaciones en Linux, UI, empaquetado, CI y E2E. |
@@ -207,7 +207,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 5. Etapa 2 — Visor con anotaciones y modelo local
 
 **Objetivo:** lectores EPUB/PDF con selección y anotaciones, y anotaciones guardadas localmente de forma offline-first.
-**Estado:** 🟡 Parcial (~65 %).
+**Estado:** 🟡 Parcial (~80 %).
 
 ### Lo que ya existe (no rehacer)
 
@@ -236,12 +236,17 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
   - Windows: `flutter_inappwebview_windows` requiere `nuget` en PATH y `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` en `windows/CMakeLists.txt`; CI añade `nuget/setup-nuget@v2`.
   - Android: copia parcheada de `flutter_inappwebview_android` 1.1.3 en `third_party/` (AGP 9 rechaza `proguard-android.txt`).
   - **Verificación:** `flutter analyze lib` sin errores; 13/13 tests en Windows y Linux; `flutter build windows --release` OK; `flutter build apk --debug` OK; `flutter build linux --release` OK (con *fallback*). Lógica de `reader.js` + Epub.js probada en Chromium headless con un EPUB real: `getBook`, `onToc`, `onReady`, `onRelocated` y resaltado correctos. Queda la comprobación visual dentro de la ventana WebView2 real para E2-T6/E5-T9.
-- [ ] **E2-T3 — Integrar pdfrx (D-03 tomada).**
+- [x] **E2-T3 — Integrar pdfrx (D-03 tomada).**
   - Sustituir `pdfx` por `pdfrx` en el lector PDF.
   - Soportar zoom, desplazamiento, salto de página, búsqueda, selección de texto, resaltados y notas.
   - Guardar localizadores por página/rectángulos de selección para las anotaciones.
   - Mantener `pdfx` como *fallback* hasta alcanzar paridad.
   - Verificar soporte de `pdfrx` en Windows, Android y Linux (y macOS/iOS cuando se aborde).
+  - Implementación: `lib/screens/readingScreens/pdfReader.dart` usa `pdfrx` 3.7.0 (`PdfViewer.file`, `PdfViewerController`, `PdfTextSearcher`) y el lector anterior queda en `legacyPdfReader.dart` (`pdfx`) como *fallback* desde el aviso de error.
+  - Funciones: zoom con botones/atajos (`+`, `-`, `0`, ajustar página), paneo/pinch, salto de página con diálogo y slider, búsqueda con resaltado de coincidencias y navegación anterior/siguiente, selección de texto con menú contextual («Resaltar o añadir nota») y acción en la barra superior, resaltados con color y notas guardados en Isar (`BookAnnotation.format='pdf'`, `page`, `rects` normalizados 0..1 por página, `selectedText`, `note`, `color`, `dirty=true`), borrado lógico al pulsar un resaltado (overlay `pageOverlaysBuilder` + `PdfOverlayInteractionRegion`).
+  - `lib/utils/pdf_annotation_utils.dart`: conversión PDF→rectángulos normalizados y vuelta a la página renderizada (probada en `test/pdf_annotation_utils_test.dart`).
+  - Dependencias: `pdfrx 3.7.0` y `pdfx 2.11.0` (fallback) requieren `archive ^4.7.1` e `image ^4.13.1` mediante `dependency_overrides`; `epubx 4.0.0` se vendoriza en `third_party/epubx` con `decodeImage(Uint8List)` parcheado para `image 4.x` (ver `third_party/README.md`).
+  - **Verificación:** `flutter test` 51/51 en Windows y Linux; `flutter analyze lib` sin errores; `flutter build windows --release`, `flutter build linux --release` y `flutter build apk --debug` OK; prueba visual en Windows con el mock de Jellyfin: apertura del PDF de 3 páginas, zoom 100%→400%→ajuste, búsqueda de «Windows» (1/3 con resaltado), salto a página 3, selección de texto, creación de nota, overlay del resaltado y reapertura de la nota; Inicio vuelve a la página 1. En Linux/Android queda la comprobación visual (build y tests verdes).
 - [ ] **E2-T4 — Anotaciones en CBZ/CBR.**
   - Conservar el visor propio.
   - Añadir anotaciones por página (marcador, nota y, si aplica, zona/rectángulo).
@@ -494,11 +499,12 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-15 | Asistente | 2 | Corrección tipográfica de las rayas de diálogo `—` (U+2014) en EPUB: WORD JOINER para impedir el corte de línea tras la raya (UAX #14) en el lector Epub.js y en el lector clásico/Linux | `9848300` | `lib/utils/epub_text_fix.dart`, `assets/epub_reader/reader.js`, `third_party/jellybook_epub_view` (copia vendorizada parcheada), `test/epub_text_fix_test.dart`; 44/44 tests; probado con capítulo 4 de *La bailarina cuántica* en Chromium/Epub.js a 360–1320 px; builds Windows/Android/Linux OK; CI `49646054588` verde |
 | 2026-12-15 | Asistente | 2 | Revisión de formato EPUB (títulos, imágenes, indentación/espaciado): imágenes centradas y ajustadas al ancho, títulos centrados en el lector clásico, imágenes de capítulos renderizadas offline en el lector clásico | `9087f56` | `assets/epub_reader/reader.js` (CSS base de imágenes + centrado de imágenes sueltas/flotantes), `third_party/jellybook_epub_view` (data URIs, títulos e imágenes centrados, margen entre párrafos, portada con `CoverImage`), `test/legacy_epub_formatting_test.dart`; probado con 9 EPUB (La bailarina cuántica, 4 de ejemplo del submódulo, Alicia ES, Frankenstein, Los miserables ES, Quijote) en Chromium/Epub.js; 45/45 tests; builds Windows/Android/Linux OK; CI `49654380640` verde |
 | 2026-12-15 | Asistente | — | Release `v2.1.0` (`2.1.0+2`): APK Android release firmado, ZIP Windows x64 y bundle Linux x64 `.tar.gz`, con checksums SHA-256 | `d33db5f` | Publicada en https://github.com/Amaru221/Jellybris/releases/tag/v2.1.0 con `Jellybris-Android.apk` (42.4 MB), `Jellybris-Windows-x64.zip` (23.1 MB) y `Jellybris-Linux-x64.tar.gz` (17.9 MB) + `.sha256`; clave release en `D:\Personal-D\garcis\Proyects\Jellybris-signing`; `flutter test` 45/45; analyze sin errores; CI `49660897719` verde (Windows + Android) |
+| 2026-12-16 | Asistente | 2 | E2-T3 — Lector PDF con `pdfrx`: zoom, paneo, salto de página, búsqueda, selección, resaltados y notas; `pdfx` como fallback | — | `pdfReader.dart`, `legacyPdfReader.dart`, `pdf_annotation_utils.dart`, `test/pdf_annotation_utils_test.dart`, `third_party/epubx` (vendored para `archive 4`/`image 4`); 51/51 tests; builds Windows/Android/Linux OK; prueba visual Windows con mock Jellyfin (zoom, búsqueda, salto, selección, nota y overlay) |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E2-T3 — Integrar pdfrx (D-03)**: sustituir `pdfx` por `pdfrx` en el lector PDF con zoom, búsqueda, selección, resaltados y notas. En paralelo, la siguiente tarea Linux es **E5-T4** (servicios de plataforma Linux: rutas XDG, 7-Zip `7zz`, keyring, diálogos), seguida de E5-T5.
+**E2-T4 — Anotaciones en CBZ/CBR**: conservar el visor propio y añadir anotaciones por página (marcador, nota y zona/rectángulo). En paralelo, la siguiente tarea Linux es **E5-T4** (servicios de plataforma Linux: rutas XDG, 7-Zip `7zz`, keyring, diálogos), seguida de E5-T5.
 
 ---
 
