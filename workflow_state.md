@@ -49,6 +49,7 @@
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
 - **Release actual:** `v2.0.0` en GitHub; `dist/` está ignorado por Git. El empaquetado Windows se hace con `scripts/package_windows.ps1` y el instalador con `scripts/Install-Jellybris.ps1`.
+- **CI:** `.github/workflows/ci.yml` (D-08) con jobs Windows y Android en push/PR a `main`; verificado en verde en GitHub Actions.
 
 ### Comandos de verificación habituales
 
@@ -184,6 +185,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
   - Job **Android** (`ubuntu-latest`): Java 21, SDK Android 36 y Build Tools 36.0.0/37.0.0, `flutter pub get`, `flutter build apk --debug`.
   - Smoke test de arranque/login añadido en `test/login_screen_smoke_test.dart` (marca Jellybris y controles de login); suite local: **12/12 tests**.
   - Pruebas manuales de login real contra Jellyfin registradas en el historial de la Release v2.0.0.
+  - **CI en verde en GitHub Actions** (run `49591887735`): Windows (analyze + tests + build release) ✓ y Android (build APK debug) ✓. El paso de analyze usa `--no-fatal-infos --no-fatal-warnings` para no fallar por avisos heredados de JellyBook; los errores sí hacen fallar el job.
 - [x] **E1-T8 — Documentar la base técnica (ADR breve).**
   - Creado `docs/adr/0001-base-tecnica.md` con plataformas, Isar (D-01), Epub.js/WebView (D-02), pdfrx (D-03), plugin Jellyfin 12.x (D-04/D-05), extracción de archivos, servicios de plataforma, ventana de escritorio, CI (D-08) y entorno Linux.
   - `README.md` y `workflow_state.md` sincronizados con la realidad.
@@ -468,8 +470,8 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-15 | Asistente | 5 | E5-T1 — Entorno Linux en Docker verificado | `da8421d` | `docker/linux-dev.Dockerfile`; imagen `jellybris-linux-dev:3.50.3`; `flutter doctor -v` Linux OK |
 | 2026-12-15 | Asistente | 1 | E1-T6 — Auditoría de dependencias, D-06, servicios comunes y retirada de migración Android | — | 10 dependencias eliminadas; 3 servicios nuevos; `flutter analyze` OK; 11/11 tests; builds Windows y Android OK |
 | 2026-12-15 | Asistente | 5 | E5-T2 — Ajustes de `linux/` y primer build Linux en Docker | `e585d2c` | `flutter build linux --release` OK; `.desktop` e icono añadidos; Docker con libcurl + JDK 21 |
-| 2026-12-15 | Asistente | 1 | E1-T7 — CI GitHub Actions (Windows + Android) y smoke test de login | — | `.github/workflows/ci.yml`; `test/login_screen_smoke_test.dart`; 12/12 tests locales |
-| 2026-12-15 | Asistente | 1 | E1-T8 — ADR 0001 de base técnica | — | `docs/adr/0001-base-tecnica.md`; Etapa 1 cerrada |
+| 2026-12-15 | Asistente | 1 | E1-T7 — CI GitHub Actions (Windows + Android) y smoke test de login | `5f58efa` / `c3781a6` | `.github/workflows/ci.yml`; `test/login_screen_smoke_test.dart`; 12/12 tests locales; CI en verde (run 49591887735) |
+| 2026-12-15 | Asistente | 1 | E1-T8 — ADR 0001 de base técnica | `5f58efa` | `docs/adr/0001-base-tecnica.md`; Etapa 1 cerrada |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
