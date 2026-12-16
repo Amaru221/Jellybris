@@ -6,6 +6,8 @@
 > **Regla de oro:** las decisiones marcadas como `Pendiente` **no se asumen ni se implementan por adelantado**. Cuando una tarea llegue a una de ellas, se detiene esa parte, se elige una opción, se documenta en el Registro de decisiones y después se implementa.
 >
 > **Actualización 2026-12-15:** D-01 a D-05 han sido decididas por el usuario y se incorporan como base fija del desarrollo. Se añade la Etapa 5 (Linux).
+>
+> **Actualización 2026-12-16:** por instrucción expresa del usuario se adelanta el inicio de la Etapa 4 tras E3-T3. E4-T1 (alcance del MVP congelado en `docs/plugin-mvp.md`) y E4-T2 (proyecto de plugin Jellyfin 12.x en .NET 10 con `BasePlugin`, DI, manifiestos y tests) quedan completadas.
 
 ---
 
@@ -46,6 +48,7 @@
 - **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos:** solo `submodules/tentacle`. `jellybook_epub_view` se retiró como submódulo en E2-T7 y se usa la copia vendorizada `third_party/jellybook_epub_view`; `epubx` está vendorizado en `third_party/epubx`.
 - **NuGet (Windows):** `flutter_inappwebview_windows` necesita `nuget` en el `PATH` para descargar WebView2/WIL/nlohmann.json. En Windows, `nuget.exe` 8.0.1 está en `D:\Personal-D\tools\nuget`; anteponerlo al `PATH` al compilar. En CI lo instala `nuget/setup-nuget@v2`. `windows/CMakeLists.txt` define `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` para MSVC 2026.
+- **Plugin Jellyfin (.NET):** la Etapa 4 usa **.NET 10** (`net10.0`) con `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0. El SDK 10.0.405 está instalado localmente en `C:\Users\null221\.dotnet10` (no está en el `PATH` global; anteponerlo en cada shell). Proyecto y tests en `plugin/`; `dotnet test Jellyfin.Plugin.Jellybris.sln` (6/6) y build Release OK. Documentación en `docs/plugin-mvp.md` y `docs/plugin-development.md`.
 - **Pruebas:** `flutter test` tiene 111 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
@@ -93,7 +96,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
 | 2. Paquetes y visor con anotaciones | ✅ Completada (100 %) | Isar con `BookAnnotation` y repositorio offline-first (E2-T1/E2-T5), lector EPUB Epub.js (E2-T2), lector PDF pdfrx único (E2-T3/E2-T7), visor CBZ/CBR con marcadores/notas/zonas (E2-T4), UI de anotación local (E2-T6), motores antiguos retirados/justificados (E2-T7) y pruebas de persistencia/offline (E2-T8). |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~90 %) | Base adaptativa y atajos; E3-T1 (teclado, menús contextuales, zoom PDF con Ctrl+rueda, ayuda de atajos), E3-T2 (panel de notas adaptativo con filtros y estado de sincronización) y E3-T3 (pantallas heredadas adaptativas y ancho de línea EPUB 800 px) completadas; faltan pruebas visuales (E3-T4) e iOS/macOS (E3-T5). |
-| 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
+| 4. Plugin propio y sincronización | 🟡 Parcial (~15 %) | E4-T1 (alcance MVP congelado en `docs/plugin-mvp.md`) y E4-T2 (proyecto `plugin/Jellyfin.Plugin.Jellybris` en C#/.NET 10 con Jellyfin 12.4.0, `BasePlugin`, DI, `plugin.xml`/`meta.json` y 6 tests) completadas; faltan endpoints REST (E4-T3), almacenamiento (E4-T4), pruebas del plugin (E4-T5) y el cliente/sync Flutter (E4-T6..E4-T12). |
 | 5. Linux (desarrollo y compilación) | 🟡 Parcial (~90 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado, tests Linux, servicios de plataforma XDG/keyring/diálogos/audio (E5-T1..E5-T4), lectores/anotaciones (E5-T5), UI/UX Linux (E5-T6) y empaquetado Linux tar.gz + .deb con checksums (E5-T7, D-09) completados; faltan CI Linux (E5-T8) y E2E (E5-T9). |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
@@ -119,7 +122,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | **D-02** | Motor EPUB con anotaciones | **Epub.js + WebView2** con `flutter_inappwebview` | Puente JS↔Dart para selección, CFI, resaltados, notas y posición. En Windows se usa WebView2; en Android/iOS/macOS el WebView nativo; en Linux se usará el WebView disponible (ver D-10). `jellybook_epub_view` queda como *fallback* hasta alcanzar paridad. | 2026-12-15 |
 | **D-03** | Motor PDF con anotaciones | **pdfrx** | Sustituye a `pdfx`. Debe cubrir zoom, selección de texto, resaltados, notas, búsqueda y localizadores por página/rectángulos. `pdfx` queda como *fallback* hasta alcanzar paridad. | 2026-12-15 |
 | **D-04** | Alcance del MVP de la Etapa 4 | **Subrayados + notas + marcadores** | Exportar/importar, compartir, etiquetas avanzadas y estadísticas pasan al backlog futuro. | 2026-12-15 |
-| **D-05** | Compatibilidad del plugin Jellyfin | **Jellyfin 12.x mínimo** | El manifiesto del plugin debe declarar compatibilidad con 12.x; la versión validada de referencia es 12.4.0. El `TargetFramework` .NET se fijará al del SDK de plugins de Jellyfin 12.x al crear el proyecto (E4-T2). | 2026-12-15 |
+| **D-05** | Compatibilidad del plugin Jellyfin | **Jellyfin 12.x mínimo** | El manifiesto del plugin declara compatibilidad con 12.x (`TargetAbi`/`MinServerVersion` 12.0.0.0, `MaxServerVersion` 12.99.99.99); la versión validada de referencia es 12.4.0. `TargetFramework` fijado en E4-T2 a **net10.0** con paquetes `Jellyfin.Controller`/`Jellyfin.Model` 12.4.0. | 2026-12-15 |
 | **D-06** | Futuro de `unrar_file` y `flutter_background_service` | **Mantener encapsulados** | `unrar_file` se usa solo en Android/iOS; en escritorio se usa 7-Zip (Windows/Linux) o la estrategia que resuelva D-07 en macOS. `flutter_background_service` se usa solo en Android/iOS a través de `BackgroundServiceCompat`; en escritorio no se necesita. No se sustituyen por ahora. | 2026-12-15 |
 | **D-08** | Plataforma de CI y matriz | **GitHub Actions**: Windows (`windows-latest`) + Android (`ubuntu-latest`) | Flutter 3.50.3 fijado; Windows ejecuta analyze + tests + build release; Android ejecuta build APK debug con Java 21 y SDK 36/Build Tools 36-37. El job Linux se añadirá en E5-T8. | 2026-12-15 |
 | **D-07** | Extracción RAR en Linux y macOS | **Linux: empaquetar 7-Zip 26.06 (`7zz`)**; macOS se decidirá en E3-T5 | `7zz` oficial x64 + licencia en `linux/tools/`, instalado en `data/tools/7zz`; `ArchiveExtractor` lo busca junto al ejecutable y luego en PATH. Motivo: el `7zip` 23.01 de Ubuntu 24.04 no soporta RAR5 de WinRAR 7.x. | 2026-12-15 |
@@ -149,6 +152,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 2026-12-15 | D-07 | Empaquetar 7-Zip 26.06 `7zz` en Linux; macOS pendiente en E3-T5 | El 7-Zip de Ubuntu 24.04 no extrae RAR5 de WinRAR 7.x; empaquetar garantiza paridad con Windows | E5-T3, E5-T4, E5-T7, E3-T5 | Asistente |
 | 2026-12-15 | D-10 | Mantener `jellybook_epub_view` como lector EPUB temporal en Linux | `flutter_inappwebview` no soporta Linux; la implementación Linux es beta y depende de WPE WebKit no disponible en Ubuntu 24.04; CEF queda como candidato futuro | E2-T2, E5-T3, E5-T5, backlog | Asistente |
 | 2026-12-16 | D-09 | Distribución Linux en dos formatos: `tar.gz` portable + `.deb` | Mantiene compatibilidad con el actualizador in-app y cubre Ubuntu/Debian con integración de escritorio, iconos, docs y dependencias declaradas sin añadir AppImage por ahora | E5-T7, E5-T8, docs/linux-packaging.md | Asistente |
+| 2026-12-16 | D-05 | `TargetFramework` del plugin fijado a `net10.0`; paquetes Jellyfin 12.4.0; ABI mínimo 12.0.0.0 y referencia probada 12.4.0 | Los paquetes `Jellyfin.Controller`/`Jellyfin.Model` 12.4.0 declaran `net10.0`, que es el framework del SDK de plugins de Jellyfin 12.x | E4-T2..E4-T5, E4-T11, E4-T12, `plugin/` | Asistente |
 
 ---
 
@@ -393,20 +397,31 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 7. Etapa 4 — Plugin propio de Jellybris y sincronización
 
 **Objetivo:** anotaciones por usuario sincronizadas entre dispositivos mediante un plugin propio de Jellyfin.
-**Estado:** 🔴 No iniciado (0 %).
+**Estado:** 🟡 Parcial (~15 %). E4-T1 y E4-T2 completadas (adelantadas por instrucción expresa del usuario); faltan E4-T3..E4-T12.
 
 > **Fijado:** plugin propio en C#/.NET, Jellyfin **12.x mínimo** (D-05) y MVP de **subrayados, notas y marcadores** (D-04). **No** se usa `jellyfin-plugin-bookreader` como solución final.
 
 ### 4.1 Plugin Jellyfin en C#/.NET
 
-- [ ] **E4-T1 — Congelar el alcance del MVP (D-04 tomada).**
+- [x] **E4-T1 — Congelar el alcance del MVP (D-04 tomada).**
   - Incluye: subrayados, notas y marcadores; crear, editar, borrar y listar.
   - No incluye (backlog): exportar/importar, compartir, etiquetas avanzadas, estadísticas.
-- [ ] **E4-T2 — Crear el proyecto de plugin para Jellyfin 12.x (D-05 tomada).**
+  - Implementación: `docs/plugin-mvp.md` con objetivo, tipos de anotación incluidos (subrayados/notas/marcadores), operaciones (crear, editar, borrado lógico, listar y sincronización incremental), reglas de seguridad (UserId desde identidad autenticada, acceso al itemId, aislamiento entre usuarios), modo degradado, fuera de alcance/backlog, relación con E4-T1..E4-T12 y criterios de aceptación del MVP.
+- [x] **E4-T2 — Crear el proyecto de plugin para Jellyfin 12.x (D-05 tomada).**
   - Manifiesto `plugin.xml` con nombre, GUID, versión y rango de compatibilidad con **Jellyfin 12.x** (referencia probada: 12.4.0).
   - Fijar `TargetFramework` .NET al que use el SDK de plugins de Jellyfin 12.x.
   - Registrar el plugin con `BasePlugin` e inyección de dependencias.
   - Estructura de carpetas del plugin y proyecto de tests.
+  - Implementación:
+    - Estructura en `plugin/`: `global.json` (SDK .NET 10 con roll-forward), solución `Jellyfin.Plugin.Jellybris.sln`, proyecto `Jellyfin.Plugin.Jellybris/` y proyecto de tests `Jellyfin.Plugin.Jellybris.Tests/`.
+    - `Jellyfin.Plugin.Jellybris.csproj`: `TargetFramework` **net10.0**, `Version` `0.1.0.0`, `Nullable`/`TreatWarningsAsErrors` activados, referencias `Jellyfin.Controller` 12.4.0 y `Jellyfin.Model` 12.4.0 con `ExcludeAssets="runtime"` (la salida Release no arrastra ensamblados del servidor).
+    - Identidad del plugin: nombre **Jellybris**, GUID estable `e3c8cfac-dbf7-450c-a4e4-224c8911a638`, versión `0.1.0.0`, autor Amaru221.
+    - `Plugin.cs`: `Plugin : BasePlugin<PluginConfiguration>` con `Name`, `Id`, `Description` e `Instance`; `Configuration/PluginConfiguration.cs` hereda de `BasePluginConfiguration`.
+    - `PluginServiceRegistrator.cs`: implementa `IPluginServiceRegistrator` y registra `Services/PluginInfoService` como singleton en el contenedor DI de Jellyfin.
+    - Manifiestos: `plugin.xml` (`TargetAbi`/`MinServerVersion` `12.0.0.0`, `MaxServerVersion` `12.99.99.99`, `TestedServerVersion` `12.4.0.0`) y `meta.json` para instalación Jellyfin; los tests validan que ambos coinciden con la identidad y versión del ensamblado.
+    - Tests (`PluginTests`, `PluginServiceRegistratorTests`, `PluginManifestTests`): 6 pruebas que cubren constructor/identidad, configuración, registro DI singleton y coherencia de `plugin.xml`, `meta.json` y versión del ensamblado.
+    - Documentación: `docs/plugin-development.md` (requisitos, estructura, decisiones técnicas y comandos).
+  - **Verificación:** `dotnet test Jellyfin.Plugin.Jellybris.sln` 6/6 en verde; `dotnet build -c Release` 0 avisos/0 errores; salida Release con `Jellyfin.Plugin.Jellybris.dll`, `plugin.xml`, `meta.json`, `.deps.json` y `.xml` de documentación, sin DLL del servidor.
 - [ ] **E4-T3 — Controlador REST autenticado.**
   - `[ApiController]` con `[Authorize]`.
   - Obtener el `UserId` desde la identidad autenticada por Jellyfin; **nunca** confiar en un `userId` enviado por el cliente.
@@ -607,11 +622,13 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-16 | Asistente | 3 | E3-T1 — Teclado y menús contextuales: atajos EPUB vía WebView, menús de selección/anotación (color, nota, copiar, eliminar), zoom PDF con Ctrl+rueda, atajos de anotaciones y ayuda visual de atajos | — | `shortcuts_help_dialog.dart`, `epubReader.dart`, `reader.js`, `pdfReader.dart`, `cbrCbzReader.dart`, `test/shortcuts_help_dialog_test.dart`; 88/88 tests; JS check OK; builds Windows/Android/Linux OK; verificación visual interactiva pendiente E3-T4/E5-T9 |
 | 2026-12-16 | Asistente | 3, 5 | E3-T2 — Panel de notas adaptativo + estados de sincronización; E5-T6 — UI/UX Linux (panel y atajos en EPUB clásico, menú de selección, pruebas responsive) | `98cd69f` | `annotations_panel.dart`, `annotation_sync_status.dart`, `book_annotation.dart/.g.dart` (`conflict`), repositorio, `epubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart`, `legacyEpubReader.dart`, `test/annotations_panel_test.dart` (9 pruebas); 97/97 tests; builds Windows/Linux/Android OK |
 | 2026-12-16 | Asistente | 3, 5 | E3-T3 — Pantallas heredadas adaptativas (`EditScreen`, `offlineBookReader`, `AudioPicker`) y ancho de línea EPUB 800 px; E5-T7 — Empaquetado Linux `tar.gz` + `.deb` (D-09), scripts de instalación/desinstalación, docs y checksums SHA-256 | `7118b13` | `EditScreen.dart`, `offlineBookReader.dart`, `AudioPicker.dart`, lectores con `showAudioPicker`, `reader.css`, `scripts/package_linux.sh`, `scripts/Install-Jellybris.sh`, `scripts/Uninstall-Jellybris.sh`, `docs/linux-packaging.md`, `test/legacy_screens_responsive_test.dart` (14 pruebas); 111/111 tests; builds Windows/Linux/Android OK; `dist/Jellybris-Linux-x64.tar.gz` y `dist/jellybris_2.2.0+3_amd64.deb` con `.sha256`; instalación `.deb` y scripts probados en Docker |
+| 2026-12-16 | Asistente | 4 | E4-T1 — Alcance congelado del MVP del plugin (subrayados, notas y marcadores; crear/editar/borrar lógico/listar/sync incremental; sin exportar/compartir/etiquetas/estadísticas) | — | `docs/plugin-mvp.md`; D-04 aplicada; relación con E4-T1..E4-T12 y criterios de aceptación |
+| 2026-12-16 | Asistente | 4 | E4-T2 — Proyecto de plugin Jellyfin 12.x en .NET 10: `BasePlugin`, DI, manifiestos `plugin.xml`/`meta.json` y proyecto de tests | — | `plugin/global.json`, `plugin/Jellyfin.Plugin.Jellybris.sln`, `plugin/Jellyfin.Plugin.Jellybris/*`, `plugin/Jellyfin.Plugin.Jellybris.Tests/*`, `docs/plugin-development.md`, `.gitignore` (bin/obj/TestResults); `dotnet test` 6/6; build Release 0 avisos/errores |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E3-T4 — Pruebas visuales/responsive** (360, 768, 1280 y 1920 px; overflow, navegación y panel de notas). En paralelo, la siguiente tarea Linux es **E5-T8 — CI Linux** (job `ubuntu-latest` con tests, analyze y build release; smoke test con `xvfb-run` si es viable).
+**E4-T3 — Controlador REST autenticado** y **E4-T4 — Almacenamiento persistente** en paralelo (ambos parten de E4-T2). En paralelo siguen pendientes **E3-T4 — Pruebas visuales/responsive** (360, 768, 1280 y 1920 px; overflow, navegación y panel de notas) y **E5-T8 — CI Linux** (job `ubuntu-latest` con tests, analyze y build release; smoke test con `xvfb-run` si es viable).
 
 ---
 

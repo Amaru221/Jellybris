@@ -60,8 +60,11 @@ decisiones que condicionan el resto del desarrollo.
 - La sincronización se hace con un **plugin propio de Jellybris** en C#/.NET,
   no con `jellyfin-plugin-bookreader`.
 - El plugin soporta **Jellyfin 12.x como mínimo** (referencia probada: 12.4.0),
-  con `[ApiController]` + `[Authorize]`, `UserId` tomado del token y
-  almacenamiento SQLite en la carpeta de datos del plugin (recomendado).
+  sobre **.NET 10** (`net10.0`, paquetes `Jellyfin.Controller`/`Jellyfin.Model`
+  12.4.0; fijado en E4-T2), con `[ApiController]` + `[Authorize]`, `UserId`
+  tomado del token y almacenamiento SQLite en la carpeta de datos del plugin
+  (recomendado). Proyecto en `plugin/` y alcance del MVP en
+  `docs/plugin-mvp.md` / `docs/plugin-development.md`.
 - El cliente Flutter es local-first: Isar primero, cola de cambios pendientes,
   fusión por `updatedAt`/`Revision`, *tombstones* y modo degradado si el plugin
   no está instalado.
