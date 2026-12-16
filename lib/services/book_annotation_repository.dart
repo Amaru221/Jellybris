@@ -111,9 +111,10 @@ class BookAnnotationRepository {
   }
 
   /// Local changes not yet uploaded (both live annotations and tombstones),
-  /// ordered by last update time.
+  /// ordered by last update time. Optionally filters by [itemId].
   Future<List<BookAnnotation>> pendingChanges({
     required String userId,
+    String? itemId,
     int? limit,
   }) async {
     final pending = await _isar.bookAnnotations
@@ -123,23 +124,30 @@ class BookAnnotationRepository {
         .dirtyEqualTo(true)
         .sortByUpdatedAt()
         .findAll();
-    if (limit != null && pending.length > limit) {
-      return pending.sublist(0, limit);
+    final filtered = itemId == null
+        ? pending
+        : pending.where((a) => a.itemId == itemId).toList();
+    if (limit != null && filtered.length > limit) {
+      return filtered.sublist(0, limit);
     }
-    return pending;
+    return filtered;
   }
 
   /// Pending creations/updates only (no tombstones).
-  Future<List<BookAnnotation>> pendingUpserts({required String userId}) async {
-    final pending = await pendingChanges(userId: userId);
+  Future<List<BookAnnotation>> pendingUpserts({
+    required String userId,
+    String? itemId,
+  }) async {
+    final pending = await pendingChanges(userId: userId, itemId: itemId);
     return pending.where((a) => a.deletedAt == null).toList();
   }
 
   /// Pending deletions waiting for server confirmation.
   Future<List<BookAnnotation>> pendingTombstones({
     required String userId,
+    String? itemId,
   }) async {
-    final pending = await pendingChanges(userId: userId);
+    final pending = await pendingChanges(userId: userId, itemId: itemId);
     return pending.where((a) => a.deletedAt != null).toList();
   }
 
@@ -287,6 +295,44 @@ class BookAnnotationRepository {
       await _isar.bookAnnotations.put(existing);
     });
     return existing;
+  }
+
+  /// Applies a server-returned annotation version to the local store.
+  ///
+  /// Existing rows keep their local Isar id; new rows (including remote
+  /// tombstones) are inserted. The stored row is marked clean/synced with the
+  /// server revision and [syncedAt] (or the repository clock).
+  Future<BookAnnotation> applyRemote(
+    BookAnnotation remote, {
+    DateTime? syncedAt,
+  }) async {
+    final existing = await getById(remote.id);
+    final stored = BookAnnotation(
+      isarId: existing?.isarId ?? Isar.autoIncrement,
+      id: remote.id,
+      itemId: remote.itemId,
+      userId: remote.userId,
+      kind: remote.kind,
+      format: remote.format,
+      cfiStart: remote.cfiStart,
+      cfiEnd: remote.cfiEnd,
+      page: remote.page,
+      rects: List<double>.of(remote.rects),
+      selectedText: remote.selectedText,
+      note: remote.note,
+      color: remote.color,
+      createdAt: remote.createdAt,
+      updatedAt: remote.updatedAt,
+      deletedAt: remote.deletedAt,
+      dirty: false,
+      conflict: false,
+      lastSyncedAt: syncedAt ?? _clock(),
+      serverRevision: remote.serverRevision,
+    );
+    await _isar.writeTxn(() async {
+      await _isar.bookAnnotations.put(stored);
+    });
+    return stored;
   }
 
   /// Purges tombstones that are already synchronized (not dirty). When

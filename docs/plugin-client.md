@@ -92,6 +92,6 @@ superiores distingan plugin ausente, sesión caducada, permisos o red.
 
 ## Alcance
 
-E4-T6 entrega el cliente HTTP y el mapeo. La cola local-first, el motor de
-sincronización, el modo degradado en UI y la integración con el panel de notas
-corresponden a E4-T7..E4-T10.
+E4-T6 entrega el cliente HTTP y el mapeo. La cola local-first y el motor de
+sincronización están en `docs/plugin-sync.md` (E4-T7/E4-T8). El modo degradado
+en UI y la integración con el panel de notas corresponden a E4-T9/E4-T10.

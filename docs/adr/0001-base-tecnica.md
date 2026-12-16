@@ -73,7 +73,10 @@ decisiones que condicionan el resto del desarrollo.
   fusión por `updatedAt`/`Revision`, *tombstones* y modo degradado si el plugin
   no está instalado. El cliente HTTP `AnnotationApi` y los DTOs de mapeo con
   `BookAnnotation` están en `lib/services/annotation_api.dart` y
-  `lib/models/annotation_dto.dart` (E4-T6, ver `docs/plugin-client.md`).
+  `lib/models/annotation_dto.dart` (E4-T6, ver `docs/plugin-client.md`). La
+  cola local-first y el motor de sincronización están en
+  `lib/services/annotation_sync_queue.dart`, `annotation_sync_engine.dart` y
+  `annotation_sync_service.dart` (E4-T7/E4-T8, ver `docs/plugin-sync.md`).
 
 ### 6. Extracción de archivos por plataforma
 
