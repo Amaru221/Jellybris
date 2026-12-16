@@ -40,5 +40,15 @@ void main() {
             reason: 'Shortcuts button must not be in $name navbar');
       }
     });
+
+    test('opening an EPUB does not force a synthetic 1% read progress', () {
+      final modern = File('lib/screens/readingScreens/epubReader.dart')
+          .readAsStringSync();
+      final legacy = File('lib/screens/readingScreens/legacyEpubReader.dart')
+          .readAsStringSync();
+      expect(modern, isNot(contains('entry.progress = 1;')));
+      expect(legacy, isNot(contains('entry.progress = 1;')));
+      expect(legacy, contains('progressPercent: progress * 100'));
+    });
   });
 }

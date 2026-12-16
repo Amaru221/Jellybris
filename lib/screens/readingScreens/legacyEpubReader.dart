@@ -174,15 +174,19 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     super.dispose();
   }
 
-  Future<void> _updateChapter(String? epubCfi) async {
+  Future<void> _updateChapter(String? epubCfi, {double? progressPercent}) async {
     if (epubCfi == null || epubCfi.isEmpty || epubCfi == 'error') return;
     final isar = Isar.getInstance();
     final entry = await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
     if (entry == null) return;
     await isar!.writeTxn(() async {
       entry.epubCfi = epubCfi;
-      // EPUB locations are not page based; mark it as started.
-      if (entry.progress < 1) entry.progress = 1;
+      if (progressPercent != null && progressPercent.isFinite) {
+        final clampedProgress = progressPercent.clamp(0.0, 100.0).toDouble();
+        if (clampedProgress > entry.progress) {
+          entry.progress = clampedProgress;
+        }
+      }
       await isar.entrys.put(entry);
     });
   }
@@ -870,10 +874,6 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                           },
                           onChapterChanged: (chapter) {
                             final cfi = _epubController!.generateEpubCfi();
-                            if (cfi != null && cfi.isNotEmpty && cfi != 'error') {
-                              _currentCfi = cfi;
-                              _updateChapter(cfi);
-                            }
                             final label = chapter?.chapter?.Title
                                     ?.replaceAll('\n', ' ')
                                     .trim() ??
@@ -885,6 +885,11 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                               chapterProgressPercent: chapter?.progress ?? 0,
                               totalChapters: totalChapters,
                             );
+                            if (cfi != null && cfi.isNotEmpty && cfi != 'error') {
+                              _currentCfi = cfi;
+                              _updateChapter(cfi,
+                                  progressPercent: progress * 100);
+                            }
                             if (mounted) {
                               setState(() {
                                 if (label.isNotEmpty) _chapterLabel = label;

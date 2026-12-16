@@ -306,8 +306,6 @@ class _EpubReaderState extends State<EpubReader> {
     entry.epubCfi = _pendingCfi;
     if (_pendingProgress > 0) {
       entry.progress = math.max(entry.progress, _pendingProgress * 100);
-    } else if (entry.progress < 1) {
-      entry.progress = 1;
     }
     await isar.writeTxn(() async {
       await isar.entrys.put(entry);
