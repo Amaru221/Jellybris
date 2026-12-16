@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.4.3+9](https://img.shields.io/badge/Version-2.4.3%2B9-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.4.3)
+[![Version: 2.4.4+10](https://img.shields.io/badge/Version-2.4.4%2B10-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.4.4)
 
 Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servidor **Jellyfin**. Jellybris es una adaptación de [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servi
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Disponible | `Jellybris-Setup-Windows-x64.exe` (instalador autónomo) y `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Disponible | `Jellybris-Android.apk` (release firmado) |
-| **Linux x64** | ✅ Disponible | `Jellybris-Linux-x64.tar.gz` (portable) y `jellybris_2.4.3+9_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Disponible | `Jellybris-Linux-x64.tar.gz` (portable) y `jellybris_2.4.4+10_amd64.deb` (Debian/Ubuntu) |
 | **macOS** | ⏳ Pendiente de compilación | Requiere entorno macOS con Xcode |
 | **iOS** | ⏳ Pendiente de compilación | Requiere entorno macOS con Xcode |
 
@@ -39,6 +39,7 @@ Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servi
 - Progreso de lectura guardado en local y sincronizado con Jellyfin.
 - **Sincronización entre dispositivos con el plugin Jellybris**: anotaciones, progreso de lectura en 3 niveles con resolución de conflictos `409`, actualización en lote de hasta 100 libros, blobs JSON propios del cliente, sesiones de lectura con heartbeat y cierre automático por inactividad, y estadísticas de lectura. Funciona offline-first con cola local en Isar y modo degradado si el plugin no está disponible.
 - **Estadísticas de lectura** en **Configuración → Progreso y estadísticas de lectura**: tiempo total, sesiones, libros terminados, media diaria, racha actual y más larga, desglose de los últimos 30 días y tiempo por libro.
+- **Etapa 7 — madurez de sincronización y anotaciones:** centro de conflictos con versiones local/remota lado a lado (conservar local, remota, ambas o marcar resuelto); búsqueda global offline de notas/subrayados/marcadores con filtros, orden, paginación y salto al libro/página/CFI; exportación/importación JSON/Markdown/CSV; backup/restore de biblioteca local con SHA-256 y portadas opcionales; diagnóstico de sincronización con pendientes por libro, errores recientes y acciones; ajustes del lector (fuente, tamaño, colores, vista, dirección, velocidad de audio) sincronizados por blobs; y panel de administración del plugin en Jellyfin.
 - Lector offline, temas (Sistema, Claro, Oscuro, AMOLED), idioma y dirección de lectura.
 - Traducciones de la app original (incluido español).
 
@@ -107,10 +108,10 @@ Ejecuta `Uninstall-Jellybris.ps1` desde la carpeta de instalación (o desde el p
 ### Linux (x64)
 
 - **Paquete portable (`Jellybris-Linux-x64.tar.gz`)**: descárgalo de [Releases](https://github.com/Amaru221/Jellybris/releases/latest), descomprímelo y ejecuta `./Jellybris-Linux-x64/jellybris` o `./install.sh` para instalarlo en tu usuario (`~/.local/opt/jellybris`, lanzador y acceso directo). Incluye `7zz` para cómics CBR/RAR.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.4.3+9_amd64.deb` o `sudo dpkg -i jellybris_2.4.3+9_amd64.deb && sudo apt-get -f install`. Instala en `/opt/jellybris`, crea el comando `jellybris`, el lanzador de escritorio y los iconos.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.4.4+10_amd64.deb` o `sudo dpkg -i jellybris_2.4.4+10_amd64.deb && sudo apt-get -f install`. Instala en `/opt/jellybris`, crea el comando `jellybris`, el lanzador de escritorio y los iconos.
 - Cada asset publica su checksum `.sha256`; instrucciones detalladas en [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
-> Para sincronizar anotaciones, progreso, sesiones y estadísticas entre Windows, Android y Linux, instala el **plugin Jellybris 0.2.0.0** en tu servidor Jellyfin (ver la sección siguiente).
+> Para sincronizar anotaciones, progreso, sesiones, ajustes del lector y estadísticas entre Windows, Android y Linux, instala el **plugin Jellybris 0.2.2.0** en tu servidor Jellyfin (ver la sección siguiente).
 
 ---
 
@@ -174,10 +175,23 @@ Jellybris puede sincronizar tu actividad de lectura entre varios dispositivos y 
 https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json
 ```
 
-3. Guarda, refresca el catálogo de complementos y busca **Jellybris** versión **`0.2.0.0`** (requiere **Jellyfin 12.x**).
+3. Guarda, refresca el catálogo de complementos y busca **Jellybris** versión **`0.2.2.0`** (requiere **Jellyfin 12.x**).
 4. Instálalo y reinicia Jellyfin cuando lo solicite.
 
-La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs), y la release del plugin en https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/tag/v0.2.0.0. La integración offline-first en la app (DTOs, persistencia Isar, cola de pendientes, fusión de conflictos, sesiones desde lectores y pantalla de estadísticas) está en [`docs/plugin-reading-sync.md`](docs/plugin-reading-sync.md).
+### Panel de administración del plugin
+
+Con el rol de administrador de Jellyfin, abre **Panel de control → Complementos → Jellybris** para ver el estado/versión/ABI, activar o desactivar módulos (anotaciones, progreso, blobs, sesiones y estadísticas), ajustar límites y el timeout de sesiones, consultar tamaño/esquema/integridad de SQLite y descargar o restaurar backups de la base de datos con validación SHA-256.
+
+### Documentación de Etapa 7 y sincronización
+
+- [`docs/annotation-conflicts.md`](docs/annotation-conflicts.md): centro de conflictos de anotaciones.
+- [`docs/annotation-search.md`](docs/annotation-search.md): búsqueda global offline y salto a libro/página/CFI.
+- [`docs/annotation-transfer-backup.md`](docs/annotation-transfer-backup.md): exportar/importar anotaciones y backup/restore de biblioteca.
+- [`docs/sync-diagnostics.md`](docs/sync-diagnostics.md): diagnóstico avanzado de sincronización.
+- [`docs/reader-settings-sync.md`](docs/reader-settings-sync.md): ajustes del lector mediante Client Data Blobs.
+- [`docs/plugin-reading-sync.md`](docs/plugin-reading-sync.md) y [`docs/plugin-sync-ui.md`](docs/plugin-sync-ui.md): integración offline-first y UI de sincronización.
+
+La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas, panel de administración e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs), y la release del plugin en https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/tag/v0.2.2.0.
 
 ---
 
