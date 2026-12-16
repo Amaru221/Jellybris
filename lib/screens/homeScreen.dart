@@ -125,11 +125,11 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? Border.all(color: Colors.transparent, width: 0)
                 : Border.all(color: Colors.white, width: 1),
             haptic: true,
-            textSize: compactNav ? 12 : null,
-            iconSize: compactNav ? 21 : 24,
-            gap: compactNav ? 3 : 7,
+            textSize: compactNav ? 11 : null,
+            iconSize: compactNav ? 20 : 24,
+            gap: compactNav ? 2 : 7,
             padding: EdgeInsets.symmetric(
-              horizontal: compactNav ? 5 : 24,
+              horizontal: compactNav ? 3 : 24,
               vertical: 7,
             ),
             duration: const Duration(milliseconds: 600),
@@ -187,7 +187,11 @@ class _DesktopSidebar extends StatelessWidget {
     final items = [
       (Icons.collections_bookmark_outlined, loc?.library ?? 'Library', 0),
       (Icons.download_outlined, loc?.downloads ?? 'Downloads', 1),
-      (Icons.auto_stories_outlined, loc?.continueReading ?? 'Continue Reading', 2),
+      (
+        Icons.auto_stories_outlined,
+        loc?.continueReading ?? 'Continue Reading',
+        2
+      ),
       (Icons.settings_outlined, loc?.settings ?? 'Settings', 3),
     ];
 
@@ -196,7 +200,8 @@ class _DesktopSidebar extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         border: Border(
-          right: BorderSide(color: theme.dividerTheme.color ?? const Color(0xFF2A2F3A)),
+          right: BorderSide(
+              color: theme.dividerTheme.color ?? const Color(0xFF2A2F3A)),
         ),
       ),
       child: SafeArea(
@@ -205,7 +210,8 @@ class _DesktopSidebar extends StatelessWidget {
               expanded ? CrossAxisAlignment.start : CrossAxisAlignment.center,
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(expanded ? 18 : 0, 18, expanded ? 12 : 0, 14),
+              padding: EdgeInsets.fromLTRB(
+                  expanded ? 18 : 0, 18, expanded ? 12 : 0, 14),
               child: expanded
                   ? Row(
                       children: [
@@ -255,11 +261,13 @@ class _DesktopSidebar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(10),
                     onTap: onSearch,
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 9),
                       child: Row(
                         children: [
                           Icon(Icons.search,
-                              size: 19, color: theme.colorScheme.onSurfaceVariant),
+                              size: 19,
+                              color: theme.colorScheme.onSurfaceVariant),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -358,15 +366,17 @@ class _SidebarItem extends StatelessWidget {
         borderRadius: BorderRadius.circular(11),
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(
-              horizontal: expanded ? 12 : 0, vertical: 11),
+          padding:
+              EdgeInsets.symmetric(horizontal: expanded ? 12 : 0, vertical: 11),
           child: Row(
             mainAxisAlignment:
                 expanded ? MainAxisAlignment.start : MainAxisAlignment.center,
             children: [
               Icon(icon,
                   size: 21,
-                  color: selected ? selectedFg : theme.colorScheme.onSurfaceVariant),
+                  color: selected
+                      ? selectedFg
+                      : theme.colorScheme.onSurfaceVariant),
               if (expanded) ...[
                 const SizedBox(width: 12),
                 Expanded(
@@ -375,7 +385,8 @@ class _SidebarItem extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.bodyMedium?.copyWith(
                       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      color: selected ? selectedFg : theme.colorScheme.onSurface,
+                      color:
+                          selected ? selectedFg : theme.colorScheme.onSurface,
                     ),
                   ),
                 ),
@@ -386,7 +397,8 @@ class _SidebarItem extends StatelessWidget {
       ),
     );
     return Padding(
-      padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 12, vertical: 3),
+      padding:
+          EdgeInsets.symmetric(horizontal: expanded ? 12 : 12, vertical: 3),
       child: expanded ? child : Tooltip(message: label, child: child),
     );
   }

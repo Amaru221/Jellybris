@@ -205,5 +205,19 @@
   "verticalSeamless": "nahtloses vertikales Scrollen",
   "@verticalSeamless": {},
   "sentryExplanation": "Aktiviere Sentry-Logging, um Probleme schnell zu diagnostizieren und zu beheben! Dies bietet uns eine Echtzeit-Fehlerverfolgung, ohne deine Privatsphäre zu beeinträchtigen. Bitte unterstütze die Entwicklung von Jellybris, indem du das Logging einschaltest.",
-  "@sentryExplanation": {}
+  "@sentryExplanation": {},
+  "letterer": "Letterer",
+  "@letterer": {},
+  "inker": "Inker",
+  "@inker": {},
+  "logout": "Sign out",
+  "@logout": {},
+  "logoutConfirm": "Sign out of this Jellyfin server? Your downloaded books will stay on this PC.",
+  "@logoutConfirm": {},
+  "download": "Download",
+  "@download": {},
+  "tableOfContents": "Table of contents",
+  "@tableOfContents": {},
+  "translator": "Translator",
+  "@translator": {}
 }

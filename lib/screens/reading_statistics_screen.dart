@@ -2,6 +2,8 @@
 // (`GET /Jellybris/Statistics`, E6-T6). Shows synchronization state, degraded
 // mode when the plugin is unavailable, and the user's aggregated stats.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
@@ -47,6 +49,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
   void initState() {
     super.initState();
     _future = _createFuture();
+    unawaited(_controller.refreshPendingCount());
   }
 
   Future<_ReadingStatisticsData> _createFuture() async {

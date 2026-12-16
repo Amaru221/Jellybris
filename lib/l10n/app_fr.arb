@@ -209,5 +209,15 @@
   "verticalSeamless": "Scrolling vertical sans coupure",
   "@verticalSeamless": {},
   "useSentry": "Utiliser Sentry",
-  "@useSentry": {}
+  "@useSentry": {},
+  "logout": "Sign out",
+  "@logout": {},
+  "logoutConfirm": "Sign out of this Jellyfin server? Your downloaded books will stay on this PC.",
+  "@logoutConfirm": {},
+  "download": "Download",
+  "@download": {},
+  "tableOfContents": "Table of contents",
+  "@tableOfContents": {},
+  "translator": "Translator",
+  "@translator": {}
 }

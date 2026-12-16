@@ -137,7 +137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         setState(() => libraryPath = selected);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Download folder updated. New downloads will be saved there.'),
+            content: Text(
+                'Download folder updated. New downloads will be saved there.'),
           ),
         );
       }
@@ -166,7 +167,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     if (!mounted) return;
     if (updater.phase == UpdatePhase.error) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(updater.error ?? 'Could not check for updates.')),
+        SnackBar(
+            content: Text(updater.error ?? 'Could not check for updates.')),
       );
       return;
     }
@@ -186,9 +188,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final themeNotifier = Provider.of<ThemeChangeNotifier>(context);
-    final localeNotifier = Provider.of<LocaleChangeNotifier>(context, listen: false);
+    final localeNotifier =
+        Provider.of<LocaleChangeNotifier>(context, listen: false);
     final updater = Provider.of<UpdateChangeNotifier>(context);
     final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 520;
 
     return Scaffold(
       appBar: AppBar(
@@ -203,7 +207,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 920),
                 child: ListView(
-                  padding: const EdgeInsets.all(24),
+                  padding: EdgeInsets.all(compact ? 12 : 24),
                   children: [
                     _accountCard(theme),
                     const SizedBox(height: 16),
@@ -213,11 +217,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     Card(
                       child: Column(
                         children: [
-                          ListTile(
-                            leading: const Icon(Icons.color_lens_outlined),
-                            title: Text(loc?.theme ?? 'Theme'),
+                          _settingsDropdownTile(
+                            leading: Icons.color_lens_outlined,
+                            title: loc?.theme ?? 'Theme',
                             trailing: DropdownButton<String>(
                               value: themeNotifier.themeName,
+                              isDense: true,
                               underline: const SizedBox.shrink(),
                               items: [
                                 DropdownMenuItem(
@@ -234,32 +239,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     child: Text(loc?.amoledTheme ?? 'Amoled')),
                               ],
                               onChanged: (value) {
-                                if (value != null) themeNotifier.setTheme = value;
+                                if (value != null)
+                                  themeNotifier.setTheme = value;
                               },
                             ),
                           ),
                           const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.language),
-                            title: Text(loc?.language ?? 'Language'),
+                          _settingsDropdownTile(
+                            leading: Icons.language,
+                            title: loc?.language ?? 'Language',
                             trailing: DropdownButton<String>(
                               value: _localeValue(localeNotifier),
+                              isDense: true,
                               underline: const SizedBox.shrink(),
                               menuMaxHeight: 420,
                               items: _languageItems(loc),
                               onChanged: (value) {
-                                if (value != null) localeNotifier.setLocale = value;
+                                if (value != null)
+                                  localeNotifier.setLocale = value;
                               },
                             ),
                           ),
                           const Divider(height: 1),
-                          ListTile(
-                            leading: const Icon(Icons.format_textdirection_l_to_r),
-                            title: Text(loc?.readingDirection ?? 'Reading direction'),
-                            subtitle: const Text('Used by comic (CBZ/CBR) and PDF readers'),
+                          _settingsDropdownTile(
+                            leading: Icons.format_textdirection_l_to_r,
+                            title: loc?.readingDirection ?? 'Reading direction',
+                            subtitle: 'Used by comic (CBZ/CBR) and PDF readers',
                             trailing: DropdownButton<String>(
-                              value: (prefs!.getString('readingDirection') ?? 'LTR')
+                              value: (prefs!.getString('readingDirection') ??
+                                      'LTR')
                                   .toUpperCase(),
+                              isDense: true,
                               underline: const SizedBox.shrink(),
                               items: [
                                 DropdownMenuItem(
@@ -297,17 +307,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Text(
                                         'Download folder',
-                                        style: TextStyle(fontWeight: FontWeight.w600),
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w600),
                                       ),
                                       const SizedBox(height: 2),
                                       SelectableText(
                                         libraryPath,
-                                        style: theme.textTheme.bodySmall?.copyWith(
-                                          color: theme.colorScheme.onSurfaceVariant,
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
+                                          color: theme
+                                              .colorScheme.onSurfaceVariant,
                                         ),
                                       ),
                                     ],
@@ -316,7 +330,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 const SizedBox(width: 12),
                                 OutlinedButton.icon(
                                   onPressed: _pickLibraryFolder,
-                                  icon: const Icon(Icons.drive_folder_upload_outlined,
+                                  icon: const Icon(
+                                      Icons.drive_folder_upload_outlined,
                                       size: 18),
                                   label: const Text('Change folder'),
                                 ),
@@ -335,19 +350,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 24),
                     _sectionTitle('Privacy', theme),
                     Card(
-                      child: ListTile(
-                        leading: const Icon(Icons.bug_report_outlined),
-                        title: Text(loc?.useSentry ?? 'Send anonymous crash reports'),
-                        subtitle: const Text('Takes effect after restarting Jellybris'),
+                      child: _settingsDropdownTile(
+                        leading: Icons.bug_report_outlined,
+                        title: loc?.useSentry ?? 'Send anonymous crash reports',
+                        subtitle: 'Takes effect after restarting Jellybris',
                         trailing: DropdownButton<String>(
                           value: (prefs!.getBool('useSentry') ?? false)
                               ? 'true'
                               : 'false',
+                          isDense: true,
                           underline: const SizedBox.shrink(),
                           items: [
                             DropdownMenuItem(
-                                value: 'false',
-                                child: Text(loc?.no ?? 'No')),
+                                value: 'false', child: Text(loc?.no ?? 'No')),
                             DropdownMenuItem(
                                 value: 'true', child: Text(loc?.yes ?? 'Yes')),
                           ],
@@ -380,12 +395,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                     const Text(
                                       'Jellybris',
                                       style: TextStyle(
-                                          fontSize: 17, fontWeight: FontWeight.bold),
+                                          fontSize: 17,
+                                          fontWeight: FontWeight.bold),
                                     ),
                                     Text(
                                       '${loc?.version ?? 'Version: '}$version',
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                          color: theme.colorScheme.onSurfaceVariant),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                              color: theme.colorScheme
+                                                  .onSurfaceVariant),
                                     ),
                                   ],
                                 ),
@@ -403,8 +421,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               runSpacing: 8,
                               children: [
                                 TextButton.icon(
-                                  onPressed: () =>
-                                      _launch('https://github.com/JellyBookOrg/JellyBook'),
+                                  onPressed: () => _launch(
+                                      'https://github.com/JellyBookOrg/JellyBook'),
                                   icon: const Icon(Icons.open_in_new, size: 16),
                                   label: const Text('Original JellyBook (MIT)'),
                                 ),
@@ -443,9 +461,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final release = updater.latestRelease;
     final busy = updater.isChecking || updater.isDownloading;
     final available = updater.hasUpdate;
-    final current = updater.currentVersion.isEmpty
-        ? version
-        : updater.currentVersion;
+    final current =
+        updater.currentVersion.isEmpty ? version : updater.currentVersion;
 
     String subtitle;
     switch (updater.phase) {
@@ -466,7 +483,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         subtitle = updater.error ?? 'Could not check for updates.';
         break;
       case UpdatePhase.idle:
-        subtitle = 'Installed version: $current. Updates are delivered from GitHub Releases.';
+        subtitle =
+            'Installed version: $current. Updates are delivered from GitHub Releases.';
         break;
     }
 
@@ -537,25 +555,24 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   if (updater.assetName != null)
                     Text(
                       updater.assetName!,
-                      style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant),
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                     ),
                 ],
               ),
               if (updater.isDownloading) ...[
                 const SizedBox(height: 12),
                 LinearProgressIndicator(
-                  value: updater.totalBytes > 0
-                      ? updater.downloadProgress
-                      : null,
+                  value:
+                      updater.totalBytes > 0 ? updater.downloadProgress : null,
                 ),
                 const SizedBox(height: 6),
                 Text(
                   updater.totalBytes > 0
                       ? '${(updater.downloadProgress * 100).round()}% downloaded'
                       : 'Downloading…',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodySmall
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                 ),
               ],
               if (!updater.isDownloading &&
@@ -582,7 +599,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               contentPadding: EdgeInsets.zero,
               secondary: const Icon(Icons.notifications_outlined),
               title: const Text('Notify me when a new version is available'),
-              subtitle: const Text('Shown when Jellybris starts; you can also check here at any time.'),
+              subtitle: const Text(
+                  'Shown when Jellybris starts; you can also check here at any time.'),
               value: updater.notifyOnStartup,
               onChanged: (value) => updater.notifyOnStartup = value,
             ),
@@ -606,7 +624,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String _localeValue(LocaleChangeNotifier notifier) {
     final saved = prefs!.getString('localeString');
-    if (notifier.locale == null || saved == null || saved.isEmpty) return 'system';
+    if (notifier.locale == null || saved == null || saved.isEmpty)
+      return 'system';
     return saved;
   }
 
@@ -624,9 +643,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       final value = locale.toString();
       if (value == 'en_pirate' || value == 'zh_CHT') continue;
       if (!seen.add(value)) continue;
-      final label = _languageNames[value] ??
-          _languageNames[locale.languageCode] ??
-          value;
+      final label =
+          _languageNames[value] ?? _languageNames[locale.languageCode] ?? value;
       items.add(DropdownMenuItem(
         value: value,
         child: Text('$label  (${locale.languageCode})'),
@@ -635,18 +653,85 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return items;
   }
 
+  Widget _settingsDropdownTile({
+    required IconData leading,
+    required String title,
+    String? subtitle,
+    required Widget trailing,
+  }) {
+    final theme = Theme.of(context);
+    final compact = MediaQuery.sizeOf(context).width < 520;
+    final titleWidget = Text(
+      title,
+      softWrap: true,
+      style: theme.textTheme.bodyLarge?.copyWith(
+        fontSize: compact ? 15 : 16,
+        fontWeight: FontWeight.w600,
+      ),
+    );
+    final subtitleWidget = subtitle == null
+        ? null
+        : Text(
+            subtitle,
+            softWrap: true,
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          );
+    if (!compact) {
+      return ListTile(
+        leading: Icon(leading),
+        title: titleWidget,
+        subtitle: subtitleWidget,
+        trailing: trailing,
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(leading, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    titleWidget,
+                    if (subtitleWidget != null) ...[
+                      const SizedBox(height: 2),
+                      subtitleWidget,
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(left: 34),
+            child: Align(alignment: Alignment.centerLeft, child: trailing),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _readingSyncCard(ThemeData theme) {
     return AnimatedBuilder(
       animation: ReadingSyncController.instance,
       builder: (context, _) {
         final state = ReadingSyncController.instance.uiState;
+        final compact = MediaQuery.sizeOf(context).width < 420;
         final String subtitle;
         if (state.isPluginUnavailable) {
           subtitle =
               'Plugin Jellybris no disponible. El progreso se guarda en local.';
         } else if (state.pendingCount > 0) {
-          subtitle =
-              '${state.pendingCount} cambios pendientes de sincronizar.';
+          subtitle = '${state.pendingCount} cambios pendientes de sincronizar.';
         } else if (state.phase == ReadingSyncPhase.synced) {
           subtitle = 'Progreso sincronizado con Jellyfin.';
         } else {
@@ -654,25 +739,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Sincroniza tu progreso entre dispositivos y consulta tus estadísticas de lectura.';
         }
         return Card(
-          child: ListTile(
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
             key: const Key('readingStatisticsEntry'),
-            leading: Icon(
-              state.isPluginUnavailable
-                  ? Icons.cloud_off_outlined
-                  : Icons.sync_rounded,
-              color: state.isPluginUnavailable
-                  ? Colors.orange.shade800
-                  : theme.colorScheme.primary,
-            ),
-            title: const Text(
-              'Progreso y estadísticas de lectura',
-              style: TextStyle(fontWeight: FontWeight.w600),
-            ),
-            subtitle: Text(subtitle),
-            trailing: const Icon(Icons.chevron_right_rounded),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
                 builder: (_) => const ReadingStatisticsScreen(),
+              ),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Icon(
+                    state.isPluginUnavailable
+                        ? Icons.cloud_off_outlined
+                        : Icons.sync_rounded,
+                    color: state.isPluginUnavailable
+                        ? Colors.orange.shade800
+                        : theme.colorScheme.primary,
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Progreso y estadísticas de lectura',
+                          softWrap: true,
+                          style: TextStyle(
+                            fontSize: compact ? 14 : 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          softWrap: true,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                            fontSize: compact ? 12 : null,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right_rounded),
+                ],
               ),
             ),
           ),
@@ -689,8 +804,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             CircleAvatar(
               radius: 30,
-              backgroundColor:
-                  theme.colorScheme.primary.withOpacity(0.15),
+              backgroundColor: theme.colorScheme.primary.withOpacity(0.15),
               backgroundImage:
                   _profileImage != null ? MemoryImage(_profileImage!) : null,
               child: _profileImage == null
@@ -704,6 +818,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Text(
                     username.isEmpty ? 'Jellyfin account' : username,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
@@ -729,7 +845,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Icon(Icons.circle, color: Colors.green, size: 9),
                   SizedBox(width: 6),
-                  Text('Connected', style: TextStyle(fontWeight: FontWeight.w600)),
+                  Text('Connected',
+                      style: TextStyle(fontWeight: FontWeight.w600)),
                 ],
               ),
             ),

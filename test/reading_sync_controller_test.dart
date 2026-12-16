@@ -17,6 +17,7 @@ import 'test_bootstrap.dart';
 
 const _user = '11111111-1111-1111-1111-111111111111';
 const _item = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+const _item2 = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb';
 
 class _FakeReadingSyncApi extends ReadingSyncApi {
   _FakeReadingSyncApi()
@@ -395,6 +396,27 @@ void main() {
     expect(controller.uiState.errorMessage, contains('sesión'));
 
     await controller.onProgressChanged(itemId: _item, percentage: 10);
+    expect(await repository.pendingCount(_user), 0);
+  });
+
+  test('retry flushes pending changes from other books globally', () async {
+    await repository.saveLocalProgress(
+      userId: _user,
+      progress: ReadingProgressDto(
+        itemId: _item2,
+        percentage: 40,
+        lastReadAt: now,
+        updatedAt: now,
+      ),
+    );
+    final controller = createController();
+    addTearDown(controller.dispose);
+
+    await controller.retry();
+
+    expect(controller.uiState.phase, ReadingSyncPhase.synced);
+    expect(controller.uiState.pendingCount, 0);
+    expect(api.progress[_item2]!.percentage, 40);
     expect(await repository.pendingCount(_user), 0);
   });
 

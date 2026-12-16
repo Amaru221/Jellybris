@@ -209,5 +209,15 @@
   "sentryExplanation": "Aktiviraj zapisivanje pomoću Sentry platforme za brzo dijagnosticiranje i rješavanje problema! To nam omogućuje praćenje grešaka u stvarnom vremenu bez ugrožavanja tvoje privatnosti. Pomogni podržati razvoj Jellybrisa uključivanjem zapisivanja.",
   "@sentryExplanation": {},
   "giveFeedback": "Pošalji povratnu informaciju",
-  "@giveFeedback": {}
+  "@giveFeedback": {},
+  "logout": "Sign out",
+  "@logout": {},
+  "logoutConfirm": "Sign out of this Jellyfin server? Your downloaded books will stay on this PC.",
+  "@logoutConfirm": {},
+  "download": "Download",
+  "@download": {},
+  "tableOfContents": "Table of contents",
+  "@tableOfContents": {},
+  "translator": "Translator",
+  "@translator": {}
 }

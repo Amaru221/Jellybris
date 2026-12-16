@@ -210,10 +210,7 @@ class ReadingSyncController extends ChangeNotifier {
         progress: progress,
         deviceId: runtime.deviceId,
       );
-      final pending = await runtime.repository.pendingCount(
-        runtime.userId,
-        itemId: itemId,
-      );
+      final pending = await runtime.repository.pendingCount(runtime.userId);
       if (_disposed) return;
       _setState(_state.copyWith(pendingCount: pending));
       _scheduleSync(itemId: itemId);
@@ -247,10 +244,7 @@ class ReadingSyncController extends ChangeNotifier {
         blob: blob,
         deviceId: runtime.deviceId,
       );
-      final pending = await runtime.repository.pendingCount(
-        runtime.userId,
-        itemId: itemId,
-      );
+      final pending = await runtime.repository.pendingCount(runtime.userId);
       if (_disposed) return;
       _setState(_state.copyWith(pendingCount: pending));
       _scheduleSync(itemId: itemId);
@@ -263,17 +257,17 @@ class ReadingSyncController extends ChangeNotifier {
     _activeItemId = itemId;
     _localChangeTimer?.cancel();
     if (localChangeDebounce == Duration.zero) {
-      unawaited(_runSync(itemId: itemId, refreshRuntime: false));
+      unawaited(_runSync(itemId: null, refreshRuntime: false));
     } else {
       _localChangeTimer = Timer(localChangeDebounce, () {
-        unawaited(_runSync(itemId: _activeItemId, refreshRuntime: false));
+        unawaited(_runSync(itemId: null, refreshRuntime: false));
       });
     }
   }
 
-  /// Manual retry from the UI. Repeats the last active scope (book or global).
-  Future<void> retry() =>
-      _runSync(itemId: _activeItemId, refreshRuntime: false);
+  /// Manual retry / "Sincronizar": pushes every pending local change across
+  /// all books and blobs, then updates the status banner.
+  Future<void> retry() => _runSync(itemId: null, refreshRuntime: false);
 
   /// Refreshes the pending local change count for the UI.
   Future<int> refreshPendingCount() async {
@@ -351,16 +345,24 @@ class ReadingSyncController extends ChangeNotifier {
         ));
         return;
       }
-      final summary = itemId == null
+      var summary = itemId == null
           ? await runtime.service.syncOnLogin(userId: runtime.userId)
           : await runtime.service.syncOnBookOpened(
               userId: runtime.userId,
               itemId: itemId,
             );
-      final pending = await runtime.repository.pendingCount(
-        runtime.userId,
-        itemId: itemId,
-      );
+      var pending = await runtime.repository.pendingCount(runtime.userId);
+      if (pending > 0 && itemId != null) {
+        // A book open may coincide with pending changes from other books
+        // (offline queue). Flush them globally so the banner does not stay in
+        // "sincronización parcial" forever.
+        try {
+          summary = await runtime.service.syncOnLogin(userId: runtime.userId);
+          pending = await runtime.repository.pendingCount(runtime.userId);
+        } catch (_) {
+          // Keep the per-book result; retry will flush the remaining queue.
+        }
+      }
       if (_disposed) return;
       _syncGeneration++;
       _setState(ReadingSyncUiState(
@@ -370,7 +372,7 @@ class ReadingSyncController extends ChangeNotifier {
       ));
     } on AnnotationApiException catch (error) {
       if (_disposed) return;
-      await _refreshPendingAfterError(runtime, itemId);
+      await _refreshPendingAfterError(runtime);
       if (_disposed) return;
       final isPluginUnavailable =
           error.kind == AnnotationApiErrorKind.pluginUnavailable ||
@@ -387,7 +389,7 @@ class ReadingSyncController extends ChangeNotifier {
       ));
     } catch (_) {
       if (_disposed) return;
-      await _refreshPendingAfterError(runtime, itemId);
+      await _refreshPendingAfterError(runtime);
       if (_disposed) return;
       _syncGeneration++;
       _setState(ReadingSyncUiState(
@@ -401,22 +403,16 @@ class ReadingSyncController extends ChangeNotifier {
       _syncInFlight = false;
       if (_syncQueued && !_disposed) {
         _syncQueued = false;
-        unawaited(_runSync(itemId: _activeItemId, refreshRuntime: false));
+        unawaited(_runSync(itemId: null, refreshRuntime: false));
       }
     }
   }
 
-  Future<void> _refreshPendingAfterError(
-    ReadingSyncRuntime? runtime,
-    String? itemId,
-  ) async {
+  Future<void> _refreshPendingAfterError(ReadingSyncRuntime? runtime) async {
     runtime ??= _runtime;
     if (runtime == null) return;
     try {
-      final pending = await runtime.repository.pendingCount(
-        runtime.userId,
-        itemId: itemId,
-      );
+      final pending = await runtime.repository.pendingCount(runtime.userId);
       if (_disposed) return;
       _setState(_state.copyWith(pendingCount: pending));
     } catch (_) {

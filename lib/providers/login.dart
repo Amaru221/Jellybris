@@ -17,6 +17,16 @@ import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class LoginProvider {
+  /// Connection timeout for Jellyfin login (intermediate value: slow servers
+  /// still respond, but offline/unreachable hosts do not hang for minutes).
+  static const Duration loginConnectTimeout = Duration(seconds: 20);
+
+  /// Time allowed for the server to process and answer the login request.
+  static const Duration loginReceiveTimeout = Duration(seconds: 30);
+
+  /// Time allowed to send the credentials payload.
+  static const Duration loginSendTimeout = Duration(seconds: 30);
+
   final String url;
   final String username;
   final String password;
@@ -68,13 +78,22 @@ class LoginProvider {
             "URL does not start with http:// or https://";
       }
       if (!_url.contains(".") && _url != 'localhost') {
-        return AppLocalizations.of(_context)?.noDot ?? "URL does not contain a .";
+        return AppLocalizations.of(_context)?.noDot ??
+            "URL does not contain a .";
       }
       return AppLocalizations.of(_context)?.invalidUrl ??
           "URL is not valid. Please check the URL and try again.";
     }
 
-    final api = Tentacle(basePathOverride: _url);
+    final api = Tentacle(
+      basePathOverride: _url,
+      dio: Dio(BaseOptions(
+        baseUrl: _url,
+        connectTimeout: loginConnectTimeout,
+        receiveTimeout: loginReceiveTimeout,
+        sendTimeout: loginSendTimeout,
+      )),
+    );
     final apiInstance = api.getAuthenticationApi();
     Response<AuthenticationResult> response;
 

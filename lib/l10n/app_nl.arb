@@ -203,5 +203,21 @@
   "saveToServer": "Opslaan op server",
   "@saveToServer": {},
   "useSentry": "Sentry gebruiken",
-  "@useSentry": {}
+  "@useSentry": {},
+  "penciller": "Penciller",
+  "@penciller": {},
+  "colorist": "Colorist",
+  "@colorist": {},
+  "inker": "Inker",
+  "@inker": {},
+  "logout": "Sign out",
+  "@logout": {},
+  "logoutConfirm": "Sign out of this Jellyfin server? Your downloaded books will stay on this PC.",
+  "@logoutConfirm": {},
+  "download": "Download",
+  "@download": {},
+  "tableOfContents": "Table of contents",
+  "@tableOfContents": {},
+  "translator": "Translator",
+  "@translator": {}
 }
