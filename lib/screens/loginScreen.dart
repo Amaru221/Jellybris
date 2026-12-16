@@ -1,10 +1,13 @@
 // Login screen: connects to a Jellyfin server or opens the offline reader.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:jellybris/providers/login.dart';
 import 'package:jellybris/screens/homeScreen.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/variables.dart';
 
@@ -72,6 +75,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (!mounted) return;
     if (value == 'true') {
+      unawaited(AnnotationSyncController.instance.onLogin());
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (context) => HomeScreen()),
         (route) => false,

@@ -76,7 +76,11 @@ decisiones que condicionan el resto del desarrollo.
   `lib/models/annotation_dto.dart` (E4-T6, ver `docs/plugin-client.md`). La
   cola local-first y el motor de sincronización están en
   `lib/services/annotation_sync_queue.dart`, `annotation_sync_engine.dart` y
-  `annotation_sync_service.dart` (E4-T7/E4-T8, ver `docs/plugin-sync.md`).
+  `annotation_sync_service.dart` (E4-T7/E4-T8, ver `docs/plugin-sync.md`). El
+  estado de UI, modo degradado, reintento manual y hooks de login/lectores
+  están en `lib/services/annotation_sync_controller.dart` y
+  `lib/widgets/annotation_sync_banner.dart` (E4-T9/E4-T10, ver
+  `docs/plugin-sync-ui.md`).
 
 ### 6. Extracción de archivos por plataforma
 

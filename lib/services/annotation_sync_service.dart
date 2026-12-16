@@ -84,6 +84,7 @@ class AnnotationSyncService {
     required Stream<bool> onlineStream,
     required String Function() userIdProvider,
     String? itemId,
+    Future<void> Function(AnnotationSyncSummary summary)? onSynced,
     void Function(Object error, StackTrace stack)? onError,
   }) {
     bool? wasOnline;
@@ -93,7 +94,9 @@ class AnnotationSyncService {
       if (!online || previous != false) return;
       unawaited(() async {
         try {
-          await syncWithRetry(userId: userIdProvider(), itemId: itemId);
+          final summary =
+              await syncWithRetry(userId: userIdProvider(), itemId: itemId);
+          await onSynced?.call(summary);
         } on Object catch (error, stack) {
           onError?.call(error, stack);
         }

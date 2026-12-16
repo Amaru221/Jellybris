@@ -1,8 +1,26 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
+import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
+
+class _FakeSyncController extends AnnotationSyncController {
+  _FakeSyncController(this._state)
+      : super(runtimeFactory: () async => null);
+
+  final AnnotationSyncUiState _state;
+  int retries = 0;
+
+  @override
+  AnnotationSyncUiState get uiState => _state;
+
+  @override
+  Future<void> retry() async {
+    retries++;
+  }
+}
 
 BookAnnotation _annotation({
   required String id,
@@ -103,6 +121,7 @@ void main() {
       VoidCallback? onEdit,
       VoidCallback? onDelete,
       VoidCallback? onClose,
+      AnnotationSyncController? syncController,
     }) {
       return MaterialApp(
         home: MediaQuery(
@@ -118,6 +137,7 @@ void main() {
                 annotations: annotations,
                 sortByPage: true,
                 onClose: onClose,
+                syncController: syncController,
                 onJump: (a) => onJump?.call(),
                 onEdit: (a) => onEdit?.call(),
                 onDelete: (a) => onDelete?.call(),
@@ -241,6 +261,83 @@ void main() {
       expect(wideAnnotationsLayoutBreakpoint, 840);
       expect(narrow, isFalse);
       expect(wide, isTrue);
+    });
+
+    testWidgets('shows degraded-mode notice and retry while keeping notes',
+        (tester) async {
+      final controller = _FakeSyncController(const AnnotationSyncUiState(
+        phase: AnnotationSyncPhase.pluginUnavailable,
+        pendingCount: 2,
+        errorMessage:
+            'Sincronización no disponible: el plugin Jellybris no está instalado o no está activo en Jellyfin. Tus anotaciones siguen funcionando en local.',
+      ));
+      addTearDown(controller.dispose);
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(host(width: 360, syncController: controller));
+      await tester.pumpAndSettle();
+
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('annotationSyncBanner')), findsOneWidget);
+      expect(find.text('Sincronización no disponible'), findsOneWidget);
+      expect(find.byKey(const Key('annotationSyncRetryButton')), findsOneWidget);
+      expect(find.text('Anotaciones (4)'), findsOneWidget);
+      expect(find.byKey(const Key('annotationTile-highlight')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('annotationSyncRetryButton')));
+      await tester.pump();
+      expect(controller.retries, 1);
+    });
+
+    testWidgets('shows error message and synced state in banner',
+        (tester) async {
+      final errorController = _FakeSyncController(const AnnotationSyncUiState(
+        phase: AnnotationSyncPhase.error,
+        pendingCount: 1,
+        errorMessage: 'Sin conexión con Jellyfin. Se reintentará al reconectar.',
+      ));
+      addTearDown(errorController.dispose);
+      await tester.pumpWidget(host(syncController: errorController));
+      await tester.pumpAndSettle();
+      expect(find.text('No se pudo sincronizar'), findsOneWidget);
+      expect(
+        find.text('Sin conexión con Jellyfin. Se reintentará al reconectar.'),
+        findsOneWidget,
+      );
+
+      final syncedController = _FakeSyncController(AnnotationSyncUiState(
+        phase: AnnotationSyncPhase.synced,
+        lastSyncedAt: DateTime.utc(2026, 12, 16, 10),
+      ));
+      addTearDown(syncedController.dispose);
+      await tester.pumpWidget(host(syncController: syncedController));
+      await tester.pumpAndSettle();
+      expect(find.text('Anotaciones sincronizadas'), findsOneWidget);
+    });
+
+    testWidgets('degraded snackbar offers retry action', (tester) async {
+      final controller = _FakeSyncController(const AnnotationSyncUiState(
+        phase: AnnotationSyncPhase.pluginUnavailable,
+        errorMessage: 'Sincronización no disponible.',
+      ));
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => TextButton(
+              onPressed: () {
+                maybeShowAnnotationSyncSnackBar(context, controller);
+              },
+              child: const Text('show'),
+            ),
+          ),
+        ),
+      ));
+      await tester.tap(find.text('show'));
+      await tester.pump();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.text('Reintentar'), findsOneWidget);
     });
   });
 }

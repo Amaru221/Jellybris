@@ -6,8 +6,10 @@
 
 import 'package:flutter/material.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/annotation_sync_banner.dart';
 
 /// Width threshold used to decide between the desktop side panel and the
 /// mobile bottom sheet.
@@ -26,6 +28,7 @@ class AnnotationsPanel extends StatefulWidget {
   final ValueChanged<BookAnnotation> onJump;
   final ValueChanged<BookAnnotation> onEdit;
   final ValueChanged<BookAnnotation> onDelete;
+  final AnnotationSyncController? syncController;
 
   const AnnotationsPanel({
     super.key,
@@ -36,6 +39,7 @@ class AnnotationsPanel extends StatefulWidget {
     this.showPage = true,
     this.sortByPage = true,
     this.onClose,
+    this.syncController,
   });
 
   @override
@@ -284,6 +288,9 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
               ],
             ),
           ),
+          AnnotationSyncBanner(
+            controller: widget.syncController ?? AnnotationSyncController.instance,
+          ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: _buildFilters(theme),
@@ -452,6 +459,7 @@ Future<void> showAnnotationsBottomSheet(
   required ValueChanged<BookAnnotation> onJump,
   required ValueChanged<BookAnnotation> onEdit,
   required ValueChanged<BookAnnotation> onDelete,
+  AnnotationSyncController? syncController,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -465,6 +473,7 @@ Future<void> showAnnotationsBottomSheet(
         annotations: annotations,
         showPage: showPage,
         sortByPage: sortByPage,
+        syncController: syncController,
         onClose: () => Navigator.of(sheetContext).pop(),
         onJump: (annotation) {
           Navigator.of(sheetContext).pop();

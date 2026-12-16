@@ -16,12 +16,14 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
+import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/annotation_rect_utils.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:path/path.dart' as p;
@@ -81,6 +83,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   Offset? _areaDragStart;
   Offset? _areaDragCurrent;
   bool _dialogOpen = false;
+  int _lastAnnotationSyncGeneration = 0;
 
   bool get _isVertical => _direction == 'vertical';
   bool get _isRtl => _direction == 'rtl';
@@ -90,15 +93,54 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     super.initState();
     title = widget.title;
     comicId = widget.comicId;
+    _lastAnnotationSyncGeneration =
+        AnnotationSyncController.instance.syncGeneration;
+    AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
     _load();
     _loadDirection();
   }
 
   @override
   void dispose() {
+    AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
     _pageController?.dispose();
     _transformController.dispose();
     super.dispose();
+  }
+
+  void _onAnnotationSyncChanged() {
+    final controller = AnnotationSyncController.instance;
+    if (!mounted ||
+        controller.syncGeneration == _lastAnnotationSyncGeneration) {
+      return;
+    }
+    _lastAnnotationSyncGeneration = controller.syncGeneration;
+    unawaited(_reloadAnnotationsFromLocal());
+  }
+
+  Future<void> _reloadAnnotationsFromLocal() async {
+    final repository = _repository;
+    if (repository == null) return;
+    final annotations = await repository.listForBook(
+      itemId: widget.comicId,
+      userId: _userId,
+      formats: const {'cbz', 'cbr'},
+    );
+    if (!mounted) return;
+    setState(() => _annotations = annotations);
+  }
+
+  Future<void> _syncAnnotationsOnOpen() async {
+    final controller = AnnotationSyncController.instance;
+    await controller.onBookOpened(itemId: widget.comicId);
+    if (!mounted) return;
+    _lastAnnotationSyncGeneration = controller.syncGeneration;
+    maybeShowAnnotationSyncSnackBar(context, controller);
+  }
+
+  void _notifyAnnotationLocalChange() {
+    unawaited(AnnotationSyncController.instance
+        .onLocalChange(itemId: widget.comicId));
   }
 
   Future<void> _loadDirection() async {
@@ -161,6 +203,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         _pageController = PageController(initialPage: initial);
         _loading = false;
       });
+      unawaited(_syncAnnotationsOnOpen());
       _precacheAround(initial);
       unawaited(_ensurePageSize(initial));
     } catch (e) {
@@ -473,6 +516,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     final repository = _repository;
     if (repository == null) return;
     await repository.save(annotation);
+    _notifyAnnotationLocalChange();
     if (!mounted) return;
     setState(() {
       final index = _annotations.indexWhere((a) => a.id == annotation.id);
@@ -488,6 +532,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     final repository = _repository;
     if (repository != null) {
       await repository.softDelete(annotation.id);
+      _notifyAnnotationLocalChange();
     }
     if (!mounted) return;
     setState(() => _annotations.removeWhere((a) => a.id == annotation.id));

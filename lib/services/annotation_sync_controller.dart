@@ -1,0 +1,351 @@
+// App-level controller for annotation synchronization state (E4-T9/E4-T10).
+//
+// Connects the local repository/sync engine with the UI: degraded mode when
+// the plugin is missing, pending counts, last sync time, clear error messages,
+// manual retry, login/book-open hooks and connectivity recovery.
+
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:isar/isar.dart';
+import 'package:jellybris/services/annotation_api.dart';
+import 'package:jellybris/services/annotation_sync_engine.dart';
+import 'package:jellybris/services/annotation_sync_queue.dart';
+import 'package:jellybris/services/annotation_sync_service.dart';
+import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+enum AnnotationSyncPhase { idle, syncing, synced, pluginUnavailable, error }
+
+class AnnotationSyncUiState {
+  final AnnotationSyncPhase phase;
+  final int pendingCount;
+  final DateTime? lastSyncedAt;
+  final String? errorMessage;
+
+  const AnnotationSyncUiState({
+    this.phase = AnnotationSyncPhase.idle,
+    this.pendingCount = 0,
+    this.lastSyncedAt,
+    this.errorMessage,
+  });
+
+  bool get isSyncing => phase == AnnotationSyncPhase.syncing;
+
+  bool get isPluginUnavailable =>
+      phase == AnnotationSyncPhase.pluginUnavailable;
+
+  bool get isDegraded =>
+      phase == AnnotationSyncPhase.pluginUnavailable ||
+      phase == AnnotationSyncPhase.error;
+
+  AnnotationSyncUiState copyWith({
+    AnnotationSyncPhase? phase,
+    int? pendingCount,
+    DateTime? lastSyncedAt,
+    String? errorMessage,
+    bool clearError = false,
+  }) {
+    return AnnotationSyncUiState(
+      phase: phase ?? this.phase,
+      pendingCount: pendingCount ?? this.pendingCount,
+      lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+      errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+    );
+  }
+}
+
+class AnnotationSyncRuntime {
+  final String userId;
+  final AnnotationSyncService service;
+  final AnnotationSyncQueue queue;
+
+  const AnnotationSyncRuntime({
+    required this.userId,
+    required this.service,
+    required this.queue,
+  });
+}
+
+typedef AnnotationSyncRuntimeFactory = Future<AnnotationSyncRuntime?> Function();
+typedef AnnotationSyncOnlineStreamFactory = Stream<bool> Function();
+
+String annotationSyncErrorMessage(AnnotationApiException error) {
+  switch (error.kind) {
+    case AnnotationApiErrorKind.pluginUnavailable:
+      return 'Sincronización no disponible: el plugin Jellybris no está instalado o no está activo en Jellyfin. Tus anotaciones siguen funcionando en local.';
+    case AnnotationApiErrorKind.notConfigured:
+      return 'Inicia sesión en Jellyfin para sincronizar las anotaciones.';
+    case AnnotationApiErrorKind.notAuthenticated:
+      return 'La sesión de Jellyfin ha caducado. Vuelve a iniciar sesión.';
+    case AnnotationApiErrorKind.forbidden:
+      return 'No tienes acceso a este libro en Jellyfin.';
+    case AnnotationApiErrorKind.notFound:
+      return error.message;
+    case AnnotationApiErrorKind.validationError:
+      return error.message;
+    case AnnotationApiErrorKind.serverError:
+      return 'El servidor Jellyfin ha devuelto un error. Las anotaciones siguen guardadas en local.';
+    case AnnotationApiErrorKind.networkError:
+      return 'Sin conexión con Jellyfin. Las anotaciones se guardarán en local y se subirán al reconectar.';
+    case AnnotationApiErrorKind.invalidResponse:
+      return 'Respuesta inesperada del plugin Jellybris.';
+  }
+}
+
+class AnnotationSyncController extends ChangeNotifier {
+  AnnotationSyncController({
+    AnnotationSyncRuntimeFactory? runtimeFactory,
+    AnnotationSyncOnlineStreamFactory? onlineStreamFactory,
+    this.localChangeDebounce = const Duration(milliseconds: 400),
+  })  : _runtimeFactory = runtimeFactory ?? _defaultRuntimeFactory,
+        _onlineStreamFactory =
+            onlineStreamFactory ?? (() => onlineConnectivityStream());
+
+  static AnnotationSyncController instance = AnnotationSyncController();
+
+  final AnnotationSyncRuntimeFactory _runtimeFactory;
+  final AnnotationSyncOnlineStreamFactory _onlineStreamFactory;
+  final Duration localChangeDebounce;
+
+  AnnotationSyncRuntime? _runtime;
+  StreamSubscription<bool>? _connectivitySubscription;
+  Timer? _localChangeTimer;
+  AnnotationSyncUiState _state = const AnnotationSyncUiState();
+  String? _activeItemId;
+  int _syncGeneration = 0;
+  bool _syncInFlight = false;
+  bool _syncQueued = false;
+  bool _disposed = false;
+
+  AnnotationSyncUiState get uiState => _state;
+
+  int get syncGeneration => _syncGeneration;
+
+  String? get activeItemId => _activeItemId;
+
+  static Future<AnnotationSyncRuntime?> _defaultRuntimeFactory() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userId = prefs.getString('UserId')?.trim() ?? '';
+      if (userId.isEmpty) return null;
+      final isar = Isar.getInstance();
+      if (isar == null) return null;
+      final api = await AnnotationApi.fromPreferences(prefs: prefs);
+      final repository = BookAnnotationRepository(isar);
+      final queue = AnnotationSyncQueue(repository);
+      final engine = AnnotationSyncEngine(api: api, queue: queue);
+      final service = AnnotationSyncService(engine: engine);
+      return AnnotationSyncRuntime(
+        userId: userId,
+        service: service,
+        queue: queue,
+      );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Hook called after a successful Jellyfin login: syncs all annotations and
+  /// starts listening for connectivity recovery. Never throws into login.
+  Future<void> onLogin() async {
+    _activeItemId = null;
+    await _runSync(itemId: null, refreshRuntime: true);
+    await startConnectivityRecovery();
+  }
+
+  /// Hook called when a book reader opens: syncs that item incrementally.
+  Future<void> onBookOpened({required String itemId}) async {
+    _activeItemId = itemId;
+    await _runSync(itemId: itemId, refreshRuntime: false);
+  }
+
+  /// Manual retry from the UI. Repeats the last active scope (book or global).
+  Future<void> retry() => _runSync(itemId: _activeItemId, refreshRuntime: false);
+
+  /// Registers a local create/edit/delete already persisted in Isar and
+  /// schedules an upload shortly after.
+  Future<void> onLocalChange({required String itemId}) async {
+    _activeItemId = itemId;
+    final runtime = _runtime ??= await _runtimeFactory();
+    if (runtime != null && !_disposed) {
+      final pending = await runtime.queue.pendingCount(
+        userId: runtime.userId,
+        itemId: itemId,
+      );
+      if (_disposed) return;
+      _setState(_state.copyWith(pendingCount: pending));
+    }
+    _localChangeTimer?.cancel();
+    if (localChangeDebounce == Duration.zero) {
+      unawaited(_runSync(itemId: itemId, refreshRuntime: false));
+    } else {
+      _localChangeTimer = Timer(localChangeDebounce, () {
+        unawaited(_runSync(itemId: _activeItemId, refreshRuntime: false));
+      });
+    }
+  }
+
+  /// Starts connectivity recovery if a Jellyfin session/runtime is available.
+  Future<void> startConnectivityRecovery({Stream<bool>? onlineStream}) async {
+    if (_connectivitySubscription != null || _disposed) return;
+    final runtime = _runtime ??= await _runtimeFactory();
+    if (runtime == null || _disposed) return;
+    final stream = onlineStream ?? _onlineStreamFactory();
+    _connectivitySubscription = runtime.service.startConnectivityRecovery(
+      onlineStream: stream,
+      userIdProvider: () => _runtime?.userId ?? runtime.userId,
+      onSynced: (summary) async {
+        final current = _runtime;
+        if (current == null || _disposed) return;
+        final pending = await current.queue.pendingCount(
+          userId: current.userId,
+          itemId: _activeItemId,
+        );
+        if (_disposed) return;
+        _syncGeneration++;
+        _setState(AnnotationSyncUiState(
+          phase: AnnotationSyncPhase.synced,
+          pendingCount: pending,
+          lastSyncedAt: summary.serverTime,
+        ));
+      },
+      onError: (error, stack) {
+        if (_disposed) return;
+        _handleError(error);
+      },
+    );
+  }
+
+  Future<void> _runSync({
+    required String? itemId,
+    required bool refreshRuntime,
+  }) async {
+    if (_disposed) return;
+    if (_syncInFlight) {
+      _syncQueued = true;
+      return;
+    }
+    _syncInFlight = true;
+    _setState(_state.copyWith(
+      phase: AnnotationSyncPhase.syncing,
+      clearError: true,
+    ));
+
+    AnnotationSyncRuntime? runtime;
+    try {
+      if (refreshRuntime) _runtime = null;
+      runtime = _runtime ??= await _runtimeFactory();
+      if (runtime == null) {
+        _setState(_state.copyWith(
+          phase: AnnotationSyncPhase.error,
+          errorMessage:
+              'No hay una sesión de Jellyfin activa para sincronizar las anotaciones.',
+        ));
+        return;
+      }
+      final summary = itemId == null
+          ? await runtime.service.syncOnLogin(userId: runtime.userId)
+          : await runtime.service.syncOnBookOpened(
+              userId: runtime.userId,
+              itemId: itemId,
+            );
+      final pending = await runtime.queue.pendingCount(
+        userId: runtime.userId,
+        itemId: itemId,
+      );
+      if (_disposed) return;
+      _syncGeneration++;
+      _setState(AnnotationSyncUiState(
+        phase: AnnotationSyncPhase.synced,
+        pendingCount: pending,
+        lastSyncedAt: summary.serverTime,
+      ));
+    } on AnnotationApiException catch (error) {
+      if (_disposed) return;
+      await _refreshPendingAfterError(runtime, itemId);
+      if (_disposed) return;
+      final phase =
+          error.kind == AnnotationApiErrorKind.pluginUnavailable
+              ? AnnotationSyncPhase.pluginUnavailable
+              : AnnotationSyncPhase.error;
+      _syncGeneration++;
+      _setState(AnnotationSyncUiState(
+        phase: phase,
+        pendingCount: _state.pendingCount,
+        lastSyncedAt: _state.lastSyncedAt,
+        errorMessage: annotationSyncErrorMessage(error),
+      ));
+    } catch (_) {
+      if (_disposed) return;
+      await _refreshPendingAfterError(runtime, itemId);
+      if (_disposed) return;
+      _syncGeneration++;
+      _setState(AnnotationSyncUiState(
+        phase: AnnotationSyncPhase.error,
+        pendingCount: _state.pendingCount,
+        lastSyncedAt: _state.lastSyncedAt,
+        errorMessage:
+            'No se pudo sincronizar. Las anotaciones siguen guardadas en local.',
+      ));
+    } finally {
+      _syncInFlight = false;
+      if (_syncQueued && !_disposed) {
+        _syncQueued = false;
+        unawaited(_runSync(itemId: _activeItemId, refreshRuntime: false));
+      }
+    }
+  }
+
+  Future<void> _refreshPendingAfterError(
+    AnnotationSyncRuntime? runtime,
+    String? itemId,
+  ) async {
+    runtime ??= _runtime;
+    if (runtime == null) return;
+    try {
+      final pending = await runtime.queue.pendingCount(
+        userId: runtime.userId,
+        itemId: itemId,
+      );
+      if (_disposed) return;
+      _setState(_state.copyWith(pendingCount: pending));
+    } catch (_) {
+      // Keep previous count if local queue cannot be read.
+    }
+  }
+
+  void _handleError(Object error) {
+    _syncGeneration++;
+    if (error is AnnotationApiException) {
+      _setState(AnnotationSyncUiState(
+        phase: error.kind == AnnotationApiErrorKind.pluginUnavailable
+            ? AnnotationSyncPhase.pluginUnavailable
+            : AnnotationSyncPhase.error,
+        pendingCount: _state.pendingCount,
+        lastSyncedAt: _state.lastSyncedAt,
+        errorMessage: annotationSyncErrorMessage(error),
+      ));
+    } else {
+      _setState(_state.copyWith(
+        phase: AnnotationSyncPhase.error,
+        errorMessage:
+            'No se pudo sincronizar. Las anotaciones siguen guardadas en local.',
+      ));
+    }
+  }
+
+  void _setState(AnnotationSyncUiState state) {
+    if (_disposed) return;
+    _state = state;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _localChangeTimer?.cancel();
+    unawaited(_connectivitySubscription?.cancel());
+    super.dispose();
+  }
+}

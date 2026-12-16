@@ -19,12 +19,14 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
+import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -74,10 +76,14 @@ class _EpubReaderState extends State<EpubReader> {
   Timer? _saveTimer;
   String _pendingCfi = '';
   double _pendingProgress = 0;
+  int _lastAnnotationSyncGeneration = 0;
 
   @override
   void initState() {
     super.initState();
+    _lastAnnotationSyncGeneration =
+        AnnotationSyncController.instance.syncGeneration;
+    AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
     if (Platform.isLinux) {
       // D-10: Linux keeps the classic reader until a CEF/WebView backend is
       // integrated.
@@ -90,11 +96,47 @@ class _EpubReaderState extends State<EpubReader> {
 
   @override
   void dispose() {
+    AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
     _saveTimer?.cancel();
     if (_pendingCfi.isNotEmpty) {
       unawaited(_saveProgress());
     }
     super.dispose();
+  }
+
+  void _onAnnotationSyncChanged() {
+    final controller = AnnotationSyncController.instance;
+    if (!mounted ||
+        controller.syncGeneration == _lastAnnotationSyncGeneration) {
+      return;
+    }
+    _lastAnnotationSyncGeneration = controller.syncGeneration;
+    unawaited(_reloadAnnotationsFromLocal());
+  }
+
+  Future<void> _reloadAnnotationsFromLocal() async {
+    final repository = _repository;
+    if (repository == null) return;
+    final annotations = await repository.listForBook(
+      itemId: widget.comicId,
+      userId: _userId,
+      formats: const {'epub'},
+    );
+    if (!mounted) return;
+    setState(() => _annotations = annotations);
+  }
+
+  Future<void> _syncAnnotationsOnOpen() async {
+    final controller = AnnotationSyncController.instance;
+    await controller.onBookOpened(itemId: widget.comicId);
+    if (!mounted) return;
+    _lastAnnotationSyncGeneration = controller.syncGeneration;
+    maybeShowAnnotationSyncSnackBar(context, controller);
+  }
+
+  void _notifyAnnotationLocalChange() {
+    unawaited(AnnotationSyncController.instance
+        .onLocalChange(itemId: widget.comicId));
   }
 
   Future<void> _load() async {
@@ -131,6 +173,7 @@ class _EpubReaderState extends State<EpubReader> {
         _chapterTitle = widget.title;
         _loading = false;
       });
+      unawaited(_syncAnnotationsOnOpen());
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -303,6 +346,7 @@ class _EpubReaderState extends State<EpubReader> {
       dirty: true,
     );
     await repository.save(annotation);
+    _notifyAnnotationLocalChange();
     if (!mounted) return;
     setState(() {
       _annotations.add(annotation);
@@ -331,6 +375,7 @@ class _EpubReaderState extends State<EpubReader> {
     final repository = _repository;
     if (repository == null) return;
     await repository.save(annotation);
+    _notifyAnnotationLocalChange();
     if (!mounted) return;
     setState(() {});
     await _applyAnnotationToJs(annotation);
@@ -340,6 +385,7 @@ class _EpubReaderState extends State<EpubReader> {
     final repository = _repository;
     if (repository != null) {
       await repository.softDelete(annotation.id);
+      _notifyAnnotationLocalChange();
     }
     if (!mounted) return;
     setState(() => _annotations.removeWhere((a) => a.id == annotation.id));
@@ -353,6 +399,7 @@ class _EpubReaderState extends State<EpubReader> {
     final repository = _repository;
     if (repository != null) {
       await repository.save(annotation);
+      _notifyAnnotationLocalChange();
     }
     if (mounted) setState(() {});
     await _applyAnnotationToJs(annotation);
@@ -645,6 +692,7 @@ class _EpubReaderState extends State<EpubReader> {
       dirty: true,
     );
     await repository.save(annotation);
+    _notifyAnnotationLocalChange();
     if (!mounted) return;
     setState(() => _annotations.add(annotation));
     ScaffoldMessenger.of(context).showSnackBar(
