@@ -18,6 +18,9 @@ const String readingBlobsBasePath = '/Jellybris/Blobs';
 const String readingSessionsBasePath = '/Jellybris/Sessions';
 const String readingStatisticsBasePath = '/Jellybris/Statistics';
 
+const String readingPluginUnavailableMessage =
+    'El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.';
+
 class ReadingSyncApi {
   final AnnotationApiSession session;
   final Dio _dio;
@@ -56,7 +59,9 @@ class ReadingSyncApi {
           cancelToken: cancelToken,
         ),
       );
-      return ReadingProgressDto.fromJson(_asMap(response.data));
+      return _parseResponse(
+        () => ReadingProgressDto.fromJson(_asMap(response.data)),
+      );
     } on AnnotationApiException catch (error) {
       if (error.kind == AnnotationApiErrorKind.notFound) return null;
       rethrow;
@@ -80,17 +85,21 @@ class ReadingSyncApi {
         cancelToken: cancelToken,
       );
       return ReadingProgressWriteResult(
-        progress: ReadingProgressDto.fromJson(_asMap(response.data)),
+        progress: _parseResponse(
+          () => ReadingProgressDto.fromJson(_asMap(response.data)),
+        ),
         conflict: false,
       );
     } on DioException catch (error) {
       if (error.response?.statusCode == 409) {
         return ReadingProgressWriteResult(
-          progress: ReadingProgressDto.fromJson(_asMap(error.response?.data)),
+          progress: _parseResponse(
+            () => ReadingProgressDto.fromJson(_asMap(error.response?.data)),
+          ),
           conflict: true,
         );
       }
-      throw _mapDioException(error);
+      throw _mapWriteDioException(error);
     }
   }
 
@@ -110,8 +119,11 @@ class ReadingSyncApi {
         options: _options(),
         cancelToken: cancelToken,
       ),
+      notFoundIsPluginUnavailable: true,
     );
-    return ReadingProgressBatchResponse.fromJson(_asMap(response.data));
+    return _parseResponse(
+      () => ReadingProgressBatchResponse.fromJson(_asMap(response.data)),
+    );
   }
 
   /// GET /Jellybris/Blobs/{itemId}. Returns null when no blob exists yet.
@@ -127,7 +139,9 @@ class ReadingSyncApi {
           cancelToken: cancelToken,
         ),
       );
-      return ClientDataBlobDto.fromJson(_asMap(response.data));
+      return _parseResponse(
+        () => ClientDataBlobDto.fromJson(_asMap(response.data)),
+      );
     } on AnnotationApiException catch (error) {
       if (error.kind == AnnotationApiErrorKind.notFound) return null;
       rethrow;
@@ -147,17 +161,21 @@ class ReadingSyncApi {
         cancelToken: cancelToken,
       );
       return ClientDataBlobWriteResult(
-        blob: ClientDataBlobDto.fromJson(_asMap(response.data)),
+        blob: _parseResponse(
+          () => ClientDataBlobDto.fromJson(_asMap(response.data)),
+        ),
         conflict: false,
       );
     } on DioException catch (error) {
       if (error.response?.statusCode == 409) {
         return ClientDataBlobWriteResult(
-          blob: ClientDataBlobDto.fromJson(_asMap(error.response?.data)),
+          blob: _parseResponse(
+            () => ClientDataBlobDto.fromJson(_asMap(error.response?.data)),
+          ),
           conflict: true,
         );
       }
-      throw _mapDioException(error);
+      throw _mapWriteDioException(error);
     }
   }
 
@@ -177,8 +195,11 @@ class ReadingSyncApi {
         options: _options(),
         cancelToken: cancelToken,
       ),
+      notFoundIsPluginUnavailable: true,
     );
-    return ClientDataBlobBatchResponse.fromJson(_asMap(response.data));
+    return _parseResponse(
+      () => ClientDataBlobBatchResponse.fromJson(_asMap(response.data)),
+    );
   }
 
   /// POST /Jellybris/Sessions/start.
@@ -197,8 +218,11 @@ class ReadingSyncApi {
         options: _options(),
         cancelToken: cancelToken,
       ),
+      notFoundIsPluginUnavailable: true,
     );
-    return ReadingSessionDto.fromJson(_asMap(response.data));
+    return _parseResponse(
+      () => ReadingSessionDto.fromJson(_asMap(response.data)),
+    );
   }
 
   /// POST /Jellybris/Sessions/{sessionId}/heartbeat. A 409 means the session
@@ -218,17 +242,21 @@ class ReadingSyncApi {
         cancelToken: cancelToken,
       );
       return ReadingSessionHeartbeatResult(
-        session: ReadingSessionDto.fromJson(_asMap(response.data)),
+        session: _parseResponse(
+          () => ReadingSessionDto.fromJson(_asMap(response.data)),
+        ),
         closed: false,
       );
     } on DioException catch (error) {
       if (error.response?.statusCode == 409) {
         return ReadingSessionHeartbeatResult(
-          session: ReadingSessionDto.fromJson(_asMap(error.response?.data)),
+          session: _parseResponse(
+            () => ReadingSessionDto.fromJson(_asMap(error.response?.data)),
+          ),
           closed: true,
         );
       }
-      throw _mapDioException(error);
+      throw _mapWriteDioException(error);
     }
   }
 
@@ -247,8 +275,11 @@ class ReadingSyncApi {
         options: _options(),
         cancelToken: cancelToken,
       ),
+      notFoundIsPluginUnavailable: true,
     );
-    return ReadingSessionDto.fromJson(_asMap(response.data));
+    return _parseResponse(
+      () => ReadingSessionDto.fromJson(_asMap(response.data)),
+    );
   }
 
   /// GET /Jellybris/Statistics.
@@ -259,8 +290,11 @@ class ReadingSyncApi {
         options: _options(),
         cancelToken: cancelToken,
       ),
+      notFoundIsPluginUnavailable: true,
     );
-    return ReadingStatisticsDto.fromJson(_asMap(response.data));
+    return _parseResponse(
+      () => ReadingStatisticsDto.fromJson(_asMap(response.data)),
+    );
   }
 
   String _url(String basePath, [String suffix = '']) =>
@@ -273,12 +307,54 @@ class ReadingSyncApi {
       );
 
   Future<Response<dynamic>> _send(
-    Future<Response<dynamic>> Function() send,
-  ) async {
+    Future<Response<dynamic>> Function() send, {
+    bool notFoundIsPluginUnavailable = false,
+  }) async {
     try {
       return await send();
     } on DioException catch (error) {
-      throw _mapDioException(error);
+      final mapped = _mapDioException(error);
+      if (notFoundIsPluginUnavailable &&
+          mapped.kind == AnnotationApiErrorKind.notFound) {
+        throw _mapWriteNotFoundException(mapped);
+      }
+      throw mapped;
+    }
+  }
+
+  AnnotationApiException _mapWriteDioException(DioException error) {
+    final mapped = _mapDioException(error);
+    if (mapped.kind == AnnotationApiErrorKind.notFound) {
+      return _mapWriteNotFoundException(mapped);
+    }
+    return mapped;
+  }
+
+  AnnotationApiException _mapWriteNotFoundException(
+          AnnotationApiException mapped) =>
+      AnnotationApiException(
+        readingPluginUnavailableMessage,
+        kind: AnnotationApiErrorKind.pluginUnavailable,
+        statusCode: mapped.statusCode,
+        errorCode: mapped.errorCode,
+      );
+
+  T _parseResponse<T>(T Function() parser) {
+    try {
+      return parser();
+    } on AnnotationApiException catch (error) {
+      if (error.kind == AnnotationApiErrorKind.invalidResponse) {
+        throw const AnnotationApiException(
+          readingPluginUnavailableMessage,
+          kind: AnnotationApiErrorKind.pluginUnavailable,
+        );
+      }
+      rethrow;
+    } on Object {
+      throw const AnnotationApiException(
+        readingPluginUnavailableMessage,
+        kind: AnnotationApiErrorKind.pluginUnavailable,
+      );
     }
   }
 

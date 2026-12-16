@@ -78,13 +78,17 @@ class _FakeAdapter implements HttpClientAdapter {
         : next.body is String
             ? next.body as String
             : jsonEncode(next.body);
-    final isJson =
-        next.body is Map || next.body is List || (next.body is String && next.body.toString().trimLeft().startsWith('{'));
+    final isJson = next.body is Map ||
+        next.body is List ||
+        (next.body is String &&
+            next.body.toString().trimLeft().startsWith('{'));
     return ResponseBody.fromString(
       text,
       next.statusCode,
       headers: <String, List<String>>{
-        Headers.contentTypeHeader: <String>[isJson ? 'application/json' : 'text/plain'],
+        Headers.contentTypeHeader: <String>[
+          isJson ? 'application/json' : 'text/plain'
+        ],
       },
     );
   }
@@ -377,6 +381,45 @@ void main() {
         (e) => e.kind,
         'kind',
         AnnotationApiErrorKind.validationError,
+      )),
+    );
+  });
+
+  test('HTML or malformed 200 responses degrade as plugin unavailable',
+      () async {
+    adapter.enqueue(200, '<html><body>Jellyfin Web</body></html>');
+    await expectLater(
+      api.getProgress(_itemId),
+      throwsA(isA<AnnotationApiException>()
+          .having(
+              (e) => e.kind, 'kind', AnnotationApiErrorKind.pluginUnavailable)
+          .having((e) => e.message, 'message', contains('0.2.0.0'))),
+    );
+
+    adapter.enqueue(200, <String, dynamic>{'itemId': _itemId});
+    await expectLater(
+      api.getProgress(_itemId),
+      throwsA(isA<AnnotationApiException>().having(
+        (e) => e.kind,
+        'kind',
+        AnnotationApiErrorKind.pluginUnavailable,
+      )),
+    );
+
+    adapter.enqueue(404, <String, dynamic>{
+      'code': 'not_found',
+      'message': 'Missing route',
+    });
+    await expectLater(
+      api.putProgress(ReadingProgressDto(
+        itemId: _itemId,
+        percentage: 10,
+        updatedAt: DateTime.utc(2026),
+      )),
+      throwsA(isA<AnnotationApiException>().having(
+        (e) => e.kind,
+        'kind',
+        AnnotationApiErrorKind.pluginUnavailable,
       )),
     );
   });

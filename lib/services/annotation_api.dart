@@ -13,6 +13,8 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String annotationApiBasePath = '/Jellybris/Annotations';
+const String annotationPluginUnavailableMessage =
+    'El plugin Jellybris no está instalado o está desactualizado en este servidor. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.';
 
 enum AnnotationApiErrorKind {
   pluginUnavailable,
@@ -138,15 +140,8 @@ class AnnotationApi {
       ),
     );
     final data = response.data;
-    if (data is! List) {
-      throw const AnnotationApiException(
-        'Expected a JSON array of annotations.',
-        kind: AnnotationApiErrorKind.invalidResponse,
-      );
-    }
-    return data
-        .map((e) => _parseDto(e))
-        .toList(growable: false);
+    final items = _asList(data);
+    return items.map((e) => _parseDto(e)).toList(growable: false);
   }
 
   /// POST /Jellybris/Annotations (create/upsert).
@@ -352,16 +347,42 @@ class AnnotationApi {
     );
   }
 
+  List<dynamic> _asList(Object? data) {
+    if (data is List) return data;
+    if (data is String && data.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(data);
+        if (decoded is List) return decoded;
+      } on FormatException {
+        throw const AnnotationApiException(
+          annotationPluginUnavailableMessage,
+          kind: AnnotationApiErrorKind.pluginUnavailable,
+        );
+      }
+    }
+    throw const AnnotationApiException(
+      'Expected a JSON array of annotations.',
+      kind: AnnotationApiErrorKind.invalidResponse,
+    );
+  }
+
   Map<String, dynamic> _asMap(Object? data) {
     if (data is Map<String, dynamic>) return data;
     if (data is Map) {
       return data.map((key, dynamic value) => MapEntry(key.toString(), value));
     }
     if (data is String && data.isNotEmpty) {
-      final decoded = jsonDecode(data);
-      if (decoded is Map) {
-        return decoded.map(
-          (key, dynamic value) => MapEntry(key.toString(), value),
+      try {
+        final decoded = jsonDecode(data);
+        if (decoded is Map<String, dynamic>) return decoded;
+        if (decoded is Map) {
+          return decoded
+              .map((key, dynamic value) => MapEntry(key.toString(), value));
+        }
+      } on FormatException {
+        throw const AnnotationApiException(
+          annotationPluginUnavailableMessage,
+          kind: AnnotationApiErrorKind.pluginUnavailable,
         );
       }
     }
@@ -375,7 +396,8 @@ class AnnotationApi {
     try {
       if (data is Map<String, dynamic>) return data;
       if (data is Map) {
-        return data.map((key, dynamic value) => MapEntry(key.toString(), value));
+        return data
+            .map((key, dynamic value) => MapEntry(key.toString(), value));
       }
       if (data is String && data.isNotEmpty) {
         final decoded = jsonDecode(data);

@@ -67,7 +67,8 @@ class AnnotationSyncRuntime {
   });
 }
 
-typedef AnnotationSyncRuntimeFactory = Future<AnnotationSyncRuntime?> Function();
+typedef AnnotationSyncRuntimeFactory = Future<AnnotationSyncRuntime?>
+    Function();
 typedef AnnotationSyncOnlineStreamFactory = Stream<bool> Function();
 
 String annotationSyncErrorMessage(AnnotationApiException error) {
@@ -89,7 +90,7 @@ String annotationSyncErrorMessage(AnnotationApiException error) {
     case AnnotationApiErrorKind.networkError:
       return 'Sin conexión con Jellyfin. Las anotaciones se guardarán en local y se subirán al reconectar.';
     case AnnotationApiErrorKind.invalidResponse:
-      return 'Respuesta inesperada del plugin Jellybris.';
+      return 'El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.';
   }
 }
 
@@ -161,7 +162,8 @@ class AnnotationSyncController extends ChangeNotifier {
   }
 
   /// Manual retry from the UI. Repeats the last active scope (book or global).
-  Future<void> retry() => _runSync(itemId: _activeItemId, refreshRuntime: false);
+  Future<void> retry() =>
+      _runSync(itemId: _activeItemId, refreshRuntime: false);
 
   /// Registers a local create/edit/delete already persisted in Isar and
   /// schedules an upload shortly after.
@@ -265,10 +267,9 @@ class AnnotationSyncController extends ChangeNotifier {
       if (_disposed) return;
       await _refreshPendingAfterError(runtime, itemId);
       if (_disposed) return;
-      final phase =
-          error.kind == AnnotationApiErrorKind.pluginUnavailable
-              ? AnnotationSyncPhase.pluginUnavailable
-              : AnnotationSyncPhase.error;
+      final phase = error.kind == AnnotationApiErrorKind.pluginUnavailable
+          ? AnnotationSyncPhase.pluginUnavailable
+          : AnnotationSyncPhase.error;
       _syncGeneration++;
       _setState(AnnotationSyncUiState(
         phase: phase,

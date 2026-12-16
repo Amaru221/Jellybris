@@ -78,7 +78,7 @@ typedef ReadingSyncOnlineStreamFactory = Stream<bool> Function();
 String readingSyncErrorMessage(AnnotationApiException error) {
   switch (error.kind) {
     case AnnotationApiErrorKind.pluginUnavailable:
-      return 'Sincronización de lectura no disponible: el plugin Jellybris no está instalado o no está activo en Jellyfin. El progreso y tus datos siguen guardándose en local.';
+      return 'Sincronización de lectura no disponible: instala o actualiza el plugin Jellybris a la versión 0.2.0.0 en Jellyfin. El progreso y tus datos siguen guardándose en local.';
     case AnnotationApiErrorKind.notConfigured:
       return 'Inicia sesión en Jellyfin para sincronizar el progreso de lectura.';
     case AnnotationApiErrorKind.notAuthenticated:
@@ -94,7 +94,7 @@ String readingSyncErrorMessage(AnnotationApiException error) {
     case AnnotationApiErrorKind.networkError:
       return 'Sin conexión con Jellyfin. El progreso se guardará en local y se subirá al reconectar.';
     case AnnotationApiErrorKind.invalidResponse:
-      return 'Respuesta inesperada del plugin Jellybris.';
+      return 'El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.';
   }
 }
 
@@ -372,7 +372,10 @@ class ReadingSyncController extends ChangeNotifier {
       if (_disposed) return;
       await _refreshPendingAfterError(runtime, itemId);
       if (_disposed) return;
-      final phase = error.kind == AnnotationApiErrorKind.pluginUnavailable
+      final isPluginUnavailable =
+          error.kind == AnnotationApiErrorKind.pluginUnavailable ||
+              error.kind == AnnotationApiErrorKind.invalidResponse;
+      final phase = isPluginUnavailable
           ? ReadingSyncPhase.pluginUnavailable
           : ReadingSyncPhase.error;
       _syncGeneration++;
@@ -425,7 +428,8 @@ class ReadingSyncController extends ChangeNotifier {
     _syncGeneration++;
     if (error is AnnotationApiException) {
       _setState(ReadingSyncUiState(
-        phase: error.kind == AnnotationApiErrorKind.pluginUnavailable
+        phase: error.kind == AnnotationApiErrorKind.pluginUnavailable ||
+                error.kind == AnnotationApiErrorKind.invalidResponse
             ? ReadingSyncPhase.pluginUnavailable
             : ReadingSyncPhase.error,
         pendingCount: _state.pendingCount,
