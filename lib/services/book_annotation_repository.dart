@@ -196,6 +196,24 @@ class BookAnnotationRepository {
     );
   }
 
+  /// Returns every annotation of [userId], optionally including tombstones.
+  Future<List<BookAnnotation>> listAllForUser({
+    required String userId,
+    bool includeDeleted = false,
+  }) async {
+    final stored =
+        await _isar.bookAnnotations.filter().userIdEqualTo(userId).findAll();
+    final filtered = includeDeleted
+        ? stored
+        : stored.where((annotation) => annotation.deletedAt == null).toList();
+    filtered.sort((a, b) {
+      final updated = b.updatedAt.compareTo(a.updatedAt);
+      if (updated != 0) return updated;
+      return a.id.compareTo(b.id);
+    });
+    return filtered;
+  }
+
   /// Watches the annotations of a book, re-emitting after every Isar write.
   Stream<List<BookAnnotation>> watchForBook({
     required String itemId,

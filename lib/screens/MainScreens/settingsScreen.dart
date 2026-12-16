@@ -16,6 +16,7 @@ import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
+import 'package:jellybris/screens/annotation_backup_screen.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/screens/annotations_search_screen.dart';
 import 'package:jellybris/screens/reading_statistics_screen.dart';
@@ -226,6 +227,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _annotationConflictsCard(theme),
                     const SizedBox(height: 12),
                     _annotationSearchCard(theme),
+                    const SizedBox(height: 12),
+                    _annotationBackupCard(theme),
                     const SizedBox(height: 24),
                     _sectionTitle('Appearance', theme),
                     Card(
@@ -918,6 +921,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       'Busca notas, subrayados y marcadores de todos tus libros.',
+                      softWrap: true,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: compact ? 12 : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _annotationBackupCard(ThemeData theme) {
+    final compact = MediaQuery.sizeOf(context).width < 420;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('annotationBackupEntry'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AnnotationBackupScreen()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.import_export_rounded,
+                  color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Exportar, importar y backup',
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: compact ? 14 : 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Exporta anotaciones (JSON/Markdown/CSV), importa con vista previa y crea o restaura backups.',
                       softWrap: true,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
