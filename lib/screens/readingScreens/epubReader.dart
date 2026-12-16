@@ -1,4 +1,4 @@
-﻿// EPUB reader powered by Epub.js inside a WebView (WebView2 on Windows,
+// EPUB reader powered by Epub.js inside a WebView (WebView2 on Windows,
 // native WebView on Android/iOS/macOS).
 //
 // Platforms without a supported WebView (Linux, decision D-10) and any WebView
@@ -45,8 +45,14 @@ import 'package:window_manager/legacy.dart';
 class EpubReader extends StatefulWidget {
   final String title;
   final String comicId;
+  final String? initialCfi;
 
-  const EpubReader({super.key, required this.title, required this.comicId});
+  const EpubReader({
+    super.key,
+    required this.title,
+    required this.comicId,
+    this.initialCfi,
+  });
 
   @override
   State<EpubReader> createState() => _EpubReaderState();
@@ -103,8 +109,8 @@ class _EpubReaderState extends State<EpubReader> {
       _useFallback = true;
       _loading = false;
     } else {
-      unawaited(ReadingSessionTracker.instance
-          .startSession(itemId: widget.comicId));
+      unawaited(
+          ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
       _load();
     }
   }
@@ -169,8 +175,8 @@ class _EpubReaderState extends State<EpubReader> {
 
       final prefs = await SharedPreferences.getInstance();
       final userId = prefs.getString('UserId') ?? '';
-      final pageLayout = parseEpubPageLayout(
-          prefs.getString(epubPageLayoutPreference));
+      final pageLayout =
+          parseEpubPageLayout(prefs.getString(epubPageLayoutPreference));
       final fontOption =
           epubFontOptionById(prefs.getString(epubFontPreference));
       final fontScale = clampEpubFontScale(
@@ -196,7 +202,9 @@ class _EpubReaderState extends State<EpubReader> {
         _readerColors = readerColors;
         _annotations = annotations;
         _epubBase64 = base64;
-        _initialCfi = entry.epubCfi;
+        _initialCfi = (widget.initialCfi?.trim().isNotEmpty ?? false)
+            ? widget.initialCfi!.trim()
+            : entry.epubCfi;
         _chapterTitle = widget.title;
         _loading = false;
       });
@@ -346,7 +354,8 @@ class _EpubReaderState extends State<EpubReader> {
     await _callJs('window.JellybrisReader.clearSelection();');
   }
 
-  Future<void> _savePendingSelection({int? color, bool withNote = false}) async {
+  Future<void> _savePendingSelection(
+      {int? color, bool withNote = false}) async {
     final selection = _pendingSelection;
     if (selection == null) return;
     var selectedColor = color ?? kAnnotationColors.first;
@@ -408,7 +417,8 @@ class _EpubReaderState extends State<EpubReader> {
     annotation
       ..color = draft.color
       ..note = draft.note
-      ..kind = draft.note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note;
+      ..kind =
+          draft.note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note;
     final repository = _repository;
     if (repository == null) return;
     await repository.save(annotation);
@@ -513,9 +523,7 @@ class _EpubReaderState extends State<EpubReader> {
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: annotation.color == color
-                                    ? Theme.of(sheetContext)
-                                        .colorScheme
-                                        .primary
+                                    ? Theme.of(sheetContext).colorScheme.primary
                                     : Colors.transparent,
                                 width: 3,
                               ),
@@ -636,9 +644,7 @@ class _EpubReaderState extends State<EpubReader> {
                               border: Border.all(
                                 color: existing.isNotEmpty &&
                                         existing.first.color == color
-                                    ? Theme.of(sheetContext)
-                                        .colorScheme
-                                        .primary
+                                    ? Theme.of(sheetContext).colorScheme.primary
                                     : Colors.transparent,
                                 width: 3,
                               ),
@@ -652,9 +658,7 @@ class _EpubReaderState extends State<EpubReader> {
               ListTile(
                 key: const Key('epubSelectionNoteButton'),
                 leading: const Icon(Icons.edit_note),
-                title: Text(existing.isEmpty
-                    ? 'Añadir nota'
-                    : 'Editar nota'),
+                title: Text(existing.isEmpty ? 'Añadir nota' : 'Editar nota'),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   if (existing.isEmpty) {
@@ -775,8 +779,7 @@ class _EpubReaderState extends State<EpubReader> {
       context,
       title: 'Atajos de teclado · EPUB',
       entries: const [
-        ShortcutHelpEntry(
-            keys: '← / →', action: 'Página anterior / siguiente'),
+        ShortcutHelpEntry(keys: '← / →', action: 'Página anterior / siguiente'),
         ShortcutHelpEntry(
             keys: 'RePág / AvPág / Espacio',
             action: 'Página siguiente / anterior'),
@@ -856,8 +859,7 @@ class _EpubReaderState extends State<EpubReader> {
       'note': annotation.note,
       'kind': annotation.kind.name,
     };
-    await _callJs(
-        'window.JellybrisReader.addAnnotation(${jsonEncode(map)});');
+    await _callJs('window.JellybrisReader.addAnnotation(${jsonEncode(map)});');
   }
 
   Future<void> _callJs(String source) async {
@@ -998,7 +1000,11 @@ class _EpubReaderState extends State<EpubReader> {
   @override
   Widget build(BuildContext context) {
     if (_useFallback) {
-      return LegacyEpubReader(title: widget.title, comicId: widget.comicId);
+      return LegacyEpubReader(
+        title: widget.title,
+        comicId: widget.comicId,
+        initialCfi: widget.initialCfi,
+      );
     }
 
     final loc = AppLocalizations.of(context);
@@ -1072,8 +1078,7 @@ class _EpubReaderState extends State<EpubReader> {
               IconButton(
                 tooltip: 'Anotaciones (${_annotations.length})',
                 icon: const Icon(Icons.bookmarks_outlined),
-                color: _showAnnotationsPanel &&
-                        isWideAnnotationsLayout(context)
+                color: _showAnnotationsPanel && isWideAnnotationsLayout(context)
                     ? Theme.of(context).colorScheme.primary
                     : null,
                 onPressed: _toggleAnnotationsPanel,
@@ -1217,7 +1222,8 @@ class _EpubReaderState extends State<EpubReader> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, color: Colors.redAccent, size: 56),
+              const Icon(Icons.error_outline,
+                  color: Colors.redAccent, size: 56),
               const SizedBox(height: 12),
               const Text(
                 'No se pudo abrir el EPUB con el lector WebView.',
@@ -1277,102 +1283,106 @@ class _EpubReaderState extends State<EpubReader> {
               Expanded(
                 child: Stack(
                   children: [
-              Positioned.fill(
-                child: InAppWebView(
-            initialFile: 'assets/epub_reader/reader.html',
-            initialSettings: InAppWebViewSettings(
-              javaScriptEnabled: true,
-              allowFileAccessFromFileURLs: true,
-              allowUniversalAccessFromFileURLs: true,
-              isInspectable: kDebugMode,
-              supportZoom: false,
-              verticalScrollBarEnabled: false,
-              horizontalScrollBarEnabled: false,
-            ),
-            onWebViewCreated: (controller) {
-              _webViewController = controller;
-              controller.addJavaScriptHandler(
-                handlerName: 'getBook',
-                callback: (args) async => _bookPayload(),
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onReady',
-                callback: (args) => null,
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onToc',
-                callback: (args) {
-                  _handleToc(args);
-                  return null;
-                },
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onRelocated',
-                callback: (args) {
-                  _handleRelocated(args);
-                  return null;
-                },
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onSelected',
-                callback: (args) async {
-                  await _handleSelected(args);
-                  return null;
-                },
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onSelectionMenu',
-                callback: (args) {
-                  unawaited(_showSelectionContextMenu());
-                  return null;
-                },
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onKeyShortcut',
-                callback: (args) {
-                  final data = _firstArg(args);
-                  _handleShortcutKeyString((data['key'] ?? '').toString());
-                  return null;
-                },
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onAnnotationClicked',
-                callback: (args) async {
-                  await _handleAnnotationClicked(args);
-                  return null;
-                },
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onExternalLink',
-                callback: (args) async {
-                  await _handleExternalLink(args);
-                  return null;
-                },
-              );
-              controller.addJavaScriptHandler(
-                handlerName: 'onError',
-                callback: (args) {
-                  _handleError(args);
-                  return null;
-                },
-              );
-            },
-            onReceivedError: (controller, request, error) {
-              if (request.isForMainFrame ?? true) {
-                _handleError([{'message': error.description}]);
-              }
-            },
-                ),
-              ),
-              if (_pendingSelection != null)
-                Positioned(
-                  left: 12,
-                  right: 12,
-                  bottom: 16,
-                  child: Center(
-                    child: _buildSelectionBar(context, _pendingSelection!),
-                  ),
-                ),
+                    Positioned.fill(
+                      child: InAppWebView(
+                        initialFile: 'assets/epub_reader/reader.html',
+                        initialSettings: InAppWebViewSettings(
+                          javaScriptEnabled: true,
+                          allowFileAccessFromFileURLs: true,
+                          allowUniversalAccessFromFileURLs: true,
+                          isInspectable: kDebugMode,
+                          supportZoom: false,
+                          verticalScrollBarEnabled: false,
+                          horizontalScrollBarEnabled: false,
+                        ),
+                        onWebViewCreated: (controller) {
+                          _webViewController = controller;
+                          controller.addJavaScriptHandler(
+                            handlerName: 'getBook',
+                            callback: (args) async => _bookPayload(),
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onReady',
+                            callback: (args) => null,
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onToc',
+                            callback: (args) {
+                              _handleToc(args);
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onRelocated',
+                            callback: (args) {
+                              _handleRelocated(args);
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onSelected',
+                            callback: (args) async {
+                              await _handleSelected(args);
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onSelectionMenu',
+                            callback: (args) {
+                              unawaited(_showSelectionContextMenu());
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onKeyShortcut',
+                            callback: (args) {
+                              final data = _firstArg(args);
+                              _handleShortcutKeyString(
+                                  (data['key'] ?? '').toString());
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onAnnotationClicked',
+                            callback: (args) async {
+                              await _handleAnnotationClicked(args);
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onExternalLink',
+                            callback: (args) async {
+                              await _handleExternalLink(args);
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onError',
+                            callback: (args) {
+                              _handleError(args);
+                              return null;
+                            },
+                          );
+                        },
+                        onReceivedError: (controller, request, error) {
+                          if (request.isForMainFrame ?? true) {
+                            _handleError([
+                              {'message': error.description}
+                            ]);
+                          }
+                        },
+                      ),
+                    ),
+                    if (_pendingSelection != null)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 16,
+                        child: Center(
+                          child:
+                              _buildSelectionBar(context, _pendingSelection!),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -1457,8 +1467,8 @@ class _EpubReaderState extends State<EpubReader> {
                       decoration: BoxDecoration(
                         color: Color(color),
                         shape: BoxShape.circle,
-                        border: Border.all(
-                            color: theme.colorScheme.outlineVariant),
+                        border:
+                            Border.all(color: theme.colorScheme.outlineVariant),
                       ),
                     ),
                   ),

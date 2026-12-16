@@ -1,4 +1,4 @@
-﻿// PDF reader powered by pdfrx (PDFium). Zoom, pan, page jump, full-text
+// PDF reader powered by pdfrx (PDFium). Zoom, pan, page jump, full-text
 // search, text selection, highlights/notes and keyboard shortcuts.
 //
 // Highlights and notes are persisted as BookAnnotation entries in Isar with
@@ -37,8 +37,14 @@ import 'package:window_manager/legacy.dart';
 class PdfReader extends StatefulWidget {
   final String comicId;
   final String title;
+  final int? initialPage;
 
-  const PdfReader({super.key, required this.comicId, required this.title});
+  const PdfReader({
+    super.key,
+    required this.comicId,
+    required this.title,
+    this.initialPage,
+  });
 
   @override
   State<PdfReader> createState() => _PdfReaderState();
@@ -87,15 +93,15 @@ class _PdfReaderState extends State<PdfReader> {
     _lastAnnotationSyncGeneration =
         AnnotationSyncController.instance.syncGeneration;
     AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
-    _layoutStrategy =
-        const SequentialPagesLayout(fitMode: PdfFitMode.fit);
+    _layoutStrategy = const SequentialPagesLayout(fitMode: PdfFitMode.fit);
     _searcher = PdfTextSearcher(_controller);
     _searcher.addListener(_onSearchChanged);
     _pagePaintCallbacks = [_searcher.pageTextMatchPaintCallback];
     _textSelectionParams = PdfTextSelectionParams(
       onTextSelectionChange: _onSelectionChanged,
     );
-    unawaited(ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
+    unawaited(
+        ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
     _init();
   }
 
@@ -140,8 +146,7 @@ class _PdfReaderState extends State<PdfReader> {
       _direction = (prefs.getString('readingDirection') ?? 'ltr').toLowerCase();
       _userId = prefs.getString('UserId') ?? '';
       if (_isVertical) {
-        _layoutStrategy =
-            const SequentialPagesLayout(fitMode: PdfFitMode.fit);
+        _layoutStrategy = const SequentialPagesLayout(fitMode: PdfFitMode.fit);
         _paging = null;
       } else {
         _layoutStrategy = const SequentialPagesLayout(
@@ -156,7 +161,9 @@ class _PdfReaderState extends State<PdfReader> {
       if (entry == null) throw 'This book is not in the local database.';
       final path = entry.filePath;
       if (path.isEmpty) throw 'The PDF file path is missing.';
-      _initialPage = entry.pageNum < 1 ? 1 : entry.pageNum;
+      _initialPage = (widget.initialPage != null && widget.initialPage! > 0)
+          ? widget.initialPage!
+          : (entry.pageNum < 1 ? 1 : entry.pageNum);
       _page = _initialPage;
       final repository = BookAnnotationRepository(isar!);
       final annotations = await repository.listForBook(
@@ -302,8 +309,7 @@ class _PdfReaderState extends State<PdfReader> {
 
   void _resetZoom() {
     if (!_viewerReady || !_controller.isReady) return;
-    final target =
-        _controller.alternativeFitScale ?? _controller.coverScale;
+    final target = _controller.alternativeFitScale ?? _controller.coverScale;
     _controller.setZoom(_viewerCenter, target);
   }
 
@@ -371,8 +377,7 @@ class _PdfReaderState extends State<PdfReader> {
       _next();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowUp ||
-        key == LogicalKeyboardKey.pageUp) {
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.pageUp) {
       _previous();
       return KeyEventResult.handled;
     }
@@ -394,8 +399,7 @@ class _PdfReaderState extends State<PdfReader> {
       _zoomOut();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.digit0 ||
-        key == LogicalKeyboardKey.numpad0) {
+    if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
       _resetZoom();
       return KeyEventResult.handled;
     }
@@ -504,12 +508,14 @@ class _PdfReaderState extends State<PdfReader> {
             IconButton(
               tooltip: 'Resultado anterior',
               icon: const Icon(Icons.keyboard_arrow_up),
-              onPressed: matches.isEmpty ? null : () => _searcher.goToPrevMatch(),
+              onPressed:
+                  matches.isEmpty ? null : () => _searcher.goToPrevMatch(),
             ),
             IconButton(
               tooltip: 'Resultado siguiente',
               icon: const Icon(Icons.keyboard_arrow_down),
-              onPressed: matches.isEmpty ? null : () => _searcher.goToNextMatch(),
+              onPressed:
+                  matches.isEmpty ? null : () => _searcher.goToNextMatch(),
             ),
             IconButton(
               tooltip: 'Cerrar búsqueda',
@@ -821,12 +827,12 @@ class _PdfReaderState extends State<PdfReader> {
       context,
       title: 'Atajos de teclado · PDF',
       entries: const [
-        ShortcutHelpEntry(
-            keys: '← / →', action: 'Página anterior / siguiente'),
+        ShortcutHelpEntry(keys: '← / →', action: 'Página anterior / siguiente'),
         ShortcutHelpEntry(
             keys: 'RePág / AvPág / Espacio',
             action: 'Página siguiente / anterior'),
-        ShortcutHelpEntry(keys: 'Inicio / Fin', action: 'Primera / última página'),
+        ShortcutHelpEntry(
+            keys: 'Inicio / Fin', action: 'Primera / última página'),
         ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
         ShortcutHelpEntry(
             keys: '+ / - / 0', action: 'Acercar / alejar / ajustar página'),
@@ -960,8 +966,7 @@ class _PdfReaderState extends State<PdfReader> {
           format: 'pdf',
           page: pageNumber,
           rects: rects,
-          selectedText:
-              pieces.isEmpty ? selectedText : pieces.join(' ').trim(),
+          selectedText: pieces.isEmpty ? selectedText : pieces.join(' ').trim(),
           note: note,
           color: selectedColor,
           createdAt: now,
@@ -994,8 +999,8 @@ class _PdfReaderState extends State<PdfReader> {
         initialColor: annotation.color,
         initialNote: annotation.note,
         showColors: annotation.kind != AnnotationKind.bookmark,
-        requireNote: annotation.kind == AnnotationKind.note &&
-            annotation.rects.isEmpty,
+        requireNote:
+            annotation.kind == AnnotationKind.note && annotation.rects.isEmpty,
         previewText: annotation.selectedText,
       );
       if (draft == null || !mounted) return;
@@ -1145,8 +1150,8 @@ class _PdfReaderState extends State<PdfReader> {
                       decoration: BoxDecoration(
                         color: Color(color),
                         shape: BoxShape.circle,
-                        border: Border.all(
-                            color: theme.colorScheme.outlineVariant),
+                        border:
+                            Border.all(color: theme.colorScheme.outlineVariant),
                       ),
                     ),
                   ),
@@ -1216,9 +1221,8 @@ class _PdfReaderState extends State<PdfReader> {
   void _onViewerReady(PdfDocument document, PdfViewerController controller) {
     if (!mounted) return;
     final total = document.pages.length;
-    final current = _page < 1
-        ? 1
-        : (_page > total ? math.max(1, total) : _page);
+    final current =
+        _page < 1 ? 1 : (_page > total ? math.max(1, total) : _page);
     setState(() {
       _viewerReady = true;
       _totalPages = total;
@@ -1258,8 +1262,7 @@ class _PdfReaderState extends State<PdfReader> {
                 color: Colors.black54,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.bookmark,
-                  color: Colors.amber, size: 20),
+              child: const Icon(Icons.bookmark, color: Colors.amber, size: 20),
             ),
           ),
         ),
@@ -1364,8 +1367,7 @@ class _PdfReaderState extends State<PdfReader> {
               icon: const Icon(Icons.refresh),
               label: const Text('Reintentar'),
             ),
-            if (theme.brightness == Brightness.dark)
-              const SizedBox.shrink(),
+            if (theme.brightness == Brightness.dark) const SizedBox.shrink(),
           ],
         ),
       ),
@@ -1393,9 +1395,8 @@ class _PdfReaderState extends State<PdfReader> {
             widget.title,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                color: theme.brightness == Brightness.dark
-                    ? Colors.white
-                    : null),
+                color:
+                    theme.brightness == Brightness.dark ? Colors.white : null),
           ),
           actions: [
             IconButton(
@@ -1411,22 +1412,18 @@ class _PdfReaderState extends State<PdfReader> {
                 bookmarks.isEmpty ? Icons.bookmark_border : Icons.bookmark,
                 color: bookmarks.isEmpty ? null : Colors.amber,
               ),
-              onPressed: _viewerReady && _totalPages > 0
-                  ? _toggleBookmark
-                  : null,
+              onPressed:
+                  _viewerReady && _totalPages > 0 ? _toggleBookmark : null,
             ),
             IconButton(
               tooltip: 'Añadir nota a esta página (N)',
               icon: const Icon(Icons.sticky_note_2_outlined),
-              onPressed: _viewerReady && _totalPages > 0
-                  ? _addPageNote
-                  : null,
+              onPressed: _viewerReady && _totalPages > 0 ? _addPageNote : null,
             ),
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',
               icon: const Icon(Icons.bookmarks_outlined),
-              color: _showAnnotationsPanel &&
-                      isWideAnnotationsLayout(context)
+              color: _showAnnotationsPanel && isWideAnnotationsLayout(context)
                   ? theme.colorScheme.primary
                   : null,
               onPressed: _toggleAnnotationsPanel,
@@ -1491,62 +1488,68 @@ class _PdfReaderState extends State<PdfReader> {
                             Expanded(
                               child: Stack(
                                 children: [
-                            Positioned.fill(
-                              child: ColoredBox(
-                                color: const Color(0xFF2A2A2E),
-                                child: PdfViewer.file(
-                                  _path,
-                                  key: ValueKey(_reloadTick),
-                                  controller: _controller,
-                                  initialPageNumber: _initialPage,
-                                  params: PdfViewerParams(
-                                    backgroundColor: const Color(0xFF2A2A2E),
-                                    layoutStrategy: _layoutStrategy,
-                                    paging: _paging,
-                                    panEnabled: true,
-                                    scaleEnabled: true,
-                                    enableKeyboardNavigation: false,
-                                    textSelectionParams: _textSelectionParams,
-                                    pagePaintCallbacks: _pagePaintCallbacks,
-                                    matchTextColor:
-                                        Colors.yellow.withOpacity(0.35),
-                                    activeMatchTextColor:
-                                        Colors.orange.withOpacity(0.5),
-                                    pageOverlaysBuilder: _buildPageOverlays,
-                                    customizeContextMenuItems:
-                                        _customizeContextMenuItems,
-                                    onViewerReady: _onViewerReady,
-                                    onPageChanged: _onPageChanged,
-                                    errorBannerBuilder: _buildErrorBanner,
+                                  Positioned.fill(
+                                    child: ColoredBox(
+                                      color: const Color(0xFF2A2A2E),
+                                      child: PdfViewer.file(
+                                        _path,
+                                        key: ValueKey(_reloadTick),
+                                        controller: _controller,
+                                        initialPageNumber: _initialPage,
+                                        params: PdfViewerParams(
+                                          backgroundColor:
+                                              const Color(0xFF2A2A2E),
+                                          layoutStrategy: _layoutStrategy,
+                                          paging: _paging,
+                                          panEnabled: true,
+                                          scaleEnabled: true,
+                                          enableKeyboardNavigation: false,
+                                          textSelectionParams:
+                                              _textSelectionParams,
+                                          pagePaintCallbacks:
+                                              _pagePaintCallbacks,
+                                          matchTextColor:
+                                              Colors.yellow.withOpacity(0.35),
+                                          activeMatchTextColor:
+                                              Colors.orange.withOpacity(0.5),
+                                          pageOverlaysBuilder:
+                                              _buildPageOverlays,
+                                          customizeContextMenuItems:
+                                              _customizeContextMenuItems,
+                                          onViewerReady: _onViewerReady,
+                                          onPageChanged: _onPageChanged,
+                                          errorBannerBuilder: _buildErrorBanner,
+                                        ),
+                                      ),
+                                    ),
                                   ),
-                                ),
-                              ),
-                            ),
-                            Positioned.fill(
-                              child: Listener(
-                                behavior: HitTestBehavior.translucent,
-                                onPointerSignal: _onViewerPointerSignal,
-                                child: const SizedBox.expand(),
-                              ),
-                            ),
-                            if (_viewerReady)
-                              Positioned(
-                                right: 12,
-                                bottom: _hasSelection ? 86 : 12,
-                                child: _buildZoomControls(theme),
-                              ),
-                            if (_hasSelection && _viewerReady && !_dialogOpen)
-                              Positioned(
-                                left: 12,
-                                right: 72,
-                                bottom: 16,
-                                child: Center(
-                                  child: SingleChildScrollView(
-                                    scrollDirection: Axis.horizontal,
-                                    child: _buildSelectionBar(theme),
+                                  Positioned.fill(
+                                    child: Listener(
+                                      behavior: HitTestBehavior.translucent,
+                                      onPointerSignal: _onViewerPointerSignal,
+                                      child: const SizedBox.expand(),
+                                    ),
                                   ),
-                                ),
-                              ),
+                                  if (_viewerReady)
+                                    Positioned(
+                                      right: 12,
+                                      bottom: _hasSelection ? 86 : 12,
+                                      child: _buildZoomControls(theme),
+                                    ),
+                                  if (_hasSelection &&
+                                      _viewerReady &&
+                                      !_dialogOpen)
+                                    Positioned(
+                                      left: 12,
+                                      right: 72,
+                                      bottom: 16,
+                                      child: Center(
+                                        child: SingleChildScrollView(
+                                          scrollDirection: Axis.horizontal,
+                                          child: _buildSelectionBar(theme),
+                                        ),
+                                      ),
+                                    ),
                                 ],
                               ),
                             ),
@@ -1623,16 +1626,14 @@ class _PdfReaderState extends State<PdfReader> {
           children: [
             IconButton(
               tooltip: 'Previous page (←)',
-              icon: Icon(
-                  _isRtl ? Icons.chevron_right : Icons.chevron_left),
+              icon: Icon(_isRtl ? Icons.chevron_right : Icons.chevron_left),
               onPressed: _page > 1 ? _previous : null,
             ),
             InkWell(
               borderRadius: BorderRadius.circular(6),
               onTap: _totalPages > 0 ? _showGoToPageDialog : null,
               child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 child: Text(
                   '$_page / ${_totalPages > 0 ? _totalPages : '…'}',
                   style: const TextStyle(fontWeight: FontWeight.w600),
@@ -1650,17 +1651,14 @@ class _PdfReaderState extends State<PdfReader> {
                 onChanged: _totalPages > 1
                     ? (value) => setState(() => _page = value.round())
                     : null,
-                onChangeEnd: _totalPages > 1
-                    ? (value) => _goTo(value.round())
-                    : null,
+                onChangeEnd:
+                    _totalPages > 1 ? (value) => _goTo(value.round()) : null,
               ),
             ),
             IconButton(
               tooltip: 'Next page (→)',
-              icon: Icon(
-                  _isRtl ? Icons.chevron_left : Icons.chevron_right),
-              onPressed:
-                  _totalPages > 0 && _page < _totalPages ? _next : null,
+              icon: Icon(_isRtl ? Icons.chevron_left : Icons.chevron_right),
+              onPressed: _totalPages > 0 && _page < _totalPages ? _next : null,
             ),
           ],
         ),

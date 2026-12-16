@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
+import 'package:jellybris/screens/annotations_search_screen.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
@@ -278,6 +279,16 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                     overflow: TextOverflow.ellipsis,
                     style: theme.textTheme.titleMedium
                         ?.copyWith(fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('annotationsSearchButton'),
+                  tooltip: 'Buscar anotaciones',
+                  icon: const Icon(Icons.search),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(
+                      builder: (_) => const AnnotationsSearchScreen(),
+                    ),
                   ),
                 ),
                 const AnnotationConflictsIconButton(),

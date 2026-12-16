@@ -1,4 +1,4 @@
-﻿// Comic reader for extracted CBZ/CBR (image folders).
+// Comic reader for extracted CBZ/CBR (image folders).
 // Desktop-friendly: keyboard navigation, mouse dragging, zoom, page slider,
 // optional background audio and per-page annotations (bookmarks, notes and
 // highlighted areas) persisted in Isar.
@@ -37,11 +37,13 @@ import 'package:window_manager/legacy.dart';
 class CbrCbzReader extends StatefulWidget {
   final String title;
   final String comicId;
+  final int? initialPage;
 
   const CbrCbzReader({
     super.key,
     required this.title,
     required this.comicId,
+    this.initialPage,
   });
 
   @override
@@ -100,7 +102,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     _lastAnnotationSyncGeneration =
         AnnotationSyncController.instance.syncGeneration;
     AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
-    unawaited(ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
+    unawaited(
+        ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
     _load();
     _loadDirection();
   }
@@ -176,8 +179,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           .cast<File>()
           .toList();
       final pages = files
-          .where(
-              (f) => _imageExtensions.contains(p.extension(f.path).toLowerCase()))
+          .where((f) =>
+              _imageExtensions.contains(p.extension(f.path).toLowerCase()))
           .toList();
       pages.sort((a, b) => compareNatural(
           p.relative(a.path, from: entry.folderPath).replaceAll('\\', '/'),
@@ -197,7 +200,10 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         formats: const {'cbz', 'cbr'},
       );
 
-      final initial = entry.pageNum.clamp(0, pages.length - 1);
+      final initial = (widget.initialPage != null && widget.initialPage! > 0
+              ? widget.initialPage! - 1
+              : entry.pageNum)
+          .clamp(0, pages.length - 1);
       if (!mounted) return;
       setState(() {
         _userId = userId;
@@ -380,7 +386,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         ShortcutHelpEntry(
             keys: '↓ / ↑ / RePág / AvPág / Espacio',
             action: 'Página siguiente / anterior'),
-        ShortcutHelpEntry(keys: 'Inicio / Fin', action: 'Primera / última página'),
+        ShortcutHelpEntry(
+            keys: 'Inicio / Fin', action: 'Primera / última página'),
         ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
         ShortcutHelpEntry(
             keys: '+ / - / 0', action: 'Acercar / alejar / ajustar página'),
@@ -441,7 +448,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       _isRtl ? _next() : _previous();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowRight || key == LogicalKeyboardKey.keyD) {
+    if (key == LogicalKeyboardKey.arrowRight ||
+        key == LogicalKeyboardKey.keyD) {
       _isRtl ? _previous() : _next();
       return KeyEventResult.handled;
     }
@@ -455,8 +463,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       _next();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.arrowUp ||
-        key == LogicalKeyboardKey.pageUp) {
+    if (key == LogicalKeyboardKey.arrowUp || key == LogicalKeyboardKey.pageUp) {
       _previous();
       return KeyEventResult.handled;
     }
@@ -479,8 +486,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       _zoomBy(0.8);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.digit0 ||
-        key == LogicalKeyboardKey.numpad0) {
+    if (key == LogicalKeyboardKey.digit0 || key == LogicalKeyboardKey.numpad0) {
       _resetZoom();
       return KeyEventResult.handled;
     }
@@ -835,8 +841,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           IconButton(
             tooltip: 'Anotaciones (${_annotations.length})',
             icon: const Icon(Icons.bookmarks_outlined),
-            color: _showAnnotationsPanel &&
-                    isWideAnnotationsLayout(context)
+            color: _showAnnotationsPanel && isWideAnnotationsLayout(context)
                 ? Theme.of(context).colorScheme.primary
                 : null,
             onPressed: _toggleAnnotationsPanel,
@@ -849,7 +854,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
             ),
           IconButton(
             tooltip: 'Read-along audio',
-            icon: Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
+            icon:
+                Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
             onPressed: _onAudioPickerPressed,
           ),
           const SizedBox(width: 6),
@@ -873,7 +879,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline, color: Colors.redAccent, size: 56),
+              const Icon(Icons.error_outline,
+                  color: Colors.redAccent, size: 56),
               const SizedBox(height: 12),
               Text(
                 _error!,
@@ -955,14 +962,14 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         PageView.builder(
           controller: _pageController,
           reverse: _isRtl,
-          physics: _annotatingArea ? const NeverScrollableScrollPhysics() : null,
+          physics:
+              _annotatingArea ? const NeverScrollableScrollPhysics() : null,
           itemCount: _pages.length,
           onPageChanged: _onPageChanged,
           itemBuilder: (context, index) {
             final active = index == _currentIndex;
             return InteractiveViewer(
-              transformationController:
-                  active ? _transformController : null,
+              transformationController: active ? _transformController : null,
               minScale: 1,
               maxScale: 4,
               panEnabled: active && !_annotatingArea && _scale > 1.01,
@@ -977,7 +984,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                       }
                     }
                   : null,
-              child: SizedBox.expand(child: _buildPageContent(index, vertical: false)),
+              child: SizedBox.expand(
+                  child: _buildPageContent(index, vertical: false)),
             );
           },
         ),
@@ -1204,7 +1212,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       ));
     }
 
-    final showSelection = _annotatingArea && (vertical || index == _currentIndex);
+    final showSelection =
+        _annotatingArea && (vertical || index == _currentIndex);
     final dragRect = showSelection ? _currentDragRect(imageRect) : null;
 
     return Stack(

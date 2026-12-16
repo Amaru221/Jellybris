@@ -17,6 +17,7 @@ import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
+import 'package:jellybris/screens/annotations_search_screen.dart';
 import 'package:jellybris/screens/reading_statistics_screen.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/update_service.dart';
@@ -223,6 +224,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _readingSyncCard(theme),
                     const SizedBox(height: 12),
                     _annotationConflictsCard(theme),
+                    const SizedBox(height: 12),
+                    _annotationSearchCard(theme),
                     const SizedBox(height: 24),
                     _sectionTitle('Appearance', theme),
                     Card(
@@ -877,6 +880,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
               const SizedBox(width: 2),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _annotationSearchCard(ThemeData theme) {
+    final compact = MediaQuery.sizeOf(context).width < 420;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('annotationSearchEntry'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const AnnotationsSearchScreen()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.search_rounded, color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Búsqueda global de anotaciones',
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: compact ? 14 : 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Busca notas, subrayados y marcadores de todos tus libros.',
+                      softWrap: true,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: compact ? 12 : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
               const Icon(Icons.chevron_right_rounded),
             ],
           ),

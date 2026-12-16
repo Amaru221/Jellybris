@@ -7,8 +7,11 @@
 // record until the server confirms the removal.
 
 import 'package:isar/isar.dart';
+import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/services/annotation_search.dart';
 import 'package:jellybris/utils/annotation_id.dart';
+import 'package:jellybris/utils/annotation_sync_status.dart';
 
 /// How a book query should order its annotations.
 enum AnnotationSort { createdAt, updatedAt, page }
@@ -71,6 +74,126 @@ class BookAnnotationRepository {
       }
     });
     return result;
+  }
+
+  /// Global offline search over all active annotations of [userId] with
+  /// filtering by text, type, color, format, date and sync status, sorting
+  /// and pagination (E7-T2).
+  Future<AnnotationSearchPage> searchAnnotations({
+    required String userId,
+    AnnotationSearchFilter filter = const AnnotationSearchFilter(),
+    int offset = 0,
+    int limit = 50,
+  }) async {
+    final safeLimit = limit <= 0 ? 50 : (limit > 200 ? 200 : limit);
+    final safeOffset = offset < 0 ? 0 : offset;
+    final stored = await _isar.bookAnnotations
+        .filter()
+        .userIdEqualTo(userId)
+        .and()
+        .deletedAtIsNull()
+        .findAll();
+    final entries = await _isar.entrys.where().findAll();
+    final titles = <String, String>{
+      for (final entry in entries)
+        if (entry.title.trim().isNotEmpty) entry.id: entry.title,
+    };
+
+    final query = filter.query.trim().toLowerCase();
+    final from = filter.updatedFrom?.toUtc();
+    final before = filter.updatedBefore?.toUtc();
+    final filtered = stored.where((annotation) {
+      if (filter.kind != null && annotation.kind != filter.kind) return false;
+      if (filter.color != null && annotation.color != filter.color) {
+        return false;
+      }
+      if (filter.format != null &&
+          annotation.format.toLowerCase() != filter.format!.toLowerCase()) {
+        return false;
+      }
+      if (from != null && annotation.updatedAt.toUtc().isBefore(from)) {
+        return false;
+      }
+      if (before != null && !annotation.updatedAt.toUtc().isBefore(before)) {
+        return false;
+      }
+      if (filter.syncStatus != null &&
+          annotationSyncStatus(annotation) != filter.syncStatus) {
+        return false;
+      }
+      if (query.isNotEmpty) {
+        final note = annotation.note.toLowerCase();
+        final selected = annotation.selectedText.toLowerCase();
+        final title = (titles[annotation.itemId] ?? '').toLowerCase();
+        if (!note.contains(query) &&
+            !selected.contains(query) &&
+            !title.contains(query)) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+
+    final sort = filter.sort;
+    filtered.sort((a, b) {
+      int compare;
+      switch (sort) {
+        case AnnotationGlobalSort.updatedNewest:
+          compare = b.updatedAt.compareTo(a.updatedAt);
+          break;
+        case AnnotationGlobalSort.updatedOldest:
+          compare = a.updatedAt.compareTo(b.updatedAt);
+          break;
+        case AnnotationGlobalSort.createdNewest:
+          compare = b.createdAt.compareTo(a.createdAt);
+          break;
+        case AnnotationGlobalSort.createdOldest:
+          compare = a.createdAt.compareTo(b.createdAt);
+          break;
+        case AnnotationGlobalSort.bookTitle:
+          compare = (titles[a.itemId] ?? a.itemId)
+              .toLowerCase()
+              .compareTo((titles[b.itemId] ?? b.itemId).toLowerCase());
+          break;
+        case AnnotationGlobalSort.page:
+          compare = a.page.compareTo(b.page);
+          break;
+      }
+      if (compare != 0) return compare;
+      final updated = b.updatedAt.compareTo(a.updatedAt);
+      if (updated != 0) return updated;
+      return a.id.compareTo(b.id);
+    });
+
+    final total = filtered.length;
+    if (safeOffset >= total) {
+      return AnnotationSearchPage(
+        items: const [],
+        total: total,
+        offset: safeOffset,
+        limit: safeLimit,
+        hasMore: false,
+        titles: titles,
+      );
+    }
+    final end = safeOffset + safeLimit;
+    final items = filtered.sublist(
+      safeOffset,
+      end > total ? total : end,
+    );
+    final pageTitles = <String, String>{
+      for (final annotation in items)
+        if (titles[annotation.itemId] != null)
+          annotation.itemId: titles[annotation.itemId]!,
+    };
+    return AnnotationSearchPage(
+      items: items,
+      total: total,
+      offset: safeOffset,
+      limit: safeLimit,
+      hasMore: safeOffset + items.length < total,
+      titles: pageTitles,
+    );
   }
 
   /// Watches the annotations of a book, re-emitting after every Isar write.

@@ -1,4 +1,4 @@
-﻿// EPUB reader using the vendored jellybook_epub_view package. Used on Linux
+// EPUB reader using the vendored jellybook_epub_view package. Used on Linux
 // (D-10) and as fallback when the WebView/Epub.js reader is unavailable.
 //
 // Local annotations (bookmarks, notes and selected-text highlights) are
@@ -44,8 +44,14 @@ import 'package:window_manager/legacy.dart';
 class LegacyEpubReader extends StatefulWidget {
   final String title;
   final String comicId;
+  final String? initialCfi;
 
-  const LegacyEpubReader({super.key, required this.title, required this.comicId});
+  const LegacyEpubReader({
+    super.key,
+    required this.title,
+    required this.comicId,
+    this.initialCfi,
+  });
 
   @override
   State<LegacyEpubReader> createState() => _LegacyEpubReaderState();
@@ -77,7 +83,8 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     _lastAnnotationSyncGeneration =
         AnnotationSyncController.instance.syncGeneration;
     AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
-    unawaited(ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
+    unawaited(
+        ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
     _init();
   }
 
@@ -120,7 +127,8 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     try {
       final isar = Isar.getInstance();
       if (isar == null) throw 'The local database is not available.';
-      final entry = await isar.entrys.where().idEqualTo(widget.comicId).findFirst();
+      final entry =
+          await isar.entrys.where().idEqualTo(widget.comicId).findFirst();
       if (entry == null) throw 'This book is not in the local database.';
       final path = entry.filePath;
       if (path.isEmpty || !await File(path).exists()) {
@@ -178,10 +186,12 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     super.dispose();
   }
 
-  Future<void> _updateChapter(String? epubCfi, {double? progressPercent}) async {
+  Future<void> _updateChapter(String? epubCfi,
+      {double? progressPercent}) async {
     if (epubCfi == null || epubCfi.isEmpty || epubCfi == 'error') return;
     final isar = Isar.getInstance();
-    final entry = await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
+    final entry =
+        await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
     if (entry == null) return;
     await isar!.writeTxn(() async {
       entry.epubCfi = epubCfi;
@@ -203,8 +213,11 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
 
   Future<void> _goToSavedChapter(EpubController controller) async {
     final isar = Isar.getInstance();
-    final entry = await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
-    final cfi = entry?.epubCfi ?? '';
+    final entry =
+        await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
+    final cfi = (widget.initialCfi?.trim().isNotEmpty ?? false)
+        ? widget.initialCfi!.trim()
+        : (entry?.epubCfi ?? '');
     if (cfi.isNotEmpty) {
       try {
         controller.gotoEpubCfi(cfi);
@@ -494,7 +507,8 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
       entries: const [
         ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
         ShortcutHelpEntry(keys: 'B', action: 'Añadir / quitar marcador'),
-        ShortcutHelpEntry(keys: 'N', action: 'Añadir nota en la posición actual'),
+        ShortcutHelpEntry(
+            keys: 'N', action: 'Añadir nota en la posición actual'),
         ShortcutHelpEntry(
             keys: '[ / ]', action: 'Anotación anterior / siguiente'),
         ShortcutHelpEntry(keys: 'Escape', action: 'Cerrar panel o selección'),
@@ -569,8 +583,8 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                       decoration: BoxDecoration(
                         color: Color(color),
                         shape: BoxShape.circle,
-                        border: Border.all(
-                            color: theme.colorScheme.outlineVariant),
+                        border:
+                            Border.all(color: theme.colorScheme.outlineVariant),
                       ),
                     ),
                   ),
@@ -709,9 +723,11 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline, color: Colors.redAccent, size: 56),
+                const Icon(Icons.error_outline,
+                    color: Colors.redAccent, size: 56),
                 const SizedBox(height: 12),
-                Text(_error ?? 'Could not open this EPUB.', textAlign: TextAlign.center),
+                Text(_error ?? 'Could not open this EPUB.',
+                    textAlign: TextAlign.center),
                 const SizedBox(height: 18),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(),
@@ -780,8 +796,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',
               icon: const Icon(Icons.bookmarks_outlined),
-              color: _showAnnotationsPanel &&
-                      isWideAnnotationsLayout(context)
+              color: _showAnnotationsPanel && isWideAnnotationsLayout(context)
                   ? Theme.of(context).colorScheme.primary
                   : null,
               onPressed: _toggleAnnotationsPanel,
@@ -799,7 +814,8 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
               ),
             IconButton(
               tooltip: 'Read-along audio',
-              icon: Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
+              icon: Icon(
+                  _audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
               onPressed: _onAudioPickerPressed,
             ),
             const SizedBox(width: 6),
@@ -832,104 +848,119 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
         body: ColoredBox(
           color: readerBackground,
           child: Row(
-          children: [
-            Expanded(
-              child: Stack(
-          children: [
-            Column(
-              children: [
-                if (_audioPath.isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                    child: AudioPlayerWidget(
-                      audioPath: _audioPath,
-                      isPlaying: false,
-                      progress: 0,
-                      onAudioPickerPressed: _onAudioPickerPressed,
-                    ),
-                  ),
-                Expanded(
-                  child: Center(
-                    child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 800),
-                      child: SelectionArea(
-                        onSelectionChanged: _onSelectionChanged,
-                        child: EpubView(
-                          (url) {
-                            logger.d('External link pressed: $url');
-                            final uri = Uri.tryParse(url);
-                            if (uri != null) {
-                              launchUrl(uri, mode: LaunchMode.externalApplication);
-                            }
-                          },
-                          controller: _epubController!,
-                          builders: EpubViewBuilders<DefaultBuilderOptions>(
-                            options: DefaultBuilderOptions(
-                              textStyle: TextStyle(
-                                height: 1.25,
-                                fontSize: 16,
-                                color: readerForeground,
-                                fontFamily: _fontOption.previewFamily,
-                                fontFamilyFallback: _fontOption.isBookDefault
-                                    ? null
-                                    : _fontOption.fallbackFamilies,
+            children: [
+              Expanded(
+                child: Stack(
+                  children: [
+                    Column(
+                      children: [
+                        if (_audioPath.isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 16, vertical: 4),
+                            child: AudioPlayerWidget(
+                              audioPath: _audioPath,
+                              isPlaying: false,
+                              progress: 0,
+                              onAudioPickerPressed: _onAudioPickerPressed,
+                            ),
+                          ),
+                        Expanded(
+                          child: Center(
+                            child: ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 800),
+                              child: SelectionArea(
+                                onSelectionChanged: _onSelectionChanged,
+                                child: EpubView(
+                                  (url) {
+                                    logger.d('External link pressed: $url');
+                                    final uri = Uri.tryParse(url);
+                                    if (uri != null) {
+                                      launchUrl(uri,
+                                          mode: LaunchMode.externalApplication);
+                                    }
+                                  },
+                                  controller: _epubController!,
+                                  builders:
+                                      EpubViewBuilders<DefaultBuilderOptions>(
+                                    options: DefaultBuilderOptions(
+                                      textStyle: TextStyle(
+                                        height: 1.25,
+                                        fontSize: 16,
+                                        color: readerForeground,
+                                        fontFamily: _fontOption.previewFamily,
+                                        fontFamilyFallback:
+                                            _fontOption.isBookDefault
+                                                ? null
+                                                : _fontOption.fallbackFamilies,
+                                      ),
+                                    ),
+                                  ),
+                                  onDocumentLoaded: (document) {
+                                    logger.d(
+                                        'Document loaded: ${document.Title}');
+                                    Future.delayed(
+                                        const Duration(milliseconds: 700), () {
+                                      if (mounted)
+                                        _goToSavedChapter(_epubController!);
+                                    });
+                                  },
+                                  onChapterChanged: (chapter) {
+                                    final cfi =
+                                        _epubController!.generateEpubCfi();
+                                    final label = chapter?.chapter?.Title
+                                            ?.replaceAll('\n', ' ')
+                                            .trim() ??
+                                        '';
+                                    final totalChapters = _epubController
+                                            ?.tableOfContents()
+                                            .length ??
+                                        0;
+                                    final progress = computeLegacyEpubProgress(
+                                      chapterNumber:
+                                          chapter?.chapterNumber ?? 0,
+                                      chapterProgressPercent:
+                                          chapter?.progress ?? 0,
+                                      totalChapters: totalChapters,
+                                    );
+                                    if (cfi != null &&
+                                        cfi.isNotEmpty &&
+                                        cfi != 'error') {
+                                      _currentCfi = cfi;
+                                      _updateChapter(cfi,
+                                          progressPercent: progress * 100);
+                                    }
+                                    if (mounted) {
+                                      setState(() {
+                                        if (label.isNotEmpty)
+                                          _chapterLabel = label;
+                                        _progress = progress;
+                                      });
+                                    }
+                                  },
+                                ),
                               ),
                             ),
                           ),
-                          onDocumentLoaded: (document) {
-                            logger.d('Document loaded: ${document.Title}');
-                            Future.delayed(const Duration(milliseconds: 700), () {
-                              if (mounted) _goToSavedChapter(_epubController!);
-                            });
-                          },
-                          onChapterChanged: (chapter) {
-                            final cfi = _epubController!.generateEpubCfi();
-                            final label = chapter?.chapter?.Title
-                                    ?.replaceAll('\n', ' ')
-                                    .trim() ??
-                                '';
-                            final totalChapters =
-                                _epubController?.tableOfContents().length ?? 0;
-                            final progress = computeLegacyEpubProgress(
-                              chapterNumber: chapter?.chapterNumber ?? 0,
-                              chapterProgressPercent: chapter?.progress ?? 0,
-                              totalChapters: totalChapters,
-                            );
-                            if (cfi != null && cfi.isNotEmpty && cfi != 'error') {
-                              _currentCfi = cfi;
-                              _updateChapter(cfi,
-                                  progressPercent: progress * 100);
-                            }
-                            if (mounted) {
-                              setState(() {
-                                if (label.isNotEmpty) _chapterLabel = label;
-                                _progress = progress;
-                              });
-                            }
-                          },
                         ),
-                      ),
+                      ],
                     ),
-                  ),
+                    if (_selectedText != null)
+                      Positioned(
+                        left: 12,
+                        right: 12,
+                        bottom: 16,
+                        child: Center(child: _buildSelectionBar(context)),
+                      ),
+                  ],
                 ),
-              ],
-            ),
-            if (_selectedText != null)
-              Positioned(
-                left: 12,
-                right: 12,
-                bottom: 16,
-                child: Center(child: _buildSelectionBar(context)),
               ),
-          ],
-        ),
-            ),
-            if (_showAnnotationsPanel &&
-                isWideAnnotationsLayout(context)) ...[
-              const VerticalDivider(width: 1),
-              SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
+              if (_showAnnotationsPanel &&
+                  isWideAnnotationsLayout(context)) ...[
+                const VerticalDivider(width: 1),
+                SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
+              ],
             ],
-          ],
           ),
         ),
       ),

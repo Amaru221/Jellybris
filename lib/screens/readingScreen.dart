@@ -1,4 +1,4 @@
-﻿// Routes a downloaded entry to the correct reader (PDF, comic, EPUB, audio).
+// Routes a downloaded entry to the correct reader (PDF, comic, EPUB, audio).
 
 import 'dart:io';
 
@@ -17,8 +17,16 @@ import 'package:jellybris/variables.dart';
 class ReadingScreen extends StatefulWidget {
   final String title;
   final String comicId;
+  final int? initialPage;
+  final String? initialCfi;
 
-  const ReadingScreen({super.key, required this.title, required this.comicId});
+  const ReadingScreen({
+    super.key,
+    required this.title,
+    required this.comicId,
+    this.initialPage,
+    this.initialCfi,
+  });
 
   @override
   State<ReadingScreen> createState() => _ReadingScreenState();
@@ -82,12 +90,14 @@ class _ReadingScreenState extends State<ReadingScreen> {
     if (_started) return;
     _started = true;
     final isar = Isar.getInstance();
-    final entry = await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
+    final entry =
+        await isar?.entrys.where().idEqualTo(widget.comicId).findFirst();
     if (!mounted) return;
 
     if (entry == null) {
       _showError(
-        AppLocalizations.of(context)?.unknownError ?? 'An unknown error has occurred.',
+        AppLocalizations.of(context)?.unknownError ??
+            'An unknown error has occurred.',
       );
       return;
     }
@@ -114,14 +124,26 @@ class _ReadingScreenState extends State<ReadingScreen> {
     logger.i('Opening "${entry.title}" with extension "$ext"');
     Widget? reader;
     if (ext == 'pdf') {
-      reader = PdfReader(comicId: widget.comicId, title: widget.title);
+      reader = PdfReader(
+        comicId: widget.comicId,
+        title: widget.title,
+        initialPage: widget.initialPage,
+      );
     } else if (_comicExtensions.contains(ext)) {
-      reader = CbrCbzReader(comicId: widget.comicId, title: widget.title);
+      reader = CbrCbzReader(
+        comicId: widget.comicId,
+        title: widget.title,
+        initialPage: widget.initialPage,
+      );
     } else if (ext == 'epub') {
-      reader = EpubReader(comicId: widget.comicId, title: widget.title);
+      reader = EpubReader(
+        comicId: widget.comicId,
+        title: widget.title,
+        initialCfi: widget.initialCfi,
+      );
     } else if (_audioExtensions.contains(ext)) {
-      reader = AudioBookReader(
-          audioBookId: widget.comicId, title: widget.title);
+      reader =
+          AudioBookReader(audioBookId: widget.comicId, title: widget.title);
     }
 
     if (reader == null) {
