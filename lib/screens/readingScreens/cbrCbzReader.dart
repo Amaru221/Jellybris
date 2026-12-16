@@ -21,6 +21,7 @@ import 'package:jellybris/utils/annotation_rect_utils.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
+import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
@@ -39,13 +40,6 @@ class CbrCbzReader extends StatefulWidget {
   State<CbrCbzReader> createState() => _CbrCbzReaderState();
 }
 
-class _AnnotationDraft {
-  final int color;
-  final String note;
-
-  const _AnnotationDraft(this.color, this.note);
-}
-
 class _CbrCbzReaderState extends State<CbrCbzReader> {
   static const _imageExtensions = {
     '.jpg',
@@ -57,13 +51,6 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     '.tif',
     '.tiff',
   };
-
-  static const List<int> _annotationColors = [
-    0xFFFFEB3B, // yellow
-    0xFFA5D6A7, // green
-    0xFF90CAF9, // blue
-    0xFFF48FB1, // pink
-  ];
 
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
 
@@ -462,7 +449,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       format: _annotationFormat,
       page: page,
       note: draft.note,
-      color: _annotationColors.first,
+      color: kAnnotationColors.first,
       createdAt: now,
       updatedAt: now,
       dirty: true,
@@ -534,108 +521,59 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     setState(() => _annotatingArea = false);
   }
 
-  Future<_AnnotationDraft?> _showAnnotationDraftDialog({
+  Future<AnnotationDraft?> _showAnnotationDraftDialog({
     required String title,
     bool showColors = true,
     bool requireNote = false,
+    int initialColor = 0xFFFFEB3B,
+    String initialNote = '',
   }) async {
     if (_dialogOpen) return null;
     _dialogOpen = true;
     try {
-      var selectedColor = _annotationColors.first;
-      final noteController = TextEditingController();
-      final result = await showDialog<_AnnotationDraft>(
-        context: context,
-        builder: (dialogContext) => StatefulBuilder(
-          builder: (context, setDialogState) {
-            final canSave =
-                !requireNote || noteController.text.trim().isNotEmpty;
-            return AlertDialog(
-              title: Text(title),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (showColors) ...[
-                      const Text('Color',
-                          style: TextStyle(fontWeight: FontWeight.w600)),
-                      const SizedBox(height: 8),
-                      Row(
-                        children: [
-                          for (final color in _annotationColors)
-                            Padding(
-                              padding: const EdgeInsets.only(right: 10),
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: () => setDialogState(
-                                    () => selectedColor = color),
-                                child: Container(
-                                  width: 32,
-                                  height: 32,
-                                  decoration: BoxDecoration(
-                                    color: Color(color),
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: selectedColor == color
-                                          ? Theme.of(context)
-                                              .colorScheme
-                                              .primary
-                                          : Colors.transparent,
-                                      width: 3,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                      const SizedBox(height: 14),
-                    ],
-                    TextField(
-                      controller: noteController,
-                      autofocus: true,
-                      maxLines: 4,
-                      onChanged: (_) => setDialogState(() {}),
-                      decoration: InputDecoration(
-                        labelText: requireNote ? 'Nota' : 'Nota (opcional)',
-                        border: const OutlineInputBorder(),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(dialogContext).pop(),
-                  child: const Text('Cancelar'),
-                ),
-                FilledButton(
-                  onPressed: canSave
-                      ? () => Navigator.of(dialogContext).pop(
-                            _AnnotationDraft(
-                                selectedColor, noteController.text.trim()),
-                          )
-                      : null,
-                  child: const Text('Guardar'),
-                ),
-              ],
-            );
-          },
-        ),
+      return await showAnnotationEditorDialog(
+        context,
+        title: title,
+        initialColor: initialColor,
+        initialNote: initialNote,
+        showColors: showColors,
+        requireNote: requireNote,
       );
-      noteController.dispose();
-      return result;
     } finally {
       _dialogOpen = false;
     }
+  }
+
+  Future<void> _editAnnotation(BookAnnotation annotation) async {
+    final draft = await _showAnnotationDraftDialog(
+      title: 'Editar anotación',
+      showColors: annotation.kind != AnnotationKind.bookmark,
+      requireNote:
+          annotation.kind == AnnotationKind.note && annotation.rects.isEmpty,
+      initialColor: annotation.color,
+      initialNote: annotation.note,
+    );
+    if (draft == null || !mounted) return;
+    annotation
+      ..color = draft.color
+      ..note = draft.note;
+    if (annotation.kind != AnnotationKind.bookmark) {
+      if (annotation.rects.isNotEmpty) {
+        annotation.kind =
+            draft.note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note;
+      } else if (annotation.kind != AnnotationKind.note) {
+        annotation.kind =
+            draft.note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note;
+      }
+    }
+    await _saveAnnotation(annotation);
   }
 
   Future<void> _showAnnotationDetails(BookAnnotation annotation) async {
     if (_dialogOpen) return;
     _dialogOpen = true;
     try {
-      final delete = await showDialog<bool>(
+      final action = await showDialog<String>(
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text(_annotationKindLabel(annotation)),
@@ -660,18 +598,29 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           ),
           actions: [
             TextButton.icon(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              key: const Key('annotationEditButton'),
+              onPressed: () => Navigator.of(dialogContext).pop('edit'),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Editar'),
+            ),
+            TextButton.icon(
+              key: const Key('annotationDeleteButton'),
+              onPressed: () => Navigator.of(dialogContext).pop('delete'),
               icon: const Icon(Icons.delete_outline),
               label: const Text('Eliminar'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
+              onPressed: () => Navigator.of(dialogContext).pop('close'),
               child: const Text('Cerrar'),
             ),
           ],
         ),
       );
-      if (delete == true && mounted) {
+      if (!mounted) return;
+      if (action == 'edit') {
+        _dialogOpen = false;
+        await _editAnnotation(annotation);
+      } else if (action == 'delete') {
         await _deleteAnnotation(annotation);
       }
     } finally {
@@ -1242,11 +1191,22 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                                   style: const TextStyle(color: Colors.white70),
                                 )
                               : null,
-                          trailing: IconButton(
-                            tooltip: 'Eliminar',
-                            icon: const Icon(Icons.delete_outline,
-                                color: Colors.white70),
-                            onPressed: () => _deleteAnnotation(annotation),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Editar',
+                                icon: const Icon(Icons.edit_outlined,
+                                    color: Colors.white70),
+                                onPressed: () => _editAnnotation(annotation),
+                              ),
+                              IconButton(
+                                tooltip: 'Eliminar',
+                                icon: const Icon(Icons.delete_outline,
+                                    color: Colors.white70),
+                                onPressed: () => _deleteAnnotation(annotation),
+                              ),
+                            ],
                           ),
                           onTap: () {
                             Navigator.of(context).pop();

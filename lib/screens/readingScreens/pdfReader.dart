@@ -21,6 +21,7 @@ import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/pdf_annotation_utils.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
+import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
@@ -35,21 +36,8 @@ class PdfReader extends StatefulWidget {
   State<PdfReader> createState() => _PdfReaderState();
 }
 
-class _AnnotationDraft {
-  final int color;
-  final String note;
-
-  const _AnnotationDraft(this.color, this.note);
-}
-
 class _PdfReaderState extends State<PdfReader> {
-  static const List<int> _annotationColors = [
-    0xFFFFEB3B, // yellow
-    0xFFA5D6A7, // green
-    0xFF90CAF9, // blue
-    0xFFF48FB1, // pink
-  ];
-
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   final PdfViewerController _controller = PdfViewerController();
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
@@ -471,6 +459,27 @@ class _PdfReaderState extends State<PdfReader> {
         '${random.toRadixString(16)}';
   }
 
+  String _annotationKindLabel(BookAnnotation annotation) {
+    switch (annotation.kind) {
+      case AnnotationKind.bookmark:
+        return 'Marcador';
+      case AnnotationKind.note:
+        return annotation.rects.isNotEmpty ? 'Nota' : 'Nota';
+      case AnnotationKind.highlight:
+        return annotation.rects.isNotEmpty ? 'Subrayado' : 'Resaltado';
+    }
+  }
+
+  IconData _annotationIcon(BookAnnotation annotation) {
+    if (annotation.kind == AnnotationKind.bookmark) return Icons.bookmark;
+    if (annotation.kind == AnnotationKind.note) {
+      return annotation.rects.isNotEmpty
+          ? Icons.edit_note
+          : Icons.sticky_note_2_outlined;
+    }
+    return annotation.rects.isNotEmpty ? Icons.border_color : Icons.highlight;
+  }
+
   void _customizeContextMenuItems(
     PdfViewerContextMenuBuilderParams params,
     List<ContextMenuButtonItem> items,
@@ -483,14 +492,64 @@ class _PdfReaderState extends State<PdfReader> {
       label: 'Resaltar o añadir nota',
       onPressed: () {
         params.dismissContextMenu();
-        unawaited(_createAnnotationFromSelection(params.textSelectionDelegate));
+        unawaited(_createAnnotationFromSelection(
+          params.textSelectionDelegate,
+          withNote: true,
+        ));
       },
     ));
   }
 
+  Future<void> _toggleBookmark() async {
+    if (_totalPages <= 0) return;
+    final page = _page;
+    final existing = _annotations
+        .where((a) => a.page == page && a.kind == AnnotationKind.bookmark)
+        .toList();
+    final repository = _repository;
+    if (existing.isNotEmpty) {
+      if (repository != null) {
+        for (final annotation in existing) {
+          await repository.softDelete(annotation.id);
+        }
+      }
+      if (!mounted) return;
+      setState(() {
+        final ids = existing.map((a) => a.id).toSet();
+        _annotations.removeWhere((a) => ids.contains(a.id));
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Marcador eliminado de la página $page')),
+      );
+      return;
+    }
+    if (repository == null) return;
+    final now = DateTime.now().toUtc();
+    final annotation = BookAnnotation(
+      id: _newAnnotationId(),
+      itemId: widget.comicId,
+      userId: _userId,
+      kind: AnnotationKind.bookmark,
+      format: 'pdf',
+      page: page,
+      color: 0xFFFFC107,
+      createdAt: now,
+      updatedAt: now,
+      dirty: true,
+    );
+    await repository.save(annotation);
+    if (!mounted) return;
+    setState(() => _annotations.add(annotation));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Marcador añadido en la página $page')),
+    );
+  }
+
   Future<void> _createAnnotationFromSelection(
-    PdfTextSelectionDelegate delegate,
-  ) async {
+    PdfTextSelectionDelegate delegate, {
+    int? colorOverride,
+    bool withNote = true,
+  }) async {
     if (_dialogOpen || !_viewerReady) return;
     _dialogOpen = true;
     try {
@@ -500,12 +559,20 @@ class _PdfReaderState extends State<PdfReader> {
       if (selectedText.isEmpty) {
         selectedText = ranges.map((r) => r.text.trim()).join(' ').trim();
       }
-      if (!mounted) return;
-      final draft = await _showNewAnnotationDialog(selectedText);
-      if (!mounted) return;
-      if (draft == null) {
-        await delegate.clearTextSelection();
-        return;
+      var selectedColor = colorOverride ?? kAnnotationColors.first;
+      var note = '';
+      if (withNote) {
+        if (!mounted) return;
+        final draft = await showAnnotationEditorDialog(
+          context,
+          title: 'Nueva anotación',
+          initialColor: selectedColor,
+          previewText: selectedText,
+        );
+        if (!mounted) return;
+        if (draft == null) return;
+        selectedColor = draft.color;
+        note = draft.note;
       }
 
       final repository = _repository;
@@ -542,16 +609,14 @@ class _PdfReaderState extends State<PdfReader> {
           id: _newAnnotationId(),
           itemId: widget.comicId,
           userId: _userId,
-          kind: draft.note.isEmpty
-              ? AnnotationKind.highlight
-              : AnnotationKind.note,
+          kind: note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note,
           format: 'pdf',
           page: pageNumber,
           rects: rects,
           selectedText:
               pieces.isEmpty ? selectedText : pieces.join(' ').trim(),
-          note: draft.note,
-          color: draft.color,
+          note: note,
+          color: selectedColor,
           createdAt: now,
           updatedAt: now,
           dirty: true,
@@ -571,115 +636,62 @@ class _PdfReaderState extends State<PdfReader> {
     }
   }
 
-  Future<_AnnotationDraft?> _showNewAnnotationDialog(
-      String selectedText) async {
-    var selectedColor = _annotationColors.first;
-    final noteController = TextEditingController();
-    final result = await showDialog<_AnnotationDraft>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Nueva anotación'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (selectedText.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest
-                          .withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '«${selectedText.length > 400 ? '${selectedText.substring(0, 400)}…' : selectedText}»',
-                      maxLines: 6,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontStyle: FontStyle.italic),
-                    ),
-                  ),
-                const SizedBox(height: 14),
-                const Text('Color',
-                    style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (final color in _annotationColors)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 10),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () =>
-                              setDialogState(() => selectedColor = color),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: Color(color),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selectedColor == color
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Colors.transparent,
-                                width: 3,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: noteController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Nota (opcional)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(
-                _AnnotationDraft(selectedColor, noteController.text.trim()),
-              ),
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    noteController.dispose();
-    return result;
+  Future<void> _editAnnotation(BookAnnotation annotation) async {
+    if (_dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      final draft = await showAnnotationEditorDialog(
+        context,
+        title: 'Editar anotación',
+        initialColor: annotation.color,
+        initialNote: annotation.note,
+        showColors: annotation.kind != AnnotationKind.bookmark,
+        requireNote: annotation.kind == AnnotationKind.note &&
+            annotation.rects.isEmpty,
+        previewText: annotation.selectedText,
+      );
+      if (draft == null || !mounted) return;
+      annotation
+        ..color = draft.color
+        ..note = draft.note;
+      if (annotation.kind != AnnotationKind.bookmark) {
+        if (annotation.rects.isNotEmpty) {
+          annotation.kind = draft.note.isEmpty
+              ? AnnotationKind.highlight
+              : AnnotationKind.note;
+        } else if (annotation.kind != AnnotationKind.note) {
+          annotation.kind = draft.note.isEmpty
+              ? AnnotationKind.highlight
+              : AnnotationKind.note;
+        }
+      }
+      final repository = _repository;
+      if (repository == null) return;
+      await repository.save(annotation);
+      if (!mounted) return;
+      setState(() {});
+    } catch (e) {
+      logger.w('Could not edit PDF annotation: $e');
+    } finally {
+      _dialogOpen = false;
+    }
   }
 
   Future<void> _showAnnotationDetails(BookAnnotation annotation) async {
     if (_dialogOpen) return;
     _dialogOpen = true;
     try {
-      final delete = await showDialog<bool>(
+      final action = await showDialog<String>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          title: Text(annotation.kind == AnnotationKind.note
-              ? 'Nota'
-              : 'Subrayado'),
+          title: Text(_annotationKindLabel(annotation)),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                Text('Página ${annotation.page}'),
+                const SizedBox(height: 8),
                 if (annotation.selectedText.isNotEmpty) ...[
                   Text(
                     '«${annotation.selectedText}»',
@@ -690,25 +702,40 @@ class _PdfReaderState extends State<PdfReader> {
                 if (annotation.note.isNotEmpty)
                   Text(annotation.note)
                 else
-                  const Text('Sin nota.',
-                      style: TextStyle(color: Colors.grey)),
+                  Text(
+                    annotation.kind == AnnotationKind.bookmark
+                        ? 'Marcador en esta página.'
+                        : 'Sin nota.',
+                    style: const TextStyle(color: Colors.grey),
+                  ),
               ],
             ),
           ),
           actions: [
             TextButton.icon(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
+              key: const Key('annotationEditButton'),
+              onPressed: () => Navigator.of(dialogContext).pop('edit'),
+              icon: const Icon(Icons.edit_outlined),
+              label: const Text('Editar'),
+            ),
+            TextButton.icon(
+              key: const Key('annotationDeleteButton'),
+              onPressed: () => Navigator.of(dialogContext).pop('delete'),
               icon: const Icon(Icons.delete_outline),
               label: const Text('Eliminar'),
             ),
             FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
+              onPressed: () => Navigator.of(dialogContext).pop('close'),
               child: const Text('Cerrar'),
             ),
           ],
         ),
       );
-      if (delete == true && mounted) {
+      if (!mounted) return;
+      if (action == 'edit') {
+        _dialogOpen = false;
+        await _editAnnotation(annotation);
+      } else if (action == 'delete') {
         final repository = _repository;
         if (repository != null) {
           await repository.softDelete(annotation.id);
@@ -719,6 +746,184 @@ class _PdfReaderState extends State<PdfReader> {
     } finally {
       _dialogOpen = false;
     }
+  }
+
+  Future<void> _clearPdfSelection() async {
+    if (!_viewerReady) return;
+    try {
+      await _controller.textSelectionDelegate.clearTextSelection();
+    } catch (_) {}
+    if (mounted) setState(() => _hasSelection = false);
+  }
+
+  Widget _buildSelectionBar(ThemeData theme) {
+    return Material(
+      elevation: 6,
+      borderRadius: BorderRadius.circular(28),
+      color: theme.colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final color in kAnnotationColors)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Tooltip(
+                  message: 'Resaltar',
+                  child: InkWell(
+                    key: Key('pdfColor-$color'),
+                    customBorder: const CircleBorder(),
+                    onTap: _dialogOpen
+                        ? null
+                        : () => _createAnnotationFromSelection(
+                              _controller.textSelectionDelegate,
+                              colorOverride: color,
+                              withNote: false,
+                            ),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Color(color),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: theme.colorScheme.outlineVariant),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(width: 4),
+            TextButton.icon(
+              key: const Key('pdfAddNoteButton'),
+              onPressed: _dialogOpen
+                  ? null
+                  : () => _createAnnotationFromSelection(
+                        _controller.textSelectionDelegate,
+                        withNote: true,
+                      ),
+              icon: const Icon(Icons.edit_note, size: 18),
+              label: const Text('Nota'),
+            ),
+            IconButton(
+              key: const Key('pdfClearSelectionButton'),
+              tooltip: 'Cancelar selección',
+              icon: const Icon(Icons.close),
+              onPressed: _clearPdfSelection,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAnnotationsDrawer(ThemeData theme) {
+    final sorted = [..._annotations]..sort((a, b) {
+        final pageCompare = a.page.compareTo(b.page);
+        return pageCompare != 0
+            ? pageCompare
+            : a.createdAt.compareTo(b.createdAt);
+      });
+    return Drawer(
+      width: 360,
+      child: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+              child: Row(
+                children: [
+                  Icon(Icons.bookmarks_outlined,
+                      color: theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Anotaciones (${sorted.length})',
+                      style: theme.textTheme.titleMedium
+                          ?.copyWith(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    icon: const Icon(Icons.close),
+                    onPressed: () => Navigator.of(context).pop(),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Expanded(
+              child: sorted.isEmpty
+                  ? const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text(
+                          'Sin anotaciones todavía.\nSelecciona texto o usa el marcador de la barra superior.',
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    )
+                  : ListView.separated(
+                      itemCount: sorted.length,
+                      separatorBuilder: (_, __) => const Divider(height: 1),
+                      itemBuilder: (context, index) {
+                        final annotation = sorted[index];
+                        final subtitle = annotation.note.isNotEmpty
+                            ? annotation.note
+                            : annotation.selectedText;
+                        return ListTile(
+                          leading: Icon(
+                            _annotationIcon(annotation),
+                            color: Color(annotation.color),
+                          ),
+                          title: Text(
+                            'Página ${annotation.page} · ${_annotationKindLabel(annotation)}',
+                            style: const TextStyle(fontWeight: FontWeight.w600),
+                          ),
+                          subtitle: subtitle.isNotEmpty
+                              ? Text(
+                                  subtitle,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                )
+                              : null,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Editar',
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () => _editAnnotation(annotation),
+                              ),
+                              IconButton(
+                                tooltip: 'Eliminar',
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () async {
+                                  final repository = _repository;
+                                  if (repository != null) {
+                                    await repository.softDelete(annotation.id);
+                                  }
+                                  if (!mounted) return;
+                                  setState(() => _annotations.removeWhere(
+                                      (a) => a.id == annotation.id));
+                                },
+                              ),
+                            ],
+                          ),
+                          onTap: () {
+                            Navigator.of(context).pop();
+                            _goTo(annotation.page);
+                          },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ---------------------------------------------------------------------------
@@ -745,6 +950,34 @@ class _PdfReaderState extends State<PdfReader> {
   ) {
     final overlays = <Widget>[];
     final localPageRect = Rect.fromLTWH(0, 0, pageRect.width, pageRect.height);
+    final bookmarks = _annotations.where((a) =>
+        a.page == page.pageNumber &&
+        a.kind == AnnotationKind.bookmark &&
+        a.deletedAt == null);
+    for (final bookmark in bookmarks) {
+      overlays.add(Positioned(
+        top: 8,
+        right: 8,
+        child: PdfOverlayInteractionRegion(
+          onTap: (_) {
+            unawaited(_showAnnotationDetails(bookmark));
+            return true;
+          },
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: Container(
+              padding: const EdgeInsets.all(6),
+              decoration: const BoxDecoration(
+                color: Colors.black54,
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(Icons.bookmark,
+                  color: Colors.amber, size: 20),
+            ),
+          ),
+        ),
+      ));
+    }
     for (final annotation in _annotations) {
       if (annotation.page != page.pageNumber || annotation.rects.length < 4) {
         continue;
@@ -837,10 +1070,15 @@ class _PdfReaderState extends State<PdfReader> {
     }
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final bookmarks = _annotations
+        .where((a) => a.page == _page && a.kind == AnnotationKind.bookmark)
+        .toList();
     return Focus(
       autofocus: true,
       onKeyEvent: _handleKey,
       child: Scaffold(
+        key: _scaffoldKey,
+        endDrawer: _buildAnnotationsDrawer(theme),
         appBar: AppBar(
           title: Text(
             widget.title,
@@ -857,13 +1095,19 @@ class _PdfReaderState extends State<PdfReader> {
               onPressed: _showSearch ? _closeSearch : _openSearch,
             ),
             IconButton(
-              tooltip: 'Resaltar o añadir nota a la selección',
-              icon: const Icon(Icons.border_color),
-              onPressed: _hasSelection && _viewerReady && !_dialogOpen
-                  ? () => _createAnnotationFromSelection(
-                        _controller.textSelectionDelegate,
-                      )
+              tooltip: bookmarks.isEmpty ? 'Añadir marcador' : 'Quitar marcador',
+              icon: Icon(
+                bookmarks.isEmpty ? Icons.bookmark_border : Icons.bookmark,
+                color: bookmarks.isEmpty ? null : Colors.amber,
+              ),
+              onPressed: _viewerReady && _totalPages > 0
+                  ? _toggleBookmark
                   : null,
+            ),
+            IconButton(
+              tooltip: 'Anotaciones (${_annotations.length})',
+              icon: const Icon(Icons.bookmarks_outlined),
+              onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
             ),
             if (isDesktopPlatform)
               IconButton(
@@ -952,8 +1196,20 @@ class _PdfReaderState extends State<PdfReader> {
                             if (_viewerReady)
                               Positioned(
                                 right: 12,
-                                bottom: 12,
+                                bottom: _hasSelection ? 86 : 12,
                                 child: _buildZoomControls(theme),
+                              ),
+                            if (_hasSelection && _viewerReady && !_dialogOpen)
+                              Positioned(
+                                left: 12,
+                                right: 72,
+                                bottom: 16,
+                                child: Center(
+                                  child: SingleChildScrollView(
+                                    scrollDirection: Axis.horizontal,
+                                    child: _buildSelectionBar(theme),
+                                  ),
+                                ),
                               ),
                           ],
                         ),

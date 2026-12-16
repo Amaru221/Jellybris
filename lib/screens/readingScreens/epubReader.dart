@@ -24,6 +24,7 @@ import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
+import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/legacy.dart';
@@ -38,14 +39,17 @@ class EpubReader extends StatefulWidget {
   State<EpubReader> createState() => _EpubReaderState();
 }
 
-class _EpubReaderState extends State<EpubReader> {
-  static const List<int> _annotationColors = [
-    0xFFFFEB3B, // yellow
-    0xFFA5D6A7, // green
-    0xFF90CAF9, // blue
-    0xFFF48FB1, // pink
-  ];
+class _PendingEpubSelection {
+  final String cfi;
+  final String selectedText;
 
+  const _PendingEpubSelection({
+    required this.cfi,
+    required this.selectedText,
+  });
+}
+
+class _EpubReaderState extends State<EpubReader> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   InAppWebViewController? _webViewController;
   bool _useFallback = false;
@@ -54,6 +58,8 @@ class _EpubReaderState extends State<EpubReader> {
   String _epubBase64 = '';
   String _initialCfi = '';
   String _userId = '';
+  _PendingEpubSelection? _pendingSelection;
+  bool _annotationDialogOpen = false;
   Entry? _entry;
   BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
@@ -201,6 +207,9 @@ class _EpubReaderState extends State<EpubReader> {
 
     _pendingCfi = cfi;
     _pendingProgress = pct;
+    if (_pendingSelection != null) {
+      unawaited(_clearEpubSelection());
+    }
     if (mounted) {
       setState(() {
         _progress = pct.clamp(0.0, 1.0);
@@ -237,101 +246,43 @@ class _EpubReaderState extends State<EpubReader> {
     final selectedText =
         stripWordJoiners((data['selectedText'] ?? '').toString()).trim();
     if (cfi.isEmpty) return;
-
-    var selectedColor = _annotationColors.first;
-    final noteController = TextEditingController();
-    final shouldSave = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: const Text('Nueva anotación'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                if (selectedText.isNotEmpty)
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: Theme.of(context)
-                          .colorScheme
-                          .surfaceContainerHighest
-                          .withOpacity(0.5),
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '«$selectedText»',
-                      maxLines: 4,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontStyle: FontStyle.italic),
-                    ),
-                  ),
-                const SizedBox(height: 14),
-                const Text('Color', style: TextStyle(fontWeight: FontWeight.w600)),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (final color in _annotationColors)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 10),
-                        child: InkWell(
-                          customBorder: const CircleBorder(),
-                          onTap: () => setDialogState(() => selectedColor = color),
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: Color(color),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: selectedColor == color
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Colors.transparent,
-                                width: 3,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: noteController,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Nota (opcional)',
-                    border: OutlineInputBorder(),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(dialogContext).pop(false),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(dialogContext).pop(true),
-              child: const Text('Guardar'),
-            ),
-          ],
-        ),
-      ),
-    );
-
-    final note = noteController.text.trim();
-    noteController.dispose();
     if (!mounted) return;
+    setState(() {
+      _pendingSelection = _PendingEpubSelection(
+        cfi: cfi,
+        selectedText: selectedText,
+      );
+    });
+  }
 
-    if (shouldSave != true) {
-      await _callJs('window.JellybrisReader.clearSelection();');
-      return;
+  Future<void> _clearEpubSelection() async {
+    if (mounted) {
+      setState(() => _pendingSelection = null);
     }
+    await _callJs('window.JellybrisReader.clearSelection();');
+  }
 
+  Future<void> _savePendingSelection({int? color, bool withNote = false}) async {
+    final selection = _pendingSelection;
+    if (selection == null) return;
+    var selectedColor = color ?? kAnnotationColors.first;
+    var note = '';
+    if (withNote) {
+      if (_annotationDialogOpen) return;
+      _annotationDialogOpen = true;
+      final draft = await showAnnotationEditorDialog(
+        context,
+        title: 'Nueva anotación',
+        initialColor: selectedColor,
+        previewText: selection.selectedText,
+      );
+      _annotationDialogOpen = false;
+      if (draft == null) return;
+      selectedColor = draft.color;
+      note = draft.note;
+    }
+    final repository = _repository;
+    if (repository == null) return;
     final now = DateTime.now().toUtc();
     final annotation = BookAnnotation(
       id: _newAnnotationId(),
@@ -339,19 +290,45 @@ class _EpubReaderState extends State<EpubReader> {
       userId: _userId,
       kind: note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note,
       format: 'epub',
-      cfiStart: cfi,
-      selectedText: selectedText,
+      cfiStart: selection.cfi,
+      selectedText: selection.selectedText,
       note: note,
       color: selectedColor,
       createdAt: now,
       updatedAt: now,
       dirty: true,
     );
+    await repository.save(annotation);
+    if (!mounted) return;
+    setState(() {
+      _annotations.add(annotation);
+      _pendingSelection = null;
+    });
+    await _applyAnnotationToJs(annotation);
+    await _callJs('window.JellybrisReader.clearSelection();');
+  }
+
+  Future<void> _editAnnotation(BookAnnotation annotation) async {
+    if (_annotationDialogOpen) return;
+    _annotationDialogOpen = true;
+    final draft = await showAnnotationEditorDialog(
+      context,
+      title: 'Editar anotación',
+      initialColor: annotation.color,
+      initialNote: annotation.note,
+      previewText: annotation.selectedText,
+    );
+    _annotationDialogOpen = false;
+    if (draft == null || !mounted) return;
+    annotation
+      ..color = draft.color
+      ..note = draft.note
+      ..kind = draft.note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note;
     final repository = _repository;
     if (repository == null) return;
     await repository.save(annotation);
     if (!mounted) return;
-    setState(() => _annotations.add(annotation));
+    setState(() {});
     await _applyAnnotationToJs(annotation);
   }
 
@@ -363,7 +340,7 @@ class _EpubReaderState extends State<EpubReader> {
     if (index < 0) return;
     final annotation = _annotations[index];
 
-    final delete = await showDialog<bool>(
+    final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(annotation.kind == AnnotationKind.note
@@ -391,19 +368,29 @@ class _EpubReaderState extends State<EpubReader> {
         ),
         actions: [
           TextButton.icon(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
+            key: const Key('annotationEditButton'),
+            onPressed: () => Navigator.of(dialogContext).pop('edit'),
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Editar'),
+          ),
+          TextButton.icon(
+            key: const Key('annotationDeleteButton'),
+            onPressed: () => Navigator.of(dialogContext).pop('delete'),
             icon: const Icon(Icons.delete_outline),
             label: const Text('Eliminar'),
           ),
           FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
+            onPressed: () => Navigator.of(dialogContext).pop('close'),
             child: const Text('Cerrar'),
           ),
         ],
       ),
     );
 
-    if (delete == true && mounted) {
+    if (!mounted) return;
+    if (action == 'edit') {
+      await _editAnnotation(annotation);
+    } else if (action == 'delete') {
       final repository = _repository;
       if (repository != null) {
         await repository.softDelete(annotation.id);
@@ -645,7 +632,10 @@ class _EpubReaderState extends State<EpubReader> {
             ),
           ),
         Expanded(
-          child: InAppWebView(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: InAppWebView(
             initialFile: 'assets/epub_reader/reader.html',
             initialSettings: InAppWebViewSettings(
               javaScriptEnabled: true,
@@ -716,9 +706,76 @@ class _EpubReaderState extends State<EpubReader> {
                 _handleError([{'message': error.description}]);
               }
             },
+                ),
+              ),
+              if (_pendingSelection != null)
+                Positioned(
+                  left: 12,
+                  right: 12,
+                  bottom: 16,
+                  child: Center(
+                    child: _buildSelectionBar(context, _pendingSelection!),
+                  ),
+                ),
+            ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildSelectionBar(
+    BuildContext context,
+    _PendingEpubSelection selection,
+  ) {
+    final theme = Theme.of(context);
+    return Material(
+      elevation: 6,
+      borderRadius: BorderRadius.circular(28),
+      color: theme.colorScheme.surface,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final color in kAnnotationColors)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Tooltip(
+                  message: 'Resaltar',
+                  child: InkWell(
+                    key: Key('epubColor-$color'),
+                    customBorder: const CircleBorder(),
+                    onTap: () => _savePendingSelection(color: color),
+                    child: Container(
+                      width: 28,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: Color(color),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                            color: theme.colorScheme.outlineVariant),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(width: 4),
+            TextButton.icon(
+              key: const Key('epubAddNoteButton'),
+              onPressed: () => _savePendingSelection(withNote: true),
+              icon: const Icon(Icons.edit_note, size: 18),
+              label: const Text('Nota'),
+            ),
+            IconButton(
+              key: const Key('epubClearSelectionButton'),
+              tooltip: 'Cancelar selección',
+              icon: const Icon(Icons.close),
+              onPressed: _clearEpubSelection,
+            ),
+          ],
+        ),
+      ),
     );
   }
 

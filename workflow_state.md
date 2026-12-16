@@ -46,10 +46,10 @@
 - **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos ya clonados:** `submodules/jellybook_epub_view` y `submodules/tentacle`.
 - **NuGet (Windows):** `flutter_inappwebview_windows` necesita `nuget` en el `PATH` para descargar WebView2/WIL/nlohmann.json. En Windows, `nuget.exe` 8.0.1 está en `D:\Personal-D\tools\nuget`; anteponerlo al `PATH` al compilar. En CI lo instala `nuget/setup-nuget@v2`. `windows/CMakeLists.txt` define `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` para MSVC 2026.
-- **Pruebas:** `flutter test` tiene 71 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
+- **Pruebas:** `flutter test` tiene 75 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
-- **Release actual:** `v2.1.0` (`2.1.0+2`) en GitHub; `dist/` está ignorado por Git. Assets: `Jellybris-Windows-x64.zip` (+ `.sha256`, empaquetado con `scripts/package_windows.ps1`, instalador `scripts/Install-Jellybris.ps1`), `Jellybris-Android.apk` (+ `.sha256`, firmado con la clave de release en `D:\Personal-D\garcis\Proyects\Jellybris-signing` y `android/key.properties` ignorado por Git) y `Jellybris-Linux-x64.tar.gz` (+ `.sha256`, bundle portable con `7zz` incluido).
+- **Release actual:** `v2.2.0` (`2.2.0+3`) en GitHub; `dist/` está ignorado por Git. Assets: `Jellybris-Windows-x64.zip` (+ `.sha256`, empaquetado con `scripts/package_windows.ps1`, instalador `scripts/Install-Jellybris.ps1`), `Jellybris-Windows-x64.exe` (+ `.sha256`, ejecutable suelto), `Jellybris-Android.apk` (+ `.sha256`, firmado con la clave de release en `D:\Personal-D\garcis\Proyects\Jellybris-signing` y `android/key.properties` ignorado por Git) y `Jellybris-Linux-x64.tar.gz` (+ `.sha256`, bundle portable con `7zz` incluido).
 - **CI:** `.github/workflows/ci.yml` (D-08) con jobs Windows y Android en push/PR a `main`; verificado en verde en GitHub Actions.
 
 ### Comandos de verificación habituales
@@ -91,7 +91,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | Etapa | Estado | Resumen |
 | --- | --- | --- |
 | 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
-| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~95 %) | Isar con `BookAnnotation` y repositorio offline-first (E2-T1/E2-T5), lector EPUB Epub.js (E2-T2), lector PDF pdfrx (E2-T3) y visor CBZ/CBR con marcadores, notas y zonas (E2-T4); faltan UI/panel completo (E2-T6), retirada de motores antiguos (E2-T7) y pruebas de persistencia/offline E2E (E2-T8). |
+| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~97 %) | Isar con `BookAnnotation` y repositorio offline-first (E2-T1/E2-T5), lector EPUB Epub.js (E2-T2), lector PDF pdfrx (E2-T3), visor CBZ/CBR con marcadores/notas/zonas (E2-T4) y UI de anotación local con barra flotante, edición y borrado (E2-T6); faltan retirada de motores antiguos (E2-T7) y pruebas de persistencia/offline E2E (E2-T8). |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~60 %) | Buena base adaptativa y atajos en varios lectores; faltan menús contextuales, anotaciones, teclado EPUB, zoom PDF y pantallas heredadas. |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
 | 5. Linux (desarrollo y compilación) | 🟡 Parcial (~45 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado y tests Linux 13/13 (E5-T1/E5-T2/E5-T3); faltan servicios de plataforma, lectores/anotaciones en Linux, UI, empaquetado, CI y E2E. |
@@ -207,7 +207,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 5. Etapa 2 — Visor con anotaciones y modelo local
 
 **Objetivo:** lectores EPUB/PDF con selección y anotaciones, y anotaciones guardadas localmente de forma offline-first.
-**Estado:** 🟡 Parcial (~95 %).
+**Estado:** 🟡 Parcial (~97 %).
 
 ### Lo que ya existe (no rehacer)
 
@@ -271,11 +271,18 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
   - Lectores refactorizados para usar el repositorio en lugar de escribir Isar directamente: `epubReader.dart` (formato `epub`), `pdfReader.dart` (formato `pdf`) y `cbrCbzReader.dart` (formatos `cbz`/`cbr`).
   - Tests: `test/book_annotation_repository_test.dart` (13 pruebas: save/upsert, saveAll, filtros por libro/usuario/formato/tipo/borrado, softDelete/restore, pendingChanges orden/límite, changesSince, markSynced, purga de tombstones, deletePermanently y watchForBook).
   - **Verificación:** `flutter test` 71/71 en Windows y Linux; `flutter analyze lib` sin errores; `flutter build windows --release`, `flutter build linux --release` y `flutter build apk --debug` OK.
-- [ ] **E2-T6 — UI mínima de anotación local.**
+- [x] **E2-T6 — UI mínima de anotación local.**
   - Seleccionar texto → barra flotante → elegir color / añadir nota → guardar.
   - Editar y borrar anotaciones localmente.
   - Marcadores de página en PDF y CBZ/CBR.
   - Sin servidor ni plugin todavía; todo debe funcionar sin conexión.
+  - Implementación:
+    - `lib/widgets/annotation_editor_dialog.dart`: diálogo compartido (`showAnnotationEditorDialog`, `AnnotationDraft`, `kAnnotationColors`) para crear/editar anotaciones con color, nota, vista previa del texto y validación de nota obligatoria; usado por EPUB, PDF y CBZ/CBR.
+    - **EPUB** (`epubReader.dart`): al seleccionar texto en el WebView aparece una **barra flotante** inferior con 4 colores, botón «Nota» y cancelar. Tocar un color guarda el subrayado al instante; «Nota» abre el editor; se limpia la selección en JS tras guardar/cancelar y al cambiar de página. Al pulsar un resaltado se abre el detalle con **Editar**, **Eliminar** y Cerrar; editar actualiza color/nota/tipo y repinta el resaltado en Epub.js.
+    - **PDF** (`pdfReader.dart`): barra flotante de selección con colores/Nota/cancelar (más acción en menú contextual); **marcador de página** en la barra superior con insignia en la página, botón en la barra y listado; nuevo **panel lateral de anotaciones** con salto a página, editar y eliminar; detalle con Editar/Eliminar/Cerrar; edición de color/nota/tipo en `BookAnnotation` y `BookAnnotationRepository`.
+    - **CBZ/CBR** (`cbrCbzReader.dart`): detalle con **Editar** además de Eliminar; edición de color/nota/tipo reutilizando el diálogo compartido; botón de editar también en el panel lateral; marcadores, notas y zonas siguen funcionando offline.
+  - Tests: `test/annotation_editor_dialog_test.dart` (4 pruebas de creación, nota obligatoria, edición precargada y cancelación). Total `flutter test`: 75/75.
+  - **Verificación:** `flutter test` 75/75 en Windows y Linux; `flutter analyze lib` sin errores; builds release Windows/Android/Linux OK; prueba visual Windows (mock Jellyfin): PDF con marcador + insignia, barra flotante de selección, subrayado guardado con un toque y panel lateral con Editar/Eliminar; CBZ/CBR verificado en E2-T4 y editor compartido cubierto por tests.
 - [ ] **E2-T7 — Retirar motores antiguos cuando los nuevos alcancen paridad.**
   - Eliminar `pdfx` y `jellybook_epub_view` del `pubspec.yaml` (y el submódulo si deja de usarse) solo cuando los nuevos lectores cubran todas las funciones y estén probados en Windows, Android y Linux.
   - Actualizar `THIRD_PARTY_NOTICES.md` y `LICENSE.md` con los nuevos paquetes (Epub.js, `flutter_inappwebview`, `pdfrx`/PDFium) y retirar avisos de dependencias eliminadas.
@@ -517,12 +524,14 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-15 | Asistente | — | Release `v2.1.0` (`2.1.0+2`): APK Android release firmado, ZIP Windows x64 y bundle Linux x64 `.tar.gz`, con checksums SHA-256 | `d33db5f` | Publicada en https://github.com/Amaru221/Jellybris/releases/tag/v2.1.0 con `Jellybris-Android.apk` (42.4 MB), `Jellybris-Windows-x64.zip` (23.1 MB) y `Jellybris-Linux-x64.tar.gz` (17.9 MB) + `.sha256`; clave release en `D:\Personal-D\garcis\Proyects\Jellybris-signing`; `flutter test` 45/45; analyze sin errores; CI `49660897719` verde (Windows + Android) |
 | 2026-12-16 | Asistente | 2 | E2-T3 — Lector PDF con `pdfrx`: zoom, paneo, salto de página, búsqueda, selección, resaltados y notas; `pdfx` como fallback | `61d26a4` | `pdfReader.dart`, `legacyPdfReader.dart`, `pdf_annotation_utils.dart`, `test/pdf_annotation_utils_test.dart`, `third_party/epubx` (vendored para `archive 4`/`image 4`); 51/51 tests; builds Windows/Android/Linux OK; prueba visual Windows con mock Jellyfin (zoom, búsqueda, salto, selección, nota y overlay); CI `49672554816` verde (Windows + Android) |
 | 2026-12-16 | Asistente | 2 | E2-T4 — Anotaciones en CBZ/CBR: marcador, nota y zona/rectángulo por página en el visor propio, panel lateral y persistencia Isar | `01b6395` | `cbrCbzReader.dart`, `annotation_rect_utils.dart`, `test/annotation_rect_utils_test.dart`; 58/58 tests; builds Windows/Android/Linux OK; prueba visual Windows con `Quantum_Adventures.cbz` (marcador, nota, zona, panel, detalle y persistencia tras reiniciar); CI `49679042154` verde (Windows + Android) |
-| 2026-12-16 | Asistente | 2 | E2-T5 — Repositorio offline-first `BookAnnotationRepository` sobre Isar, índice `updatedAt`, lectores refactorizados y tests de CRUD/filtros/tombstones | — | `lib/services/book_annotation_repository.dart`, `book_annotation.dart/.g.dart`, `epubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart`, `test/book_annotation_repository_test.dart`; 71/71 tests; builds Windows/Android/Linux OK |
+| 2026-12-16 | Asistente | 2 | E2-T5 — Repositorio offline-first `BookAnnotationRepository` sobre Isar, índice `updatedAt`, lectores refactorizados y tests de CRUD/filtros/tombstones | `18e4e7c` | `lib/services/book_annotation_repository.dart`, `book_annotation.dart/.g.dart`, `epubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart`, `test/book_annotation_repository_test.dart`; 71/71 tests; builds Windows/Android/Linux OK |
+| 2026-12-16 | Asistente | 2 | E2-T6 — UI mínima de anotación local: barra flotante de selección (EPUB/PDF), editor compartido con color/nota, editar/eliminar en EPUB/PDF/CBZ/CBR, marcador de página y panel de anotaciones en PDF | — | `annotation_editor_dialog.dart`, `epubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart`, `test/annotation_editor_dialog_test.dart`; 75/75 tests; builds Windows/Android/Linux OK; prueba visual Windows del PDF (marcador, barra flotante, subrayado y panel) |
+| 2026-12-16 | Asistente | — | Release `v2.2.0` (`2.2.0+3`): Windows ZIP + EXE suelto, Android APK release firmado y Linux `.tar.gz`, con checksums SHA-256 | — | `dist/Jellybris-Windows-x64.zip`, `dist/Jellybris-Windows-x64.exe`, `dist/Jellybris-Android.apk`, `dist/Jellybris-Linux-x64.tar.gz` y sus `.sha256`; publicada en https://github.com/Amaru221/Jellybris/releases/tag/v2.2.0 |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E2-T6 — UI mínima de anotación local**: barra flotante al seleccionar texto, elegir color/nota, editar y borrar anotaciones localmente y marcadores de página en PDF y CBZ/CBR (sin servidor ni plugin). En paralelo, la siguiente tarea Linux es **E5-T4** (servicios de plataforma Linux: rutas XDG, 7-Zip `7zz`, keyring, diálogos), seguida de E5-T5.
+**E2-T7 — Retirar motores antiguos cuando los nuevos alcancen paridad**: eliminar `pdfx` y `jellybook_epub_view` del `pubspec.yaml` (y el submódulo si deja de usarse) cuando los nuevos lectores cubran todas las funciones y estén probados en Windows, Android y Linux; actualizar avisos de terceros. En paralelo, la siguiente tarea Linux es **E5-T4** (servicios de plataforma Linux: rutas XDG, 7-Zip `7zz`, keyring, diálogos), seguida de E5-T5.
 
 ---
 
