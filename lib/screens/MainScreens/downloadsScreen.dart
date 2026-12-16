@@ -194,7 +194,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                       if (entry.releaseDate.isNotEmpty &&
                                           entry.releaseDate != 'null')
                                         entry.releaseDate,
-                                    ].join('  Â·  '),
+                                    ].join('  ·  '),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                         color:
                                             theme.colorScheme.onSurfaceVariant),

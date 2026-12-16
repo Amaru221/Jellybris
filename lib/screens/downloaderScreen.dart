@@ -382,7 +382,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                       const SizedBox(height: 12),
                       Text(
                         totalBytes > 0
-                            ? '${(progress * 100).toStringAsFixed(1)}%  Â·  ${_formatBytes(receivedBytes)} / ${_formatBytes(totalBytes)}'
+                            ? '${(progress * 100).toStringAsFixed(1)}%  ·  ${_formatBytes(receivedBytes)} / ${_formatBytes(totalBytes)}'
                             : '${_formatBytes(receivedBytes)} downloaded',
                         style: theme.textTheme.titleMedium,
                       ),
