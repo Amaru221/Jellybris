@@ -26,7 +26,9 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
   }
 
   void _reload() {
-    setState(() => _future = _load());
+    setState(() {
+      _future = _load();
+    });
   }
 
   Future<List<Entry>> _load() async {

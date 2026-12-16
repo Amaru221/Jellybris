@@ -14,7 +14,11 @@ import 'package:jellybris/utils/app_paths.dart';
 import 'package:window_manager/legacy.dart';
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  /// Optional override for the desktop/mobile shell choice, used by
+  /// responsive widget tests (E3-T4). Production code leaves it null.
+  final bool? desktopOverride;
+
+  const HomeScreen({super.key, this.desktopOverride});
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -49,7 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    if (isDesktopPlatform) {
+    if (widget.desktopOverride ?? isDesktopPlatform) {
       return CallbackShortcuts(
         bindings: <ShortcutActivator, VoidCallback>{
           const SingleActivator(LogicalKeyboardKey.f11): _toggleFullscreen,
@@ -85,6 +89,7 @@ class _HomeScreenState extends State<HomeScreen> {
       );
     }
 
+    final compactNav = MediaQuery.sizeOf(context).width < 420;
     return Scaffold(
       resizeToAvoidBottomInset: true,
       extendBody: true,
@@ -99,7 +104,12 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         child: Padding(
-          padding: const EdgeInsets.only(left: 15.0, right: 15.0, top: 8, bottom: 15),
+          padding: EdgeInsets.only(
+            left: compactNav ? 10.0 : 15.0,
+            right: compactNav ? 10.0 : 15.0,
+            top: 8,
+            bottom: 15,
+          ),
           child: GNav(
             rippleColor: Theme.of(context).colorScheme.secondary,
             hoverColor: Theme.of(context).colorScheme.secondary,
@@ -115,9 +125,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ? Border.all(color: Colors.transparent, width: 0)
                 : Border.all(color: Colors.white, width: 1),
             haptic: true,
-            iconSize: 24,
-            gap: 7,
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 7),
+            textSize: compactNav ? 12 : null,
+            iconSize: compactNav ? 21 : 24,
+            gap: compactNav ? 3 : 7,
+            padding: EdgeInsets.symmetric(
+              horizontal: compactNav ? 5 : 24,
+              vertical: 7,
+            ),
             duration: const Duration(milliseconds: 600),
             tabBackgroundColor: Theme.of(context).primaryColor,
             color: Colors.white,

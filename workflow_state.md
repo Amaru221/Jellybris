@@ -46,11 +46,11 @@
 - **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos:** solo `submodules/tentacle`. `jellybook_epub_view` se retiró como submódulo en E2-T7 y se usa la copia vendorizada `third_party/jellybook_epub_view`; `epubx` está vendorizado en `third_party/epubx`.
 - **NuGet (Windows):** `flutter_inappwebview_windows` necesita `nuget` en el `PATH` para descargar WebView2/WIL/nlohmann.json. En Windows, `nuget.exe` 8.0.1 está en `D:\Personal-D\tools\nuget`; anteponerlo al `PATH` al compilar. En CI lo instala `nuget/setup-nuget@v2`. `windows/CMakeLists.txt` define `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` para MSVC 2026.
-- **Pruebas:** `flutter test` tiene 111 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
+- **Pruebas:** `flutter test` tiene 124 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
 - **Release actual:** `v2.2.0` (`2.2.0+3`) en GitHub; `dist/` está ignorado por Git. Assets: `Jellybris-Windows-x64.zip` (+ `.sha256`, empaquetado con `scripts/package_windows.ps1`, instalador `scripts/Install-Jellybris.ps1`), `Jellybris-Windows-x64.exe` (+ `.sha256`, ejecutable suelto), `Jellybris-Android.apk` (+ `.sha256`, firmado con la clave de release en `D:\Personal-D\garcis\Proyects\Jellybris-signing` y `android/key.properties` ignorado por Git) y `Jellybris-Linux-x64.tar.gz` (+ `.sha256`, bundle portable con `7zz` incluido).
-- **CI:** `.github/workflows/ci.yml` (D-08) con jobs Windows y Android en push/PR a `main`; verificado en verde en GitHub Actions.
+- **CI:** `.github/workflows/ci.yml` (D-08) con jobs Windows, Android y Linux en push/PR a `main`; el job Linux (E5-T8) ejecuta analyze, tests, build release, empaquetado `.tar.gz`/`.deb` con SHA-256, smoke Xvfb y publica el artifact `Jellybris-Linux-x64`.
 
 ### Comandos de verificación habituales
 
@@ -92,9 +92,9 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | --- | --- | --- |
 | 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
 | 2. Paquetes y visor con anotaciones | ✅ Completada (100 %) | Isar con `BookAnnotation` y repositorio offline-first (E2-T1/E2-T5), lector EPUB Epub.js (E2-T2), lector PDF pdfrx único (E2-T3/E2-T7), visor CBZ/CBR con marcadores/notas/zonas (E2-T4), UI de anotación local (E2-T6), motores antiguos retirados/justificados (E2-T7) y pruebas de persistencia/offline (E2-T8). |
-| 3. UI/UX escritorio + móvil | 🟡 Parcial (~90 %) | Base adaptativa y atajos; E3-T1 (teclado, menús contextuales, zoom PDF con Ctrl+rueda, ayuda de atajos), E3-T2 (panel de notas adaptativo con filtros y estado de sincronización) y E3-T3 (pantallas heredadas adaptativas y ancho de línea EPUB 800 px) completadas; faltan pruebas visuales (E3-T4) e iOS/macOS (E3-T5). |
+| 3. UI/UX escritorio + móvil | 🟡 Parcial (~95 %) | Base adaptativa y atajos; E3-T1 (teclado, menús contextuales, zoom PDF con Ctrl+rueda, ayuda de atajos), E3-T2 (panel de notas adaptativo con filtros y estado de sincronización), E3-T3 (pantallas heredadas adaptativas y ancho de línea EPUB 800 px) y E3-T4 (pruebas responsive 360/768/1280/1920, navegación y panel de notas, overflow corregido) completadas; falta preparación iOS/macOS (E3-T5, requiere Mac/Xcode). |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
-| 5. Linux (desarrollo y compilación) | 🟡 Parcial (~90 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado, tests Linux, servicios de plataforma XDG/keyring/diálogos/audio (E5-T1..E5-T4), lectores/anotaciones (E5-T5), UI/UX Linux (E5-T6) y empaquetado Linux tar.gz + .deb con checksums (E5-T7, D-09) completados; faltan CI Linux (E5-T8) y E2E (E5-T9). |
+| 5. Linux (desarrollo y compilación) | 🟡 Parcial (~95 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado, tests Linux, servicios de plataforma XDG/keyring/diálogos/audio (E5-T1..E5-T4), lectores/anotaciones (E5-T5), UI/UX Linux (E5-T6), empaquetado Linux tar.gz + .deb con checksums (E5-T7, D-09) y CI Linux con smoke Xvfb y artifact (E5-T8) completados; falta validación E2E (E5-T9). |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
@@ -121,7 +121,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | **D-04** | Alcance del MVP de la Etapa 4 | **Subrayados + notas + marcadores** | Exportar/importar, compartir, etiquetas avanzadas y estadísticas pasan al backlog futuro. | 2026-12-15 |
 | **D-05** | Compatibilidad del plugin Jellyfin | **Jellyfin 12.x mínimo** | El manifiesto del plugin debe declarar compatibilidad con 12.x; la versión validada de referencia es 12.4.0. El `TargetFramework` .NET se fijará al del SDK de plugins de Jellyfin 12.x al crear el proyecto (E4-T2). | 2026-12-15 |
 | **D-06** | Futuro de `unrar_file` y `flutter_background_service` | **Mantener encapsulados** | `unrar_file` se usa solo en Android/iOS; en escritorio se usa 7-Zip (Windows/Linux) o la estrategia que resuelva D-07 en macOS. `flutter_background_service` se usa solo en Android/iOS a través de `BackgroundServiceCompat`; en escritorio no se necesita. No se sustituyen por ahora. | 2026-12-15 |
-| **D-08** | Plataforma de CI y matriz | **GitHub Actions**: Windows (`windows-latest`) + Android (`ubuntu-latest`) | Flutter 3.50.3 fijado; Windows ejecuta analyze + tests + build release; Android ejecuta build APK debug con Java 21 y SDK 36/Build Tools 36-37. El job Linux se añadirá en E5-T8. | 2026-12-15 |
+| **D-08** | Plataforma de CI y matriz | **GitHub Actions**: Windows (`windows-latest`) + Android (`ubuntu-latest`) + Linux (`ubuntu-latest`) | Flutter 3.50.3 fijado; Windows ejecuta analyze + tests + build release; Android ejecuta build APK debug con Java 21 y SDK 36/Build Tools 36-37; Linux (añadido en E5-T8) ejecuta analyze + tests + build release + empaquetado `tar.gz`/`.deb` con SHA-256 + smoke Xvfb y publica el artifact. | 2026-12-15 (Linux 2026-12-16) |
 | **D-07** | Extracción RAR en Linux y macOS | **Linux: empaquetar 7-Zip 26.06 (`7zz`)**; macOS se decidirá en E3-T5 | `7zz` oficial x64 + licencia en `linux/tools/`, instalado en `data/tools/7zz`; `ArchiveExtractor` lo busca junto al ejecutable y luego en PATH. Motivo: el `7zip` 23.01 de Ubuntu 24.04 no soporta RAR5 de WinRAR 7.x. | 2026-12-15 |
 | **D-10** | Motor WebView para Epub.js en Linux | **C: mantener `jellybook_epub_view` como lector EPUB temporal en Linux** | `flutter_inappwebview` 6.1.5 no soporta Linux; `flutter_inappwebview_linux` es beta y depende de WPE WebKit (ausente en Ubuntu 24.04); `webview_cef` queda como candidato futuro para paridad Epub.js. | 2026-12-15 |
 | **D-09** | Formato de distribución Linux | **D: combinación `tar.gz` portable + `.deb`** | El `tar.gz` mantiene el actualizador in-app y funciona en cualquier distro x64; el `.deb` integra escritorio/iconos/dependencias en Ubuntu/Debian (referencia Ubuntu 24.04). AppImage queda como formato futuro opcional. | 2026-12-16 |
@@ -318,7 +318,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 6. Etapa 3 — UI/UX completa escritorio y móvil
 
 **Objetivo:** misma app cómoda en móvil, tablet y escritorio, con anotaciones utilizables con ratón, teclado y táctil.
-**Estado:** 🟡 Parcial (~90 %).
+**Estado:** 🟡 Parcial (~95 %). E3-T1..E3-T4 completadas; pendiente preparación iOS/macOS (E3-T5, requiere Mac/Xcode).
 
 ### Lo que ya existe (no rehacer)
 
@@ -371,9 +371,22 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
     - Ancho de línea EPUB: `assets/epub_reader/reader.css` limita `#viewer` a `max-width: 800px` centrado; el lector EPUB clásico/Linux reduce su `ConstrainedBox` de 980 a 800 px y `test/legacy_epub_formatting_test.dart` comprueba el nuevo límite.
     - `test/legacy_screens_responsive_test.dart` (14 pruebas): `EditScreen` en edición/preview a 360/768/1280/1920 px, diálogo de fecha adaptativo (cancelar/aceptar), `AudioPicker` embebido a los 4 anchos, `showAudioPicker` como diálogo en escritorio y hoja inferior en móvil, métricas de `offlineBookReader` y ancho de línea CSS de 800 px.
   - **Verificación:** `flutter test` 111/111 en Windows y Linux; `flutter analyze lib` sin errores; builds Windows release, Linux release y Android debug OK.
-- [ ] **E3-T4 — Pruebas visuales/responsive.**
+- [x] **E3-T4 — Pruebas visuales/responsive.**
   - Verificar y, si es viable, cubrir con tests/widget tests en 360, 768, 1280 y 1920 px.
   - Revisar overflow, navegación y paneles de notas en cada tamaño.
+  - Implementación:
+    - `test/responsive_layout_test.dart` (13 pruebas):
+      - `LoginScreen` a 360/768/1280/1920 px y a 360 px con escalado de texto 1.3x, sin overflow y con todos los campos/botones.
+      - `HomeScreen` con navegación real por las 4 pestañas: shell móvil (hoja inferior GNav) a 360/768 px y shell de escritorio (barra lateral) a 1280/1920 px, verificando `DownloadsScreen`, `ContinueReadingScreen` y `SettingsScreen` sin excepciones.
+      - Panel de notas: `showAnnotationsBottomSheet` abre, salta y cierra en 360/768 px; panel lateral de 340 px junto al lector cabe sin overflow en 1280/1920 px. (La suite de E3-T2 ya cubre el panel directo en los 4 anchos y el escalado 1.3x.)
+    - Añadido `HomeScreen.desktopOverride` opcional (solo para tests) para poder validar ambos shells en el host de pruebas.
+    - Correcciones reales detectadas por los tests:
+      - `loginScreen.dart`: textos de los botones «Conectar»/«Lector offline» con `Flexible` para evitar overflow a 360 px y escalado 1.3x.
+      - `homeScreen.dart`: GNav compacto por debajo de 420 px (padding, gap, icono y `textSize` 12) para evitar overflow del `Row` de la barra inferior a 360 px.
+      - `downloadsScreen.dart`: acción «Open library folder» como `IconButton` con tooltip por debajo de 560 px en lugar de `TextButton.icon` para que quepa en la AppBar.
+      - `continueReadingScreen.dart`: `_reload()` usa bloque en `setState` (devolvía un `Future` y provocaba assertion).
+  - **Verificación:** `flutter test` 124/124 en Windows y Linux; `flutter analyze lib` sin errores; builds Windows release, Linux release y Android debug OK. La verificación visual interactiva manual queda cubierta por widget tests + smoke Linux; el runtime gráfico completo se valida en E5-T9.
+
 - [ ] **E3-T5 — Preparación iOS/macOS.**
   - Crear `macos/` cuando exista un Mac con Xcode.
   - Probar plugins en iOS/macOS (lectores, almacenamiento seguro, audio, anotaciones).
@@ -467,7 +480,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 8. Etapa 5 — Linux: desarrollo y compilación
 
 **Objetivo:** Jellybris funcional y empaquetado en Linux, reutilizando la lógica Dart común y los motores elegidos (Epub.js/WebView, pdfrx, Isar, plugin propio).
-**Estado:** 🟡 Parcial (~90 %). E5-T1..E5-T7 completadas; pendientes CI Linux (E5-T8) y validación E2E (E5-T9).
+**Estado:** 🟡 Parcial (~95 %). E5-T1..E5-T8 completadas; pendiente validación extremo a extremo (E5-T9).
 
 **Prerrequisitos:** Etapa 1 cerrada (base y CI). Puede avanzar en paralelo a las Etapas 2–4 en la parte de plataforma, pero para cerrar necesita los lectores, anotaciones y sincronización funcionando en Linux.
 
@@ -543,10 +556,14 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
     - `scripts/Uninstall-Jellybris.sh` (copiado como `uninstall.sh`): elimina lanzador, `.desktop`, iconos y carpeta instalada conservando biblioteca/datos; `--purge` borra también la BD/caché local.
     - `docs/linux-packaging.md`: documentación de D-09, contenido de ambos paquetes, compilación limpia en Docker, instalación/desinstalación portable y `.deb`, dependencias y verificación de checksums; `docs/linux-platform.md` actualizado con la referencia.
   - **Verificación:** build Linux release limpio en Docker (`jellybris-linux-dev:3.50.3`, copia limpia del repo, `flutter pub get` + `flutter test` 111/111 + `flutter build linux --release` + `bash scripts/package_linux.sh --skip-build`) OK; artefactos generados en `dist/`: `Jellybris-Linux-x64.tar.gz` (~20 MB) y `jellybris_2.2.0+3_amd64.deb` (~16 MB) con sus `.sha256`; `sha256sum -c` OK; `dpkg-deb -I/-c` y permisos correctos; instalación del `.deb` en contenedor limpio (`dpkg -i`, `/opt/jellybris/jellybris`, `7zz` ejecutable, enlace `/usr/bin/jellybris`, `.desktop` e iconos) OK; `install.sh` y `uninstall.sh` probados con `HOME` temporal (incluido `Exec` absoluto) OK. Builds Windows release y Android debug OK.
-- [ ] **E5-T8 — CI Linux.**
+- [x] **E5-T8 — CI Linux.**
   - Job `ubuntu-latest` en CI con dependencias anteriores: `flutter test`, `flutter analyze lib` y `flutter build linux --release`.
   - Publicar el artefacto o al menos verificar que compila en cada push/PR.
   - Si es viable, smoke test con `xvfb-run`.
+  - Implementación:
+    - `.github/workflows/ci.yml` añade el job `linux` en `ubuntu-latest` con Flutter 3.50.3 y dependencias de compilación/runtime Linux (`clang`, `cmake`, `ninja-build`, `pkg-config`, `libgtk-3-dev`, `liblzma-dev`, `libsecret-1-dev`, `libwebkit2gtk-4.1-dev`, GStreamer dev, `libasound2-dev`, `libjsoncpp-dev`, `libcurl4-openssl-dev`, `xvfb`).
+    - Pasos: `chmod +x linux/tools/7zz scripts/*.sh`, `flutter pub get`, `flutter analyze lib --no-fatal-infos --no-fatal-warnings`, `flutter test`, `flutter build linux --release`, `bash scripts/package_linux.sh --skip-build` (genera `Jellybris-Linux-x64.tar.gz` y `jellybris_2.2.0+3_amd64.deb` + `.sha256`), smoke test `xvfb-run -a timeout 10s ./build/linux/x64/release/bundle/jellybris` (éxito si permanece vivo hasta el timeout: código 124) y subida del artifact `Jellybris-Linux-x64` con `actions/upload-artifact@v4` (`if-no-files-found: error`).
+  - **Verificación local:** simulación completa del job Linux en Docker `jellybris-linux-dev:3.50.3` con `xvfb`: `flutter analyze` OK, `flutter test` 124/124, `flutter build linux --release` OK, empaquetado `.tar.gz`+`.deb` con checksums OK, smoke Xvfb con código 124 (proceso vivo 10 s) OK. Avisos de entorno headless (EGL/DRI3 sin GPU, D-Bus ausente, `cnativeapi`/keyring) no impiden el arranque.
 - [ ] **E5-T9 — Validación extremo a extremo en Linux.**
   - Login contra Jellyfin 12.x real, biblioteca, descarga, EPUB/PDF/CBZ/CBR/audio, anotaciones y sincronización con el plugin.
   - Verificar que no hay regresiones en Windows/Android.
@@ -607,11 +624,12 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-16 | Asistente | 3 | E3-T1 — Teclado y menús contextuales: atajos EPUB vía WebView, menús de selección/anotación (color, nota, copiar, eliminar), zoom PDF con Ctrl+rueda, atajos de anotaciones y ayuda visual de atajos | — | `shortcuts_help_dialog.dart`, `epubReader.dart`, `reader.js`, `pdfReader.dart`, `cbrCbzReader.dart`, `test/shortcuts_help_dialog_test.dart`; 88/88 tests; JS check OK; builds Windows/Android/Linux OK; verificación visual interactiva pendiente E3-T4/E5-T9 |
 | 2026-12-16 | Asistente | 3, 5 | E3-T2 — Panel de notas adaptativo + estados de sincronización; E5-T6 — UI/UX Linux (panel y atajos en EPUB clásico, menú de selección, pruebas responsive) | `98cd69f` | `annotations_panel.dart`, `annotation_sync_status.dart`, `book_annotation.dart/.g.dart` (`conflict`), repositorio, `epubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart`, `legacyEpubReader.dart`, `test/annotations_panel_test.dart` (9 pruebas); 97/97 tests; builds Windows/Linux/Android OK |
 | 2026-12-16 | Asistente | 3, 5 | E3-T3 — Pantallas heredadas adaptativas (`EditScreen`, `offlineBookReader`, `AudioPicker`) y ancho de línea EPUB 800 px; E5-T7 — Empaquetado Linux `tar.gz` + `.deb` (D-09), scripts de instalación/desinstalación, docs y checksums SHA-256 | `7118b13` | `EditScreen.dart`, `offlineBookReader.dart`, `AudioPicker.dart`, lectores con `showAudioPicker`, `reader.css`, `scripts/package_linux.sh`, `scripts/Install-Jellybris.sh`, `scripts/Uninstall-Jellybris.sh`, `docs/linux-packaging.md`, `test/legacy_screens_responsive_test.dart` (14 pruebas); 111/111 tests; builds Windows/Linux/Android OK; `dist/Jellybris-Linux-x64.tar.gz` y `dist/jellybris_2.2.0+3_amd64.deb` con `.sha256`; instalación `.deb` y scripts probados en Docker |
+| 2026-12-16 | Asistente | 3, 5 | E3-T4 — Pruebas responsive 360/768/1280/1920 (Login, shell HomeScreen móvil/escritorio con navegación, panel de notas en hoja/lateral) y correcciones de overflow/navegación; E5-T8 — Job Linux en GitHub Actions con analyze, tests, build release, empaquetado tar.gz/.deb, smoke Xvfb y artifact | — | `test/responsive_layout_test.dart` (13 pruebas), `homeScreen.dart`, `loginScreen.dart`, `downloadsScreen.dart`, `continueReadingScreen.dart`, `.github/workflows/ci.yml`; 124/124 tests Windows+Linux; analyze sin errores; builds Windows/Linux/Android OK; simulación Docker del job Linux con smoke Xvfb código 124 OK |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E3-T4 — Pruebas visuales/responsive** (360, 768, 1280 y 1920 px; overflow, navegación y panel de notas). En paralelo, la siguiente tarea Linux es **E5-T8 — CI Linux** (job `ubuntu-latest` con tests, analyze y build release; smoke test con `xvfb-run` si es viable).
+**Etapa 4 — E4-T1/E4-T2**: congelar el MVP de anotaciones (D-04) y crear el proyecto de plugin propio para Jellyfin 12.x (D-05). E3-T5 queda pendiente de entorno macOS con Xcode (D-07 macOS) y **E5-T9** requiere el plugin/sincronización para la validación extremo a extremo en Linux.
 
 ---
 

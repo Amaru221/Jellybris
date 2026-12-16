@@ -124,6 +124,16 @@ test -x ./Jellybris-Linux-x64/jellybris
 test -x ./Jellybris-Linux-x64/data/tools/7zz
 ```
 
+## CI Linux (E5-T8)
+
+El job `linux` de `.github/workflows/ci.yml` se ejecuta en `ubuntu-latest` con
+Flutter 3.50.3: instala las dependencias de compilación/runtime Linux, ejecuta
+`flutter analyze lib --no-fatal-infos --no-fatal-warnings`, `flutter test`,
+`flutter build linux --release`, `scripts/package_linux.sh --skip-build`, un
+smoke test de arranque con `xvfb-run` (`timeout 10s`, éxito si el proceso sigue
+vivo) y publica el artifact `Jellybris-Linux-x64` con el `.tar.gz`, el `.deb` y
+sus `.sha256`.
+
 ## Decisión D-09
 
 **Opción D — combinación: `tar.gz` portable + `.deb`.**
