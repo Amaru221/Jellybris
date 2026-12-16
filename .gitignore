@@ -73,7 +73,3 @@ lib/l10n/
 /libisar.so
 /libisar.dylib
 
-# .NET plugin build artifacts
-/plugin/**/bin/
-/plugin/**/obj/
-/plugin/**/TestResults/

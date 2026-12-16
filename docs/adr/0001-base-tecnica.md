@@ -64,9 +64,11 @@ decisiones que condicionan el resto del desarrollo.
   12.4.0; fijado en E4-T2), con `[ApiController]` + `[Authorize]`, `UserId`
   tomado del token y almacenamiento SQLite en la carpeta de datos del plugin
   (`<DataPath>/Jellybris/annotations.db`, `Microsoft.Data.Sqlite` 10.0.16;
-  implementado en E4-T4). Proyecto en `plugin/`, alcance del MVP en
-  `docs/plugin-mvp.md` y contratos en `docs/plugin-development.md`,
-  `docs/plugin-api.md` y `docs/plugin-storage.md`.
+  implementado en E4-T4).
+- El plugin se desarrolla, prueba y documenta en su propio repositorio:
+  **https://github.com/Amaru221/Jellyfin.Plugin.Jellybris** (extraído de
+  JellyBris el 2026-12-16; contiene el proyecto .NET, los tests y la
+  documentación del alcance, API, almacenamiento y desarrollo del plugin).
 - El cliente Flutter es local-first: Isar primero, cola de cambios pendientes,
   fusión por `updatedAt`/`Revision`, *tombstones* y modo degradado si el plugin
   no está instalado.
