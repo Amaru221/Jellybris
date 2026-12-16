@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.4.4+10](https://img.shields.io/badge/Version-2.4.4%2B10-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.4.4)
+[![Version: 2.4.5+11](https://img.shields.io/badge/Version-2.4.5%2B11-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.4.5)
 
 Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servidor **Jellyfin**. Jellybris es una adaptación de [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servi
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Disponible | `Jellybris-Setup-Windows-x64.exe` (instalador autónomo) y `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Disponible | `Jellybris-Android.apk` (release firmado) |
-| **Linux x64** | ✅ Disponible | `Jellybris-Linux-x64.tar.gz` (portable) y `jellybris_2.4.4+10_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Disponible | `Jellybris-Linux-x64.tar.gz` (portable) y `jellybris_2.4.5+11_amd64.deb` (Debian/Ubuntu) |
 | **macOS** | ⏳ Pendiente de compilación | Requiere entorno macOS con Xcode |
 | **iOS** | ⏳ Pendiente de compilación | Requiere entorno macOS con Xcode |
 
@@ -108,10 +108,10 @@ Ejecuta `Uninstall-Jellybris.ps1` desde la carpeta de instalación (o desde el p
 ### Linux (x64)
 
 - **Paquete portable (`Jellybris-Linux-x64.tar.gz`)**: descárgalo de [Releases](https://github.com/Amaru221/Jellybris/releases/latest), descomprímelo y ejecuta `./Jellybris-Linux-x64/jellybris` o `./install.sh` para instalarlo en tu usuario (`~/.local/opt/jellybris`, lanzador y acceso directo). Incluye `7zz` para cómics CBR/RAR.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.4.4+10_amd64.deb` o `sudo dpkg -i jellybris_2.4.4+10_amd64.deb && sudo apt-get -f install`. Instala en `/opt/jellybris`, crea el comando `jellybris`, el lanzador de escritorio y los iconos.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.4.5+11_amd64.deb` o `sudo dpkg -i jellybris_2.4.5+11_amd64.deb && sudo apt-get -f install`. Instala en `/opt/jellybris`, crea el comando `jellybris`, el lanzador de escritorio y los iconos.
 - Cada asset publica su checksum `.sha256`; instrucciones detalladas en [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
-> Para sincronizar anotaciones, progreso, sesiones, ajustes del lector y estadísticas entre Windows, Android y Linux, instala el **plugin Jellybris 0.2.2.0** en tu servidor Jellyfin (ver la sección siguiente).
+> Para sincronizar anotaciones, progreso, sesiones, ajustes del lector y estadísticas entre Windows, Android y Linux, instala el **plugin Jellybris 0.2.3.0** en tu servidor Jellyfin (ver la sección siguiente).
 
 ---
 
@@ -175,7 +175,7 @@ Jellybris puede sincronizar tu actividad de lectura entre varios dispositivos y 
 https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json
 ```
 
-3. Guarda, refresca el catálogo de complementos y busca **Jellybris** versión **`0.2.2.0`** (requiere **Jellyfin 12.x**).
+3. Guarda, refresca el catálogo de complementos y busca **Jellybris** versión **`0.2.3.0`** (requiere **Jellyfin 12.x**).
 4. Instálalo y reinicia Jellyfin cuando lo solicite.
 
 ### Panel de administración del plugin
@@ -191,7 +191,7 @@ Con el rol de administrador de Jellyfin, abre **Panel de control → Complemento
 - [`docs/reader-settings-sync.md`](docs/reader-settings-sync.md): ajustes del lector mediante Client Data Blobs.
 - [`docs/plugin-reading-sync.md`](docs/plugin-reading-sync.md) y [`docs/plugin-sync-ui.md`](docs/plugin-sync-ui.md): integración offline-first y UI de sincronización.
 
-La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas, panel de administración e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs), y la release del plugin en https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/tag/v0.2.2.0.
+La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas, panel de administración e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs), y la release del plugin en https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/tag/v0.2.3.0.
 
 ---
 

@@ -18,7 +18,8 @@ String annotationKindToWire(AnnotationKind kind) {
 }
 
 AnnotationKind annotationKindFromWire(Object? value) {
-  switch (value) {
+  final text = value?.toString().trim().toLowerCase();
+  switch (text) {
     case 'highlight':
       return AnnotationKind.highlight;
     case 'note':

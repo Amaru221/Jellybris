@@ -27,8 +27,7 @@ class _FakeResponse {
   final Object? body;
   final bool throwNetworkError;
 
-  const _FakeResponse(this.statusCode, this.body)
-      : throwNetworkError = false;
+  const _FakeResponse(this.statusCode, this.body) : throwNetworkError = false;
 
   const _FakeResponse.networkError()
       : statusCode = 0,
@@ -204,6 +203,20 @@ void main() {
     expect(mapped.serverRevision, 2);
   });
 
+  test('annotation kind parsing accepts lowercase and PascalCase responses',
+      () {
+    expect(annotationKindFromWire('highlight'), AnnotationKind.highlight);
+    expect(annotationKindFromWire('Highlight'), AnnotationKind.highlight);
+    expect(annotationKindFromWire('NOTE'), AnnotationKind.note);
+    expect(annotationKindFromWire(' Bookmark '), AnnotationKind.bookmark);
+    final remote = _remoteAnnotationJson()..['kind'] = 'Note';
+    expect(AnnotationDto.fromJson(remote).kind, AnnotationKind.note);
+    expect(
+      () => annotationKindFromWire('unknown'),
+      throwsA(isA<FormatException>()),
+    );
+  });
+
   test('listAnnotations sends GET with Authorization token and parses DTOs',
       () async {
     final adapter = _FakeAdapter()
@@ -251,10 +264,13 @@ void main() {
     expect(deleted.deletedAt, DateTime.utc(2026, 12, 16, 10, 10));
     expect(deleted.revision, 4);
 
-    expect(adapter.requests.map((r) => r.method), <String>['POST', 'PUT', 'DELETE']);
+    expect(adapter.requests.map((r) => r.method),
+        <String>['POST', 'PUT', 'DELETE']);
     expect(adapter.requests[0].uri.path, '/Jellybris/Annotations');
-    expect(adapter.requests[1].uri.path, '/Jellybris/Annotations/$_annotationId');
-    expect(adapter.requests[2].uri.path, '/Jellybris/Annotations/$_annotationId');
+    expect(
+        adapter.requests[1].uri.path, '/Jellybris/Annotations/$_annotationId');
+    expect(
+        adapter.requests[2].uri.path, '/Jellybris/Annotations/$_annotationId');
     final sentBody = adapter.requests[0].body! as Map<String, dynamic>;
     expect(sentBody['kind'], 'note');
     expect(sentBody.containsKey('userId'), isFalse);
@@ -283,7 +299,8 @@ void main() {
 
     expect(result.applied, 1);
     expect(result.serverTime, DateTime.utc(2026, 12, 16, 10, 6));
-    expect(result.annotations.single.deletedAt, DateTime.utc(2026, 12, 16, 10, 6));
+    expect(
+        result.annotations.single.deletedAt, DateTime.utc(2026, 12, 16, 10, 6));
     expect(result.annotations.single.revision, 6);
 
     final request = adapter.requests.single;
@@ -306,7 +323,8 @@ void main() {
       api2.listAnnotations(itemId: _bookId),
       throwsA(
         isA<AnnotationApiException>()
-            .having((e) => e.kind, 'kind', AnnotationApiErrorKind.pluginUnavailable)
+            .having(
+                (e) => e.kind, 'kind', AnnotationApiErrorKind.pluginUnavailable)
             .having((e) => e.isPluginUnavailable, 'isPluginUnavailable', isTrue)
             .having((e) => e.statusCode, 'statusCode', 404),
       ),
@@ -326,7 +344,8 @@ void main() {
       throwsA(
         isA<AnnotationApiException>()
             .having((e) => e.kind, 'kind', AnnotationApiErrorKind.notFound)
-            .having((e) => e.isPluginUnavailable, 'isPluginUnavailable', isFalse)
+            .having(
+                (e) => e.isPluginUnavailable, 'isPluginUnavailable', isFalse)
             .having((e) => e.errorCode, 'errorCode', 'not_found')
             .having((e) => e.message, 'message', 'Annotation not found.'),
       ),
@@ -341,7 +360,8 @@ void main() {
       })
       ..enqueue(401, '')
       ..enqueue(403, '')
-      ..enqueue(500, <String, dynamic>{'code': 'server_error', 'message': 'boom'})
+      ..enqueue(
+          500, <String, dynamic>{'code': 'server_error', 'message': 'boom'})
       ..enqueueNetworkError();
     final api = _api(adapter);
 
@@ -355,8 +375,8 @@ void main() {
     );
     await expectLater(
       api.listAnnotations(itemId: _bookId),
-      throwsA(isA<AnnotationApiException>()
-          .having((e) => e.kind, 'kind', AnnotationApiErrorKind.notAuthenticated)),
+      throwsA(isA<AnnotationApiException>().having(
+          (e) => e.kind, 'kind', AnnotationApiErrorKind.notAuthenticated)),
     );
     await expectLater(
       api.listAnnotations(itemId: _bookId),
@@ -377,7 +397,8 @@ void main() {
   });
 
   test('invalid response shape maps to invalidResponse', () async {
-    final adapter = _FakeAdapter()..enqueue(200, <String, dynamic>{'not': 'list'});
+    final adapter = _FakeAdapter()
+      ..enqueue(200, <String, dynamic>{'not': 'list'});
     final api = _api(adapter);
 
     await expectLater(
