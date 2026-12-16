@@ -15,6 +15,7 @@
   var rendition = null;
   var tocList = [];
   var annotationCfi = new Map();
+  var fontStack = '';
 
   // UAX #14 lets em dashes break on both sides (class B). Spanish dialogue
   // uses "—" as a quotation dash, so engines may leave the dash at the end of
@@ -208,6 +209,31 @@
     }
   }
 
+  function applyUserFontToDocument(doc) {
+    if (!doc) return;
+    var existing = doc.querySelector('style[data-jellybris="font"]');
+    if (!fontStack) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (!existing) {
+      existing = doc.createElement('style');
+      existing.setAttribute('data-jellybris', 'font');
+      (doc.head || doc.documentElement).appendChild(existing);
+    }
+    existing.textContent =
+      'html, body, body *:not(code):not(pre):not(kbd):not(samp) { font-family: ' +
+      fontStack + ' !important; }';
+  }
+
+  function setFontFamily(stack) {
+    fontStack = stack ? String(stack) : '';
+    if (!rendition) return;
+    rendition.getContents().forEach(function (contents) {
+      applyUserFontToDocument(contents.document);
+    });
+  }
+
   function hasBridge() {
     return !!(window.flutter_inappwebview && window.flutter_inappwebview.callHandler);
   }
@@ -285,6 +311,7 @@
       var doc = contents.document;
       protectDashesInDocument(doc);
       installBaseStyles(doc);
+      applyUserFontToDocument(doc);
       centerStandaloneImages(doc);
       doc.addEventListener('copy', function (event) {
         try {
@@ -467,6 +494,7 @@
 
       var doublePage = !!payload.doublePage;
       document.body.classList.toggle('jb-spread-double', doublePage);
+      fontStack = payload.fontFamily ? String(payload.fontFamily) : '';
 
       book = ePub();
       await book.open(payload.epubBase64, 'base64');
@@ -519,7 +547,8 @@
     removeAnnotation: removeAnnotation,
     clearSelection: clearSelection,
     setTheme: applyTheme,
-    setDoublePage: setDoublePage
+    setDoublePage: setDoublePage,
+    setFontFamily: setFontFamily
   };
 
   window.addEventListener('keydown', onKeyDown);
