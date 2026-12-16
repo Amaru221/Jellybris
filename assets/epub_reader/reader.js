@@ -81,16 +81,19 @@
     return text ? String(text).replace(/\u2060/g, '') : '';
   }
 
-  // Keep illustrations inside the page and centered when the publisher did
-  // not style them. Book CSS still wins for width/height where it is more
-  // specific; these rules only fill in safe defaults.
+  // Keep illustrations inside the page at their natural size (never
+  // upscaled) and centered. Book CSS still wins for deliberate smaller
+  // widths; these rules only stop cover/images from being stretched to the
+  // full page width and fill in safe defaults.
   function installBaseStyles(doc) {
     if (!doc || doc.querySelector('style[data-jellybris="base"]')) return;
     var style = doc.createElement('style');
     style.setAttribute('data-jellybris', 'base');
     style.textContent =
-      'img { max-width: 100% !important; height: auto !important; max-height: 100vh; }\n' +
-      'svg { max-width: 100% !important; }';
+      'img { max-width: 100% !important; height: auto !important; max-height: 100vh !important; }\n' +
+      'svg { max-width: 100% !important; }\n' +
+      'img[data-jb-standalone], svg[data-jb-standalone] { display: block !important; margin-left: auto !important; margin-right: auto !important; }\n' +
+      'svg[data-jb-standalone] { width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100vh !important; }';
     (doc.head || doc.documentElement).appendChild(style);
   }
 
@@ -99,22 +102,100 @@
       display === 'inline-flex' || display === 'contents' || display === 'ruby';
   }
 
+  function parsePixelLength(value) {
+    if (!value) return 0;
+    var text = String(value).trim();
+    if (!/^[0-9]+(\.[0-9]+)?(px)?$/i.test(text)) return 0;
+    return parseFloat(text);
+  }
+
+  function svgIntrinsicSize(svg) {
+    var viewBox = svg.getAttribute('viewBox');
+    if (viewBox) {
+      var parts = viewBox.trim().split(/[\s,]+/);
+      if (parts.length === 4) {
+        var w = parseFloat(parts[2]);
+        var h = parseFloat(parts[3]);
+        if (w > 0 && h > 0) return { width: w, height: h };
+      }
+    }
+    var image = svg.querySelector('image');
+    if (image) {
+      var iw = parsePixelLength(image.getAttribute('width'));
+      var ih = parsePixelLength(image.getAttribute('height'));
+      if (iw > 0 && ih > 0) return { width: iw, height: ih };
+    }
+    var sw = parsePixelLength(svg.getAttribute('width'));
+    var sh = parsePixelLength(svg.getAttribute('height'));
+    if (sw > 0 && sh > 0) return { width: sw, height: sh };
+    return null;
+  }
+
+  function normalizeStandaloneImage(el) {
+    var tag = el.tagName ? el.tagName.toLowerCase() : '';
+    if (tag === 'svg') {
+      var size = svgIntrinsicSize(el);
+      if (!size) return false;
+      // Some cover wrappers use width/height="100%" plus
+      // preserveAspectRatio="none", which stretches the cover over the whole
+      // page. Use the viewBox/image intrinsic size and keep the aspect ratio.
+      el.setAttribute('width', String(size.width));
+      el.setAttribute('height', String(size.height));
+      el.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+      el.setAttribute('data-jb-standalone', 'true');
+      return true;
+    }
+    if (tag === 'img') {
+      el.setAttribute('data-jb-standalone', 'true');
+      var clampToNaturalWidth = function () {
+        if (!el.naturalWidth || !el.naturalHeight) return;
+        if (el.getBoundingClientRect().width > el.naturalWidth + 0.5) {
+          el.style.setProperty('width', 'auto', 'important');
+        }
+      };
+      if (el.complete && el.naturalWidth > 0) {
+        clampToNaturalWidth();
+      } else {
+        el.addEventListener('load', clampToNaturalWidth, { once: true });
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function blockTextWithoutMetadata(block) {
+    var text = (block.textContent || '').replace(/\s+/g, '');
+    var metadata = block.querySelectorAll('title, desc, script, style');
+    for (var i = 0; i < metadata.length; i++) {
+      var part = (metadata[i].textContent || '').replace(/\s+/g, '');
+      if (part) text = text.split(part).join('');
+    }
+    return text;
+  }
+
   function centerStandaloneImages(doc) {
     if (!doc || !doc.body || !doc.defaultView) return;
-    var imgs = doc.body.querySelectorAll('img');
-    for (var i = 0; i < imgs.length; i++) {
-      var img = imgs[i];
-      if (isInSkippedTag(img)) continue;
-      var block = img.parentElement;
+    var elements = doc.body.querySelectorAll('img, svg');
+    for (var i = 0; i < elements.length; i++) {
+      var el = elements[i];
+      if (isInSkippedTag(el)) continue;
+      var tag = el.tagName.toLowerCase();
+      if (tag === 'svg') {
+        // Only SVG image wrappers (e.g. cover pages) are normalized; leave
+        // decorative vector graphics untouched.
+        if (!el.querySelector('image')) continue;
+        if (el.querySelector('text')) continue;
+      }
+      var block = el.parentElement;
       while (block && block !== doc.body) {
         var display = doc.defaultView.getComputedStyle(block).display;
         if (!isInlineDisplay(display)) break;
         block = block.parentElement;
       }
       if (!block || block === doc.body) continue;
-      var text = (block.textContent || '').replace(/\s+/g, '');
-      if (text !== '') continue;
-      if (block.querySelectorAll('img').length !== 1) continue;
+      if (blockTextWithoutMetadata(block) !== '') continue;
+      if (block.querySelectorAll('img, svg').length !== 1) continue;
+      if (!normalizeStandaloneImage(el)) continue;
       var blockDisplay = doc.defaultView.getComputedStyle(block);
       if (blockDisplay.float && blockDisplay.float !== 'none') {
         // Floated image wrappers shrink to the image width; unfloat them so
@@ -124,9 +205,6 @@
         block.style.setProperty('margin-right', 'auto', 'important');
         block.style.setProperty('text-align', 'center', 'important');
       }
-      img.style.setProperty('display', 'block', 'important');
-      img.style.setProperty('margin-left', 'auto', 'important');
-      img.style.setProperty('margin-right', 'auto', 'important');
     }
   }
 
