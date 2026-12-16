@@ -307,21 +307,37 @@
       'html body a, html body a * { color: ' + link + ' !important; text-decoration-color: ' + link + ' !important; }';
   }
 
+  function customReadingColorsActive() {
+    return readingBackground !== null && readingTextColor !== null;
+  }
+
+  function effectiveReadingBackground() {
+    if (customReadingColorsActive()) return argbToHex(readingBackground);
+    return appTheme === 'dark' ? 'rgb(18,20,26)' : 'rgb(255,255,255)';
+  }
+
+  function effectiveReadingForeground() {
+    if (customReadingColorsActive()) return argbToHex(readingTextColor);
+    return appTheme === 'dark' ? 'rgb(232,232,232)' : 'rgb(26,26,26)';
+  }
+
   function updateOuterReadingColors() {
-    var dark = readingBackground !== null && readingTextColor !== null
-      ? isDarkArgb(readingBackground)
-      : appTheme === 'dark';
+    var custom = customReadingColorsActive();
+    var dark = custom ? isDarkArgb(readingBackground) : appTheme === 'dark';
+    var background = effectiveReadingBackground();
+    var foreground = effectiveReadingForeground();
     document.body.classList.toggle('dark', dark);
-    if (readingBackground !== null && readingTextColor !== null) {
-      var background = argbToHex(readingBackground);
-      var foreground = argbToHex(readingTextColor);
-      document.documentElement.style.setProperty('background-color', background, 'important');
-      document.body.style.setProperty('background-color', background, 'important');
-      document.body.style.setProperty('color', foreground, 'important');
-    } else {
-      document.documentElement.style.removeProperty('background-color');
-      document.body.style.removeProperty('background-color');
-      document.body.style.removeProperty('color');
+    var root = document.documentElement;
+    root.style.setProperty('--jb-reader-background', background);
+    root.style.setProperty('--jb-reader-foreground', foreground);
+    root.style.setProperty('background-color', background, 'important');
+    document.body.style.setProperty('background-color', background, 'important');
+    document.body.style.setProperty('color', foreground, 'important');
+    var viewer = document.getElementById('viewer');
+    if (viewer) viewer.style.setProperty('background-color', background, 'important');
+    var frames = document.querySelectorAll('#viewer iframe');
+    for (var i = 0; i < frames.length; i++) {
+      frames[i].style.setProperty('background-color', background, 'important');
     }
   }
 
@@ -339,8 +355,7 @@
     readingTextColor = textColor === null || textColor === undefined
       ? null
       : Number(textColor) >>> 0;
-    updateOuterReadingColors();
-    applyReadingColorsToAllContents();
+    applyTheme(appTheme);
   }
 
   function hasBridge() {
@@ -406,10 +421,14 @@
     appTheme = theme === 'dark' ? 'dark' : 'light';
     updateOuterReadingColors();
     if (!rendition) return;
-    var dark = appTheme === 'dark';
+    var dark = isDarkArgb(customReadingColorsActive()
+      ? readingBackground
+      : (appTheme === 'dark' ? 0xFF12141A : 0xFFFFFFFF));
     try {
-      rendition.themes.override('color', dark ? '#e8e8e8' : '#1a1a1a');
-      rendition.themes.override('background', dark ? '#12141a' : '#ffffff');
+      // Feed the effective (custom or app) colors into epub.js themes before
+      // any chapter iframe is rendered, then reinforce them in each content.
+      rendition.themes.override('color', effectiveReadingForeground());
+      rendition.themes.override('background', effectiveReadingBackground());
       rendition.themes.override('a', dark ? '#7cc4ff' : '#0b5cad');
     } catch (e) {
       console.warn('Theme error: ' + e);

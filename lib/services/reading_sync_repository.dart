@@ -9,6 +9,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/services/reading_sync_merge.dart';
+import 'package:jellybris/utils/item_id.dart';
 
 class ReadingSyncRepository {
   ReadingSyncRepository(
@@ -19,7 +20,126 @@ class ReadingSyncRepository {
   final Isar _isar;
   final DateTime Function() _clock;
 
-  String _key(String userId, String itemId) => '$userId|$itemId';
+  String _key(String userId, String itemId) =>
+      '$userId|${canonicalItemId(itemId)}';
+
+  /// Collapses rows written with legacy non-canonical item ids (for example a
+  /// compact 32-hex Jellyfin id) into the canonical dashed GUID row used by
+  /// the plugin. Without this, a pending compact row survives forever next to
+  /// the clean canonical row returned by the server. Local dirty content and
+  /// the newest progress are preserved.
+  Future<void> migrateLegacyItemIds(String userId) async {
+    final progressRows = await _isar.readingProgressLocals
+        .filter()
+        .userIdEqualTo(userId)
+        .findAll();
+    for (final legacy in progressRows) {
+      final canonical = canonicalItemId(legacy.itemId);
+      if (canonical == legacy.itemId) continue;
+      final targetKey = _key(userId, canonical);
+      final target = await _isar.readingProgressLocals
+          .where()
+          .localKeyEqualTo(targetKey)
+          .findFirst();
+      final oldKey = legacy.localKey;
+      if (target == null) {
+        legacy
+          ..localKey = targetKey
+          ..itemId = canonical;
+        await _isar.writeTxn(() => _isar.readingProgressLocals.put(legacy));
+        continue;
+      }
+      if (target.isarId == legacy.isarId) continue;
+      final legacyPreferred = legacy.dirty &&
+          (!target.dirty || legacy.updatedAt.isAfter(target.updatedAt));
+      final source = legacyPreferred ? legacy : target;
+      final merged = ReadingProgressLocal(
+        isarId: target.isarId,
+        localKey: targetKey,
+        userId: userId,
+        itemId: canonical,
+        percentage: source.percentage,
+        position: source.position,
+        isFinished: source.isFinished,
+        currentPage: source.currentPage,
+        totalPages: source.totalPages,
+        chapterIndex: source.chapterIndex,
+        chapterTitle: source.chapterTitle,
+        pageInChapter: source.pageInChapter,
+        totalPagesInChapter: source.totalPagesInChapter,
+        deviceId: source.deviceId,
+        lastReadAt: _latestDate(legacy.lastReadAt, target.lastReadAt),
+        updatedAt: legacy.updatedAt.isAfter(target.updatedAt)
+            ? legacy.updatedAt
+            : target.updatedAt,
+        revision:
+            target.revision != 0 ? target.revision : legacy.revision,
+        dirty: legacy.dirty || target.dirty,
+        lastSyncedAt: _latestDate(legacy.lastSyncedAt, target.lastSyncedAt),
+        conflict: legacy.conflict || target.conflict,
+      );
+      await _isar.writeTxn(() async {
+        await _isar.readingProgressLocals.put(merged);
+        if (legacy.isarId != target.isarId && oldKey != targetKey) {
+          await _isar.readingProgressLocals.delete(legacy.isarId);
+        }
+      });
+    }
+
+    final blobRows = await _isar.clientDataBlobLocals
+        .filter()
+        .userIdEqualTo(userId)
+        .findAll();
+    for (final legacy in blobRows) {
+      final canonical = canonicalItemId(legacy.itemId);
+      if (canonical == legacy.itemId) continue;
+      final targetKey = _key(userId, canonical);
+      final target = await _isar.clientDataBlobLocals
+          .where()
+          .localKeyEqualTo(targetKey)
+          .findFirst();
+      if (target == null) {
+        legacy
+          ..localKey = targetKey
+          ..itemId = canonical;
+        await _isar.writeTxn(() => _isar.clientDataBlobLocals.put(legacy));
+        continue;
+      }
+      if (target.isarId == legacy.isarId) continue;
+      final legacyPreferred = legacy.dirty &&
+          (!target.dirty || legacy.updatedAt.isAfter(target.updatedAt));
+      final source = legacyPreferred ? legacy : target;
+      final merged = ClientDataBlobLocal(
+        isarId: target.isarId,
+        localKey: targetKey,
+        userId: userId,
+        itemId: canonical,
+        dataJson: source.dataJson,
+        deviceId: source.deviceId,
+        updatedAt: legacy.updatedAt.isAfter(target.updatedAt)
+            ? legacy.updatedAt
+            : target.updatedAt,
+        serverUpdatedAt: target.serverUpdatedAt.isAfter(legacy.serverUpdatedAt)
+            ? target.serverUpdatedAt
+            : legacy.serverUpdatedAt,
+        revision:
+            target.revision != 0 ? target.revision : legacy.revision,
+        dirty: legacy.dirty || target.dirty,
+        lastSyncedAt: _latestDate(legacy.lastSyncedAt, target.lastSyncedAt),
+        conflict: legacy.conflict || target.conflict,
+      );
+      await _isar.writeTxn(() async {
+        await _isar.clientDataBlobLocals.put(merged);
+        await _isar.clientDataBlobLocals.delete(legacy.isarId);
+      });
+    }
+  }
+
+  static DateTime? _latestDate(DateTime? a, DateTime? b) {
+    if (a == null) return b;
+    if (b == null) return a;
+    return a.isAfter(b) ? a : b;
+  }
 
   // -------------------------------------------------------------------------
   // Reading progress
@@ -56,7 +176,7 @@ class ReadingSyncRepository {
         .findAll();
     final filtered = itemId == null
         ? pending
-        : pending.where((p) => p.itemId == itemId).toList();
+        : pending.where((p) => sameItemId(p.itemId, itemId)).toList();
     if (limit != null && filtered.length > limit) {
       return filtered.sublist(0, limit);
     }
@@ -74,13 +194,14 @@ class ReadingSyncRepository {
     bool dirty = true,
     bool conflict = false,
   }) async {
-    final existing = await getProgressRecord(userId, progress.itemId);
+    final canonicalId = canonicalItemId(progress.itemId);
+    final existing = await getProgressRecord(userId, canonicalId);
     final now = _clock();
     final local = ReadingProgressLocal(
       isarId: existing?.isarId ?? Isar.autoIncrement,
-      localKey: _key(userId, progress.itemId),
+      localKey: _key(userId, canonicalId),
       userId: userId,
-      itemId: progress.itemId,
+      itemId: canonicalId,
       percentage: progress.percentage.clamp(0.0, 100.0).toDouble(),
       position: progress.position,
       isFinished: progress.isFinished,
@@ -169,7 +290,7 @@ class ReadingSyncRepository {
         .findAll();
     final filtered = itemId == null
         ? pending
-        : pending.where((b) => b.itemId == itemId).toList();
+        : pending.where((b) => sameItemId(b.itemId, itemId)).toList();
     if (limit != null && filtered.length > limit) {
       return filtered.sublist(0, limit);
     }
@@ -191,16 +312,17 @@ class ReadingSyncRepository {
     bool dirty = true,
     bool conflict = false,
   }) async {
+    final canonicalId = canonicalItemId(blob.itemId);
     final existing = await _isar.clientDataBlobLocals
         .where()
-        .localKeyEqualTo(_key(userId, blob.itemId))
+        .localKeyEqualTo(_key(userId, canonicalId))
         .findFirst();
     final now = _clock();
     final local = ClientDataBlobLocal(
       isarId: existing?.isarId ?? Isar.autoIncrement,
-      localKey: _key(userId, blob.itemId),
+      localKey: _key(userId, canonicalId),
       userId: userId,
-      itemId: blob.itemId,
+      itemId: canonicalId,
       dataJson: jsonEncode(blob.data),
       deviceId: deviceId ?? blob.deviceId,
       updatedAt: (updatedAt ?? blob.updatedAt).toUtc(),
@@ -249,16 +371,23 @@ class ReadingSyncRepository {
     String itemId,
     ReadingProgressDto progress,
   ) async {
-    final entry = await _isar.entrys.where().idEqualTo(itemId).findFirst();
-    if (entry == null) return;
-    entry.progress = progress.percentage.clamp(0.0, 100.0).toDouble();
+    final canonical = canonicalItemId(itemId);
+    final compact = compactItemId(canonical);
+    var entry = await _isar.entrys.where().idEqualTo(canonical).findFirst();
+    if (entry == null && compact != canonical) {
+      entry = await _isar.entrys.where().idEqualTo(compact).findFirst();
+    }
+    entry ??= await _isar.entrys.where().idEqualTo(itemId).findFirst();
+    final target = entry;
+    if (target == null) return;
+    target.progress = progress.percentage.clamp(0.0, 100.0).toDouble();
     if (progress.position.isNotEmpty) {
-      entry.epubCfi = progress.position;
+      target.epubCfi = progress.position;
     }
     if (progress.totalPages > 0 || progress.currentPage > 0) {
-      entry.pageNum = progress.currentPage;
+      target.pageNum = progress.currentPage;
     }
-    await _isar.writeTxn(() => _isar.entrys.put(entry));
+    await _isar.writeTxn(() => _isar.entrys.put(target));
   }
 
   ReadingProgressDto progressToDto(ReadingProgressLocal local) =>

@@ -7,6 +7,7 @@
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/services/reading_sync_api.dart';
 import 'package:jellybris/services/reading_sync_repository.dart';
+import 'package:jellybris/utils/item_id.dart';
 
 class ReadingSyncSummary {
   final DateTime serverTime;
@@ -48,14 +49,18 @@ class ReadingSyncEngine {
       final entries = chunk.map(repository.progressToDto).toList();
       final response = await api.putProgressBatch(entries);
       final localById = <String, ReadingProgressDto>{
-        for (final entry in entries) entry.itemId: entry,
+        for (final entry in entries) canonicalItemId(entry.itemId): entry,
       };
       final retry = <ReadingProgressDto>[];
       for (final result in response.results) {
+        final resultId = canonicalItemId(result.itemId);
         latestServerTime = _latest(latestServerTime, result.progress.updatedAt);
-        final local = localById[result.itemId];
+        final local = localById[resultId];
         if (!result.conflict) {
-          await repository.markProgressSynced(userId, result.progress);
+          await repository.markProgressSynced(
+            userId,
+            result.progress.copyWith(itemId: resultId),
+          );
           pushedProgress++;
           continue;
         }
@@ -64,14 +69,14 @@ class ReadingSyncEngine {
         final resolved = await repository.resolveProgressConflict(
           userId: userId,
           local: local,
-          server: result.progress,
+          server: result.progress.copyWith(itemId: resultId),
         );
         final record =
-            await repository.getProgressRecord(userId, result.itemId);
+            await repository.getProgressRecord(userId, resultId);
         if (record != null && record.dirty) {
           retry.add(resolved);
         } else {
-          await repository.applyProgressToEntry(result.itemId, resolved);
+          await repository.applyProgressToEntry(resultId, resolved);
           pulled++;
         }
       }
@@ -79,27 +84,31 @@ class ReadingSyncEngine {
       if (retry.isNotEmpty) {
         final retryResponse = await api.putProgressBatch(retry);
         final retryById = <String, ReadingProgressDto>{
-          for (final entry in retry) entry.itemId: entry,
+          for (final entry in retry) canonicalItemId(entry.itemId): entry,
         };
         for (final result in retryResponse.results) {
+          final resultId = canonicalItemId(result.itemId);
           latestServerTime =
               _latest(latestServerTime, result.progress.updatedAt);
           if (!result.conflict) {
-            await repository.markProgressSynced(userId, result.progress);
+            await repository.markProgressSynced(
+              userId,
+              result.progress.copyWith(itemId: resultId),
+            );
             pushedProgress++;
           } else {
             conflicts++;
-            final local = retryById[result.itemId];
+            final local = retryById[resultId];
             if (local != null) {
               final resolved = await repository.resolveProgressConflict(
                 userId: userId,
                 local: local,
-                server: result.progress,
+                server: result.progress.copyWith(itemId: resultId),
               );
               final record =
-                  await repository.getProgressRecord(userId, result.itemId);
+                  await repository.getProgressRecord(userId, resultId);
               if (record == null || !record.dirty) {
-                await repository.applyProgressToEntry(result.itemId, resolved);
+                await repository.applyProgressToEntry(resultId, resolved);
                 pulled++;
               }
             }
@@ -113,15 +122,19 @@ class ReadingSyncEngine {
       final entries = chunk.map(repository.blobToDto).toList();
       final response = await api.putBlobBatch(entries);
       final localById = <String, ClientDataBlobDto>{
-        for (final entry in entries) entry.itemId: entry,
+        for (final entry in entries) canonicalItemId(entry.itemId): entry,
       };
       final retry = <ClientDataBlobDto>[];
       for (final result in response.results) {
+        final resultId = canonicalItemId(result.itemId);
         latestServerTime =
             _latest(latestServerTime, result.blob.serverUpdatedAt);
-        final local = localById[result.itemId];
+        final local = localById[resultId];
         if (!result.conflict) {
-          await repository.markBlobSynced(userId, result.blob);
+          await repository.markBlobSynced(
+            userId,
+            result.blob.copyWith(itemId: resultId),
+          );
           pushedBlobs++;
           continue;
         }
@@ -130,11 +143,11 @@ class ReadingSyncEngine {
         final resolved = await repository.resolveBlobConflict(
           userId: userId,
           local: local,
-          server: result.blob,
+          server: result.blob.copyWith(itemId: resultId),
         );
         final record = (await repository.pendingBlobs(
           userId,
-          itemId: result.itemId,
+          itemId: resultId,
         ))
             .isNotEmpty;
         if (record) {
@@ -147,30 +160,34 @@ class ReadingSyncEngine {
       if (retry.isNotEmpty) {
         final retryResponse = await api.putBlobBatch(retry);
         final retryById = <String, ClientDataBlobDto>{
-          for (final entry in retry) entry.itemId: entry,
+          for (final entry in retry) canonicalItemId(entry.itemId): entry,
         };
         for (final result in retryResponse.results) {
+          final resultId = canonicalItemId(result.itemId);
           latestServerTime =
               _latest(latestServerTime, result.blob.serverUpdatedAt);
           if (!result.conflict) {
-            await repository.markBlobSynced(userId, result.blob);
+            await repository.markBlobSynced(
+              userId,
+              result.blob.copyWith(itemId: resultId),
+            );
             pushedBlobs++;
           } else {
             conflicts++;
-            final local = retryById[result.itemId];
+            final local = retryById[resultId];
             if (local != null) {
               final resolved = await repository.resolveBlobConflict(
                 userId: userId,
                 local: local,
-                server: result.blob,
+                server: result.blob.copyWith(itemId: resultId),
               );
               final pending = await repository.pendingBlobs(
                 userId,
-                itemId: result.itemId,
+                itemId: resultId,
               );
               if (pending.isEmpty) pulled++;
               // resolved remains dirty if still different from server.
-              assert(resolved.itemId == result.itemId);
+              assert(resolved.itemId == resultId);
             }
           }
         }
@@ -191,14 +208,15 @@ class ReadingSyncEngine {
     required String userId,
     required String itemId,
   }) async {
+    final canonical = canonicalItemId(itemId);
     var pushedProgress = 0;
     var pushedBlobs = 0;
     var conflicts = 0;
     var pulled = 0;
     DateTime? latestServerTime;
 
-    final remoteProgress = await api.getProgress(itemId);
-    final localRecord = await repository.getProgressRecord(userId, itemId);
+    final remoteProgress = await api.getProgress(canonical);
+    final localRecord = await repository.getProgressRecord(userId, canonical);
     if (localRecord != null && localRecord.dirty) {
       var localDto = repository.progressToDto(localRecord);
       var settled = false;
@@ -206,9 +224,11 @@ class ReadingSyncEngine {
         final result = await api.putProgress(localDto);
         latestServerTime = _latest(latestServerTime, result.progress.updatedAt);
         if (!result.conflict) {
-          final synced =
-              await repository.markProgressSynced(userId, result.progress);
-          await repository.applyProgressToEntry(itemId, synced);
+          final synced = await repository.markProgressSynced(
+            userId,
+            result.progress.copyWith(itemId: canonical),
+          );
+          await repository.applyProgressToEntry(canonical, synced);
           pushedProgress++;
           settled = true;
           break;
@@ -217,11 +237,11 @@ class ReadingSyncEngine {
         final resolved = await repository.resolveProgressConflict(
           userId: userId,
           local: localDto,
-          server: result.progress,
+          server: result.progress.copyWith(itemId: canonical),
         );
-        final current = await repository.getProgressRecord(userId, itemId);
+        final current = await repository.getProgressRecord(userId, canonical);
         if (current == null || !current.dirty) {
-          await repository.applyProgressToEntry(itemId, resolved);
+          await repository.applyProgressToEntry(canonical, resolved);
           pulled++;
           settled = true;
           break;
@@ -230,19 +250,21 @@ class ReadingSyncEngine {
       }
 
       // Leave the row dirty for a future retry if it could not be settled.
-      assert(settled || localDto.itemId == itemId);
+      assert(settled || localDto.itemId == canonical);
     } else if (remoteProgress != null) {
-      final synced =
-          await repository.markProgressSynced(userId, remoteProgress);
-      await repository.applyProgressToEntry(itemId, synced);
+      final synced = await repository.markProgressSynced(
+        userId,
+        remoteProgress.copyWith(itemId: canonical),
+      );
+      await repository.applyProgressToEntry(canonical, synced);
       pulled++;
       latestServerTime = _latest(latestServerTime, remoteProgress.updatedAt);
     }
 
-    final remoteBlob = await api.getBlob(itemId);
+    final remoteBlob = await api.getBlob(canonical);
     final pendingBlobRecords =
-        await repository.pendingBlobs(userId, itemId: itemId);
-    final localBlob = await repository.getBlob(userId, itemId);
+        await repository.pendingBlobs(userId, itemId: canonical);
+    final localBlob = await repository.getBlob(userId, canonical);
     if (pendingBlobRecords.isNotEmpty && localBlob != null) {
       var localDto = localBlob;
       for (var attempt = 0; attempt < 3; attempt++) {
@@ -250,7 +272,10 @@ class ReadingSyncEngine {
         latestServerTime =
             _latest(latestServerTime, result.blob.serverUpdatedAt);
         if (!result.conflict) {
-          await repository.markBlobSynced(userId, result.blob);
+          await repository.markBlobSynced(
+            userId,
+            result.blob.copyWith(itemId: canonical),
+          );
           pushedBlobs++;
           break;
         }
@@ -258,11 +283,11 @@ class ReadingSyncEngine {
         final resolved = await repository.resolveBlobConflict(
           userId: userId,
           local: localDto,
-          server: result.blob,
+          server: result.blob.copyWith(itemId: canonical),
         );
         final stillDirty = (await repository.pendingBlobs(
           userId,
-          itemId: itemId,
+          itemId: canonical,
         ))
             .isNotEmpty;
         if (!stillDirty) {
@@ -272,7 +297,10 @@ class ReadingSyncEngine {
         localDto = resolved;
       }
     } else if (remoteBlob != null) {
-      await repository.markBlobSynced(userId, remoteBlob);
+      await repository.markBlobSynced(
+        userId,
+        remoteBlob.copyWith(itemId: canonical),
+      );
       pulled++;
       latestServerTime = _latest(latestServerTime, remoteBlob.serverUpdatedAt);
     }

@@ -16,6 +16,7 @@ import 'package:jellybris/services/reading_sync_api.dart';
 import 'package:jellybris/services/reading_sync_engine.dart';
 import 'package:jellybris/services/reading_sync_repository.dart';
 import 'package:jellybris/services/reading_sync_service.dart';
+import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum ReadingSyncPhase { idle, syncing, synced, pluginUnavailable, error }
@@ -150,6 +151,7 @@ class ReadingSyncController extends ChangeNotifier {
       if (isar == null) return null;
       final api = await ReadingSyncApi.fromPreferences(prefs: prefs);
       final repository = ReadingSyncRepository(isar);
+      await repository.migrateLegacyItemIds(userId);
       final engine = ReadingSyncEngine(api: api, repository: repository);
       final service = ReadingSyncService(engine: engine);
       return ReadingSyncRuntime(
@@ -174,8 +176,8 @@ class ReadingSyncController extends ChangeNotifier {
 
   /// Pulls/pushes the progress and blob of a book being opened.
   Future<void> onBookOpened({required String itemId}) async {
-    _activeItemId = itemId;
-    await _runSync(itemId: itemId, refreshRuntime: false);
+    _activeItemId = canonicalItemId(itemId);
+    await _runSync(itemId: _activeItemId, refreshRuntime: false);
   }
 
   /// Persists a local reading progress change in Isar and schedules an upload.
@@ -192,14 +194,15 @@ class ReadingSyncController extends ChangeNotifier {
     int totalPagesInChapter = 0,
   }) async {
     try {
+      final canonicalId = canonicalItemId(itemId);
       final runtime = _runtime ??= await _runtimeFactory();
       if (runtime == null || _disposed) return;
       final existing =
-          await runtime.repository.getProgress(runtime.userId, itemId);
+          await runtime.repository.getProgress(runtime.userId, canonicalId);
       final now = _clock();
       final progress = ReadingProgressDto(
         userId: runtime.userId,
-        itemId: itemId,
+        itemId: canonicalId,
         percentage: percentage.clamp(0.0, 100.0).toDouble(),
         position: position,
         isFinished: isFinished || percentage >= 100,
@@ -222,7 +225,7 @@ class ReadingSyncController extends ChangeNotifier {
       final pending = await runtime.repository.pendingCount(runtime.userId);
       if (_disposed) return;
       _setState(_state.copyWith(pendingCount: pending));
-      _scheduleSync(itemId: itemId);
+      _scheduleSync(itemId: canonicalId);
     } catch (_) {
       // Local reading must never fail because sync bookkeeping failed.
     }
@@ -235,13 +238,15 @@ class ReadingSyncController extends ChangeNotifier {
     required Object? data,
   }) async {
     try {
+      final canonicalId = canonicalItemId(itemId);
       final runtime = _runtime ??= await _runtimeFactory();
       if (runtime == null || _disposed) return;
-      final existing = await runtime.repository.getBlob(runtime.userId, itemId);
+      final existing =
+          await runtime.repository.getBlob(runtime.userId, canonicalId);
       final now = _clock();
       final blob = ClientDataBlobDto(
         userId: runtime.userId,
-        itemId: itemId,
+        itemId: canonicalId,
         data: data,
         deviceId: runtime.deviceId,
         updatedAt: now,
@@ -256,14 +261,14 @@ class ReadingSyncController extends ChangeNotifier {
       final pending = await runtime.repository.pendingCount(runtime.userId);
       if (_disposed) return;
       _setState(_state.copyWith(pendingCount: pending));
-      _scheduleSync(itemId: itemId);
+      _scheduleSync(itemId: canonicalId);
     } catch (_) {
       // Local reader data must never fail because sync bookkeeping failed.
     }
   }
 
   void _scheduleSync({required String itemId}) {
-    _activeItemId = itemId;
+    _activeItemId = canonicalItemId(itemId);
     _localChangeTimer?.cancel();
     if (localChangeDebounce == Duration.zero) {
       unawaited(_runSync(itemId: null, refreshRuntime: false));
@@ -283,7 +288,7 @@ class ReadingSyncController extends ChangeNotifier {
 
   /// Retries synchronization for a single book's progress/blobs.
   Future<void> retryItem(String itemId) =>
-      _runSync(itemId: itemId, refreshRuntime: false);
+      _runSync(itemId: canonicalItemId(itemId), refreshRuntime: false);
 
   /// Refreshes the pending local change count for the UI.
   Future<int> refreshPendingCount() async {
@@ -340,6 +345,7 @@ class ReadingSyncController extends ChangeNotifier {
     required bool refreshRuntime,
   }) async {
     if (_disposed) return;
+    final scopedItemId = itemId == null ? null : canonicalItemId(itemId);
     if (_syncInFlight) {
       _syncQueued = true;
       return;
@@ -373,14 +379,14 @@ class ReadingSyncController extends ChangeNotifier {
         ));
         return;
       }
-      var summary = itemId == null
+      var summary = scopedItemId == null
           ? await runtime.service.syncOnLogin(userId: runtime.userId)
           : await runtime.service.syncOnBookOpened(
               userId: runtime.userId,
-              itemId: itemId,
+              itemId: scopedItemId,
             );
       var pending = await runtime.repository.pendingCount(runtime.userId);
-      if (pending > 0 && itemId != null) {
+      if (pending > 0 && scopedItemId != null) {
         // A book open may coincide with pending changes from other books
         // (offline queue). Flush them globally so the banner does not stay in
         // "sincronización parcial" forever.

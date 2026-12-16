@@ -117,13 +117,14 @@ void main() {
     await controller.startConnectivityRecovery();
   });
 
-  test('onBookOpened syncs the item and exposes pending count', () async {
+  test('onBookOpened flushes the global pending queue after the book sync',
+      () async {
     await queue.enqueueUpsert(local('a1'));
 
     await controller.onBookOpened(itemId: 'item-1');
 
-    expect(synchronizer.calls, 1);
-    expect(synchronizer.itemIds.single, 'item-1');
+    expect(synchronizer.calls, 2);
+    expect(synchronizer.itemIds, <String?>['item-1', null]);
     expect(controller.uiState.phase, AnnotationSyncPhase.synced);
     expect(controller.uiState.pendingCount, 1);
     expect(controller.activeItemId, 'item-1');
@@ -149,7 +150,7 @@ void main() {
     expect(controller.uiState.pendingCount, 1);
   });
 
-  test('manual retry repeats the active book scope and clears error', () async {
+  test('manual retry flushes the global queue and clears error', () async {
     synchronizer.failures.add(const AnnotationApiException(
       'forbidden',
       kind: AnnotationApiErrorKind.forbidden,
@@ -164,7 +165,7 @@ void main() {
     expect(controller.uiState.phase, AnnotationSyncPhase.synced);
     expect(controller.uiState.errorMessage, isNull);
     expect(synchronizer.calls, 2);
-    expect(synchronizer.itemIds, <String?>['item-1', 'item-1']);
+    expect(synchronizer.itemIds, <String?>['item-1', null]);
   });
 
   test('onLocalChange updates pending count and triggers debounced sync',
@@ -174,7 +175,7 @@ void main() {
     await Future<void>.delayed(const Duration(milliseconds: 50));
 
     expect(synchronizer.calls, 1);
-    expect(synchronizer.itemIds.single, 'item-1');
+    expect(synchronizer.itemIds.single, isNull);
     expect(controller.uiState.phase, AnnotationSyncPhase.synced);
     expect(controller.uiState.pendingCount, 1);
   });

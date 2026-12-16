@@ -10,6 +10,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/utils/item_id.dart';
 import 'package:jellybris/widgets/reading_sync_status_banner.dart';
 
 class ReadingStatisticsScreen extends StatefulWidget {
@@ -37,6 +38,19 @@ class _ReadingStatisticsData {
     required this.stats,
     required this.bookTitles,
   });
+}
+
+/// Indexes local library entries by both their raw Jellyfin id and canonical
+/// dashed GUID, because the plugin returns canonical item ids in statistics.
+Map<String, String> buildBookTitleIndex(Iterable<Entry> entries) {
+  final titles = <String, String>{};
+  for (final Entry entry in entries) {
+    final title = entry.title.trim();
+    if (entry.id.isEmpty || title.isEmpty) continue;
+    titles[entry.id] = title;
+    titles[canonicalItemId(entry.id)] = title;
+  }
+  return titles;
 }
 
 class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
@@ -70,11 +84,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
     final isar = Isar.getInstance();
     if (isar == null) return const {};
     final entries = await isar.entrys.where().findAll();
-    return {
-      for (final Entry entry in entries)
-        if (entry.id.isNotEmpty && entry.title.trim().isNotEmpty)
-          entry.id: entry.title.trim(),
-    };
+    return buildBookTitleIndex(entries);
   }
 
   void _load() {
@@ -340,6 +350,8 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                       Builder(builder: (context) {
                         final book = stats.timePerBook[index];
                         final title = bookTitles[book.itemId] ??
+                            bookTitles[canonicalItemId(book.itemId)] ??
+                            bookTitles[compactItemId(book.itemId)] ??
                             _fallbackBookTitle(book.itemId);
                         final sessionsLabel =
                             book.sessions == 1 ? '1 sesión' : '${book.sessions} sesiones';

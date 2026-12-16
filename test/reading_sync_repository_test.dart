@@ -278,4 +278,106 @@ void main() {
     expect(reloaded.epubCfi, 'epubcfi(/6/8!/4/2/1:0)');
     expect(reloaded.pageNum, 12);
   });
+
+  test('canonicalizes compact item ids so pending progress reaches zero',
+      () async {
+    const compact = '674cc42d7d8c239714ccf21ef82cf83b';
+    const dashed = '674cc42d-7d8c-2397-14cc-f21ef82cf83b';
+    await repository.saveLocalProgress(
+      userId: _user,
+      progress: ReadingProgressDto(
+        itemId: compact,
+        percentage: 50,
+        position: 'pos',
+        updatedAt: now,
+      ),
+    );
+    expect(await repository.pendingProgressCount(_user), 1);
+    final record = await repository.getProgressRecord(_user, dashed);
+    expect(record, isNotNull);
+    expect(record!.itemId, dashed);
+    expect(record.localKey, '$_user|$dashed');
+
+    final synced = await repository.markProgressSynced(
+      _user,
+      ReadingProgressDto(itemId: dashed, percentage: 50, updatedAt: now),
+    );
+    expect(synced.itemId, dashed);
+    expect(await repository.pendingCount(_user), 0);
+  });
+
+  test('migration collapses legacy compact dirty row into canonical row',
+      () async {
+    const compact = '674cc42d7d8c239714ccf21ef82cf83b';
+    const dashed = '674cc42d-7d8c-2397-14cc-f21ef82cf83b';
+    await isar.writeTxn(() async {
+      await isar.readingProgressLocals.putAll([
+        ReadingProgressLocal(
+          localKey: '$_user|$dashed',
+          userId: _user,
+          itemId: dashed,
+          percentage: 90,
+          position: 'old-server',
+          updatedAt: now.subtract(const Duration(minutes: 5)),
+          revision: 41,
+          dirty: false,
+        ),
+        ReadingProgressLocal(
+          localKey: '$_user|$compact',
+          userId: _user,
+          itemId: compact,
+          percentage: 94.5,
+          position: 'new-local',
+          updatedAt: now,
+          dirty: true,
+        ),
+      ]);
+    });
+    expect(await repository.pendingCount(_user), 1);
+
+    await repository.migrateLegacyItemIds(_user);
+
+    final rows = await isar.readingProgressLocals.where().findAll();
+    expect(rows, hasLength(1));
+    expect(rows.single.itemId, dashed);
+    expect(rows.single.percentage, 94.5);
+    expect(rows.single.position, 'new-local');
+    expect(rows.single.revision, 41);
+    expect(rows.single.dirty, isTrue);
+    expect(await repository.pendingCount(_user), 1);
+  });
+
+  test('applyProgressToEntry resolves compact Entry id from canonical progress',
+      () async {
+    const compact = '674cc42d7d8c239714ccf21ef82cf83b';
+    const dashed = '674cc42d-7d8c-2397-14cc-f21ef82cf83b';
+    await isar.writeTxn(() async {
+      await isar.entrys.put(Entry(
+        id: compact,
+        title: '1984',
+        description: '',
+        imagePath: '',
+        releaseDate: '',
+        path: '',
+        url: '',
+        tags: const [],
+        rating: 0,
+        downloaded: true,
+        folderPath: '',
+        filePath: '',
+      ));
+    });
+    await repository.applyProgressToEntry(
+      dashed,
+      ReadingProgressDto(
+        itemId: dashed,
+        percentage: 77,
+        position: 'epubcfi(/6/10!/4/2/1:0)',
+        updatedAt: now,
+      ),
+    );
+    final entry = await isar.entrys.where().idEqualTo(compact).findFirst();
+    expect(entry!.progress, 77);
+    expect(entry.epubCfi, 'epubcfi(/6/10!/4/2/1:0)');
+  });
 }

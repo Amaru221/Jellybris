@@ -223,6 +223,7 @@ class UpdateInstaller {
 \$exePath = '${_ps(exePath)}'
 \$logFile = '${_ps(logFile)}'
 try {
+  "started \$(Get-Date -Format o) pid=\$oldPid" | Out-File -FilePath \$logFile -Append -Encoding utf8
   \$deadline = (Get-Date).AddSeconds(90)
   while ((Get-Process -Id \$oldPid -ErrorAction SilentlyContinue) -and ((Get-Date) -lt \$deadline)) {
     Start-Sleep -Milliseconds 300
@@ -230,27 +231,49 @@ try {
   Start-Sleep -Milliseconds 700
   & robocopy \$sourceDir \$installDir /E /IS /IT /R:3 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
   if (\$LASTEXITCODE -ge 8) { throw "robocopy exit code \$LASTEXITCODE" }
+  "copied \$(Get-Date -Format o)" | Out-File -FilePath \$logFile -Append -Encoding utf8
   Start-Process -FilePath \$exePath -WorkingDirectory \$installDir
+  "relaunched \$(Get-Date -Format o)" | Out-File -FilePath \$logFile -Append -Encoding utf8
 } catch {
   (\$_ | Out-String) | Out-File -FilePath \$logFile -Append -Encoding utf8
+  exit 1
 }
 ''';
     await scriptFile.writeAsString(script);
 
-    await Process.start(
+    // Dart's ProcessStartMode.detached on Windows can leave PowerShell without
+    // a usable console so the helper silently never runs. Let Start-Process
+    // create an independent hidden helper that survives this process exiting.
+    final helperArgs = <String>[
+      '-NoProfile',
+      '-NonInteractive',
+      '-ExecutionPolicy',
+      'Bypass',
+      '-WindowStyle',
+      'Hidden',
+      '-File',
+      '"${scriptFile.path}"',
+    ];
+    final argumentList =
+        helperArgs.map((arg) => "'${_ps(arg)}'").join(',');
+    final launcher = await Process.run(
       'powershell.exe',
       [
         '-NoProfile',
         '-NonInteractive',
         '-ExecutionPolicy',
         'Bypass',
-        '-WindowStyle',
-        'Hidden',
-        '-File',
-        scriptFile.path,
+        '-Command',
+        "Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden "
+            '-ArgumentList @($argumentList)',
       ],
-      mode: ProcessStartMode.detached,
+      runInShell: false,
     );
+    if (launcher.exitCode != 0) {
+      throw UpdateException(
+        'Could not launch the update helper: ${launcher.stderr}',
+      );
+    }
     exit(0);
   }
 

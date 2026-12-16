@@ -16,6 +16,7 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/annotation_conflict_repository.dart';
 import 'package:jellybris/services/annotation_sync_queue.dart';
+import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 abstract class AnnotationSyncCursorStore {
@@ -166,10 +167,11 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
     DateTime? sinceOverride,
     CancelToken? cancelToken,
   }) async {
+    final scopedItemId = itemId == null ? null : canonicalItemId(itemId);
     final scope = cursorScope(
       serverUrl: api.session.normalizedServerUrl,
       userId: userId,
-      itemId: itemId,
+      itemId: scopedItemId,
     );
     final since = sinceOverride ?? await cursorStore.read(scope);
     final conflicts = <AnnotationSyncConflict>[];
@@ -177,7 +179,7 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
     final pullResponse = await api.syncAnnotations(
       changes: const <BookAnnotation>[],
       since: since,
-      itemId: itemId,
+      itemId: scopedItemId,
       cancelToken: cancelToken,
     );
     await _mergeRemote(
@@ -192,16 +194,18 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
     var appliedCount = pullResponse.applied;
 
     if (push) {
-      final pending = await queue.pending(userId: userId, itemId: itemId);
+      final pending =
+          await queue.pending(userId: userId, itemId: scopedItemId);
       if (pending.isNotEmpty) {
         final syncablePending = <BookAnnotation>[];
         for (final change in pending) {
+          change.itemId = canonicalItemId(change.itemId);
           syncablePending.add(await queue.ensureSyncableId(change));
         }
         final pushResponse = await api.syncAnnotations(
           changes: syncablePending,
           since: cursor,
-          itemId: itemId,
+          itemId: scopedItemId,
           cancelToken: cancelToken,
         );
         await _mergeRemote(
@@ -235,6 +239,7 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
     for (final dto in remoteDtos) {
       final remote = dto.toLocal(syncedAt: syncedAt);
       if (remote.userId.isEmpty) remote.userId = fallbackUserId;
+      remote.itemId = canonicalItemId(remote.itemId);
       final local = await queue.getById(remote.id);
 
       if (local == null || !local.dirty) {
@@ -315,7 +320,7 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
     final timestamp = _clock().toUtc();
     final copy = BookAnnotation(
       id: newId,
-      itemId: loser.itemId,
+      itemId: canonicalItemId(loser.itemId),
       userId: loser.userId,
       kind: loser.kind,
       format: loser.format,
@@ -351,7 +356,7 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
   }
 
   static bool _sameContent(BookAnnotation a, BookAnnotation b) {
-    if (a.itemId != b.itemId ||
+    if (!sameItemId(a.itemId, b.itemId) ||
         a.kind != b.kind ||
         a.format != b.format ||
         a.cfiStart != b.cfiStart ||

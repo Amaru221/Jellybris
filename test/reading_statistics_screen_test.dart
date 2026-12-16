@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/screens/reading_statistics_screen.dart';
 import 'package:jellybris/services/annotation_api.dart';
@@ -34,6 +35,50 @@ ReadingStatisticsDto _stats() => ReadingStatisticsDto(
     );
 
 void main() {
+  testWidgets('resolves compact local Entry ids for canonical stats ids',
+      (tester) async {
+    const compact = '674cc42d7d8c239714ccf21ef82cf83b';
+    const dashed = '674cc42d-7d8c-2397-14cc-f21ef82cf83b';
+    final entry = Entry(
+      id: compact,
+      title: '1984',
+      description: '',
+      imagePath: '',
+      releaseDate: '',
+      path: '',
+      url: '',
+      tags: const [],
+      rating: 0,
+      downloaded: true,
+      folderPath: '',
+      filePath: '',
+    );
+    final controller = ReadingSyncController(runtimeFactory: () async => null);
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(MaterialApp(
+      home: ReadingStatisticsScreen(
+        controller: controller,
+        statisticsLoader: () async => ReadingStatisticsDto(
+          timePerBook: const [
+            BookReadingTimeDto(
+              itemId: dashed,
+              readingSeconds: 600,
+              sessions: 1,
+            ),
+          ],
+        ),
+        bookTitlesLoader: () async => buildBookTitleIndex([entry]),
+      ),
+    ));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('1984'), findsOneWidget);
+    expect(find.textContaining('Libro '), findsNothing);
+    expect(find.text(dashed), findsNothing);
+  });
+
   testWidgets('renders reading statistics and sync banner', (tester) async {
     tester.view.physicalSize = const Size(1280, 800);
     tester.view.devicePixelRatio = 1.0;

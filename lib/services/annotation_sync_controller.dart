@@ -15,6 +15,7 @@ import 'package:jellybris/services/annotation_sync_engine.dart';
 import 'package:jellybris/services/annotation_sync_queue.dart';
 import 'package:jellybris/services/annotation_sync_service.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AnnotationSyncPhase { idle, syncing, synced, pluginUnavailable, error }
@@ -149,6 +150,7 @@ class AnnotationSyncController extends ChangeNotifier {
       if (isar == null) return null;
       final api = await AnnotationApi.fromPreferences(prefs: prefs);
       final repository = BookAnnotationRepository(isar);
+      await repository.migrateLegacyItemIds(userId);
       final queue = AnnotationSyncQueue(repository);
       final conflictRepository = AnnotationConflictRepository(isar);
       final engine = AnnotationSyncEngine(
@@ -178,40 +180,40 @@ class AnnotationSyncController extends ChangeNotifier {
 
   /// Hook called when a book reader opens: syncs that item incrementally.
   Future<void> onBookOpened({required String itemId}) async {
-    _activeItemId = itemId;
-    await _runSync(itemId: itemId, refreshRuntime: false);
+    _activeItemId = canonicalItemId(itemId);
+    await _runSync(itemId: _activeItemId, refreshRuntime: false);
   }
 
-  /// Manual retry from the UI. Repeats the last active scope (book or global).
-  Future<void> retry() =>
-      _runSync(itemId: _activeItemId, refreshRuntime: false);
+  /// Manual retry from the UI. Flushes the global local queue so pending
+  /// changes from other books or blobs cannot keep the banner stuck.
+  Future<void> retry() => _runSync(itemId: null, refreshRuntime: false);
 
   /// Global "Sincronizar ahora": flushes every pending annotation.
   Future<void> syncNow() => _runSync(itemId: null, refreshRuntime: false);
 
   /// Retries synchronization for a single book from the diagnostics screen.
   Future<void> retryItem(String itemId) =>
-      _runSync(itemId: itemId, refreshRuntime: false);
+      _runSync(itemId: canonicalItemId(itemId), refreshRuntime: false);
 
   /// Registers a local create/edit/delete already persisted in Isar and
   /// schedules an upload shortly after.
   Future<void> onLocalChange({required String itemId}) async {
-    _activeItemId = itemId;
+    final canonicalId = canonicalItemId(itemId);
+    _activeItemId = canonicalId;
     final runtime = _runtime ??= await _runtimeFactory();
     if (runtime != null && !_disposed) {
       final pending = await runtime.queue.pendingCount(
         userId: runtime.userId,
-        itemId: itemId,
       );
       if (_disposed) return;
       _setState(_state.copyWith(pendingCount: pending));
     }
     _localChangeTimer?.cancel();
     if (localChangeDebounce == Duration.zero) {
-      unawaited(_runSync(itemId: itemId, refreshRuntime: false));
+      unawaited(_runSync(itemId: null, refreshRuntime: false));
     } else {
       _localChangeTimer = Timer(localChangeDebounce, () {
-        unawaited(_runSync(itemId: _activeItemId, refreshRuntime: false));
+        unawaited(_runSync(itemId: null, refreshRuntime: false));
       });
     }
   }
@@ -230,7 +232,6 @@ class AnnotationSyncController extends ChangeNotifier {
         if (current == null || _disposed) return;
         final pending = await current.queue.pendingCount(
           userId: current.userId,
-          itemId: _activeItemId,
         );
         if (_disposed) return;
         _syncGeneration++;
@@ -253,6 +254,7 @@ class AnnotationSyncController extends ChangeNotifier {
     required bool refreshRuntime,
   }) async {
     if (_disposed) return;
+    final scopedItemId = itemId == null ? null : canonicalItemId(itemId);
     if (_syncInFlight) {
       _syncQueued = true;
       return;
@@ -286,16 +288,23 @@ class AnnotationSyncController extends ChangeNotifier {
         ));
         return;
       }
-      final summary = itemId == null
+      var summary = scopedItemId == null
           ? await runtime.service.syncOnLogin(userId: runtime.userId)
           : await runtime.service.syncOnBookOpened(
               userId: runtime.userId,
-              itemId: itemId,
+              itemId: scopedItemId,
             );
-      final pending = await runtime.queue.pendingCount(
-        userId: runtime.userId,
-        itemId: itemId,
-      );
+      var pending = await runtime.queue.pendingCount(userId: runtime.userId);
+      if (pending > 0 && scopedItemId != null) {
+        // Changes from other books must not leave the banner stuck in
+        // "sincronización parcial" after a per-book open sync.
+        try {
+          summary = await runtime.service.syncOnLogin(userId: runtime.userId);
+          pending = await runtime.queue.pendingCount(userId: runtime.userId);
+        } catch (_) {
+          // Keep the per-book result; manual retry will flush the rest.
+        }
+      }
       if (_disposed) return;
       _syncGeneration++;
       _setState(AnnotationSyncUiState(
@@ -306,7 +315,7 @@ class AnnotationSyncController extends ChangeNotifier {
       ));
     } on AnnotationApiException catch (error) {
       if (_disposed) return;
-      await _refreshPendingAfterError(runtime, itemId);
+      await _refreshPendingAfterError(runtime);
       if (_disposed) return;
       final phase = error.kind == AnnotationApiErrorKind.pluginUnavailable
           ? AnnotationSyncPhase.pluginUnavailable
@@ -331,7 +340,7 @@ class AnnotationSyncController extends ChangeNotifier {
       ));
     } catch (_) {
       if (_disposed) return;
-      await _refreshPendingAfterError(runtime, itemId);
+      await _refreshPendingAfterError(runtime);
       if (_disposed) return;
       const message =
           'No se pudo sincronizar. Las anotaciones siguen guardadas en local.';
@@ -356,21 +365,19 @@ class AnnotationSyncController extends ChangeNotifier {
       _syncInFlight = false;
       if (_syncQueued && !_disposed) {
         _syncQueued = false;
-        unawaited(_runSync(itemId: _activeItemId, refreshRuntime: false));
+        unawaited(_runSync(itemId: null, refreshRuntime: false));
       }
     }
   }
 
   Future<void> _refreshPendingAfterError(
     AnnotationSyncRuntime? runtime,
-    String? itemId,
   ) async {
     runtime ??= _runtime;
     if (runtime == null) return;
     try {
       final pending = await runtime.queue.pendingCount(
         userId: runtime.userId,
-        itemId: itemId,
       );
       if (_disposed) return;
       _setState(_state.copyWith(pendingCount: pending));

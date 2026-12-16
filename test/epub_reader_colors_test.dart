@@ -180,6 +180,12 @@ void main() {
       expect(readerJs, contains('payload.textColor'));
       expect(readerJs, contains("'html, body { background-color: '"));
       expect(readerJs, contains("'html body *:not(code):not(pre):not(kbd):not(samp) { color: '"));
+      expect(readerJs, contains('--jb-reader-background'));
+      expect(readerJs, contains('effectiveReadingBackground()'));
+      expect(readerJs, contains("rendition.themes.override('background'"));
+      final readerCss = File('assets/epub_reader/reader.css').readAsStringSync();
+      expect(readerCss, contains('--jb-reader-background'));
+      expect(readerCss, contains('#viewer iframe'));
     });
   });
 }

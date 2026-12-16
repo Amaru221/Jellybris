@@ -12,6 +12,7 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/services/annotation_search.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
+import 'package:jellybris/utils/item_id.dart';
 
 /// How a book query should order its annotations.
 enum AnnotationSort { createdAt, updatedAt, page }
@@ -45,11 +46,10 @@ class BookAnnotationRepository {
   }) async {
     final stored = await _isar.bookAnnotations
         .filter()
-        .itemIdEqualTo(itemId)
-        .and()
         .userIdEqualTo(userId)
         .findAll();
     final result = stored.where((annotation) {
+      if (!sameItemId(annotation.itemId, itemId)) return false;
       if (!includeDeleted && annotation.deletedAt != null) return false;
       if (formats != null && !formats.contains(annotation.format)) {
         return false;
@@ -94,10 +94,13 @@ class BookAnnotationRepository {
         .deletedAtIsNull()
         .findAll();
     final entries = await _isar.entrys.where().findAll();
-    final titles = <String, String>{
-      for (final entry in entries)
-        if (entry.title.trim().isNotEmpty) entry.id: entry.title,
-    };
+    final titles = <String, String>{};
+    for (final entry in entries) {
+      final title = entry.title.trim();
+      if (title.isEmpty) continue;
+      titles[entry.id] = title;
+      titles[canonicalItemId(entry.id)] = title;
+    }
 
     final query = filter.query.trim().toLowerCase();
     final from = filter.updatedFrom?.toUtc();
@@ -124,7 +127,10 @@ class BookAnnotationRepository {
       if (query.isNotEmpty) {
         final note = annotation.note.toLowerCase();
         final selected = annotation.selectedText.toLowerCase();
-        final title = (titles[annotation.itemId] ?? '').toLowerCase();
+        final title = (titles[annotation.itemId] ??
+                titles[canonicalItemId(annotation.itemId)] ??
+                '')
+            .toLowerCase();
         if (!note.contains(query) &&
             !selected.contains(query) &&
             !title.contains(query)) {
@@ -151,9 +157,13 @@ class BookAnnotationRepository {
           compare = a.createdAt.compareTo(b.createdAt);
           break;
         case AnnotationGlobalSort.bookTitle:
-          compare = (titles[a.itemId] ?? a.itemId)
-              .toLowerCase()
-              .compareTo((titles[b.itemId] ?? b.itemId).toLowerCase());
+          final titleA = titles[a.itemId] ??
+              titles[canonicalItemId(a.itemId)] ??
+              a.itemId;
+          final titleB = titles[b.itemId] ??
+              titles[canonicalItemId(b.itemId)] ??
+              b.itemId;
+          compare = titleA.toLowerCase().compareTo(titleB.toLowerCase());
           break;
         case AnnotationGlobalSort.page:
           compare = a.page.compareTo(b.page);
@@ -181,11 +191,15 @@ class BookAnnotationRepository {
       safeOffset,
       end > total ? total : end,
     );
-    final pageTitles = <String, String>{
-      for (final annotation in items)
-        if (titles[annotation.itemId] != null)
-          annotation.itemId: titles[annotation.itemId]!,
-    };
+    final pageTitles = <String, String>{};
+    for (final annotation in items) {
+      final title = titles[annotation.itemId] ??
+          titles[canonicalItemId(annotation.itemId)];
+      if (title != null) {
+        pageTitles[annotation.itemId] = title;
+        pageTitles[canonicalItemId(annotation.itemId)] = title;
+      }
+    }
     return AnnotationSearchPage(
       items: items,
       total: total,
@@ -222,17 +236,15 @@ class BookAnnotationRepository {
     bool includeDeleted = false,
     AnnotationSort sort = AnnotationSort.createdAt,
   }) {
-    final query = _isar.bookAnnotations
-        .filter()
-        .itemIdEqualTo(itemId)
-        .and()
-        .userIdEqualTo(userId);
-    final Stream<List<BookAnnotation>> source = includeDeleted
+    final query = _isar.bookAnnotations.filter().userIdEqualTo(userId);
+    final source = includeDeleted
         ? query.watch(fireImmediately: true)
         : query.and().deletedAtIsNull().watch(fireImmediately: true);
     return source.map((list) {
       final result = list
-          .where((a) => formats == null || formats.contains(a.format))
+          .where((a) =>
+              sameItemId(a.itemId, itemId) &&
+              (formats == null || formats.contains(a.format)))
           .toList();
       result.sort((a, b) {
         switch (sort) {
@@ -267,7 +279,7 @@ class BookAnnotationRepository {
         .findAll();
     final filtered = itemId == null
         ? pending
-        : pending.where((a) => a.itemId == itemId).toList();
+        : pending.where((a) => sameItemId(a.itemId, itemId)).toList();
     if (limit != null && filtered.length > limit) {
       return filtered.sublist(0, limit);
     }
@@ -344,6 +356,7 @@ class BookAnnotationRepository {
       annotation.isarId = existing.isarId;
     }
     annotation
+      ..itemId = canonicalItemId(annotation.itemId)
       ..updatedAt = _clock()
       ..dirty = true;
     await _isar.writeTxn(() async {
@@ -365,6 +378,7 @@ class BookAnnotationRepository {
       final existing = await getById(annotation.id);
       if (existing != null) annotation.isarId = existing.isarId;
       annotation
+        ..itemId = canonicalItemId(annotation.itemId)
         ..updatedAt = now
         ..dirty = true;
     }
@@ -462,7 +476,9 @@ class BookAnnotationRepository {
       if (await getById(newId) == null) break;
       newId = generate();
     }
-    annotation.id = newId;
+    annotation
+      ..id = newId
+      ..itemId = canonicalItemId(annotation.itemId);
     await _isar.writeTxn(() async {
       await _isar.bookAnnotations.put(annotation);
     });
@@ -482,7 +498,7 @@ class BookAnnotationRepository {
     final stored = BookAnnotation(
       isarId: existing?.isarId ?? Isar.autoIncrement,
       id: remote.id,
-      itemId: remote.itemId,
+      itemId: canonicalItemId(remote.itemId),
       userId: remote.userId,
       kind: remote.kind,
       format: remote.format,
@@ -505,6 +521,24 @@ class BookAnnotationRepository {
       await _isar.bookAnnotations.put(stored);
     });
     return stored;
+  }
+
+  /// Rewrites legacy non-canonical item ids (e.g. compact 32-hex) on local
+  /// annotations so queries, pushes and server echoes always share one shape.
+  Future<void> migrateLegacyItemIds(String userId) async {
+    final rows = await _isar.bookAnnotations
+        .filter()
+        .userIdEqualTo(userId)
+        .findAll();
+    final changed = <BookAnnotation>[];
+    for (final row in rows) {
+      final canonical = canonicalItemId(row.itemId);
+      if (canonical == row.itemId) continue;
+      row.itemId = canonical;
+      changed.add(row);
+    }
+    if (changed.isEmpty) return;
+    await _isar.writeTxn(() => _isar.bookAnnotations.putAll(changed));
   }
 
   /// Purges tombstones that are already synchronized (not dirty). When
