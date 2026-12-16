@@ -43,11 +43,16 @@ Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servi
 
 ## 📦 Instalación
 
-### Opción A: instalador portable (recomendado)
+### Opción A: instalador autónomo (recomendado)
 
-1. Descarga `Jellybris-Windows-x64.zip` desde la página de [Releases](https://github.com/Amaru221/Jellybris/releases/latest) (o usa `dist/Jellybris-Windows-x64.zip` si lo has compilado tú) y descomprímelo.
-2. Ejecuta `Install-Jellybris.ps1` (clic derecho → *Ejecutar con PowerShell*). Instala la app en `%LOCALAPPDATA%\Programs\Jellybris` y crea accesos directos en el menú Inicio y en el Escritorio.
-3. Abre **Jellybris** desde el menú Inicio.
+1. Descarga `Jellybris-Setup-Windows-x64.exe` desde la página de [Releases](https://github.com/Amaru221/Jellybris/releases/latest).
+2. Ejecútalo y pulsa **Instalar**. Instala la app para tu usuario en `%LOCALAPPDATA%\Programs\Jellybris`, crea accesos directos en el Escritorio y en el menú Inicio y, opcionalmente, abre Jellybris al finalizar. No necesita permisos de administrador ni archivos adicionales.
+
+### Opción B: paquete portable (ZIP)
+
+1. Descarga `Jellybris-Windows-x64.zip` desde [Releases](https://github.com/Amaru221/Jellybris/releases/latest) (o usa `dist/Jellybris-Windows-x64.zip` si lo has compilado tú) y descomprímelo.
+2. Ejecuta `Install-Jellybris.ps1` (clic derecho → *Ejecutar con PowerShell*) o ejecuta directamente `jellybris.exe` desde la carpeta descomprimida.
+3. La carpeta `data` y las DLL deben permanecer junto al `.exe`.
 
 Si PowerShell bloquea el script por la política de ejecución:
 
@@ -55,17 +60,15 @@ Si PowerShell bloquea el script por la política de ejecución:
 powershell -ExecutionPolicy Bypass -File .\Install-Jellybris.ps1
 ```
 
-### Opción B: portable
-
-Ejecuta directamente `jellybris.exe` desde la carpeta descomprimida. La carpeta `data` y las DLL deben permanecer junto al `.exe`.
-
 > La build no está firmada con un certificado de código, así que SmartScreen puede mostrar un aviso la primera vez (*Más información → Ejecutar de todas formas*).
 
 ### Verificar la descarga (SHA-256)
 
-Cada Release publica el archivo `Jellybris-Windows-x64.zip.sha256` junto al ZIP. Para comprobar que la descarga es íntegra en PowerShell:
+Cada Release publica `.sha256` junto al instalador y al ZIP. Para comprobar que la descarga es íntegra en PowerShell:
 
 ```powershell
+Get-FileHash .\Jellybris-Setup-Windows-x64.exe -Algorithm SHA256
+Get-Content .\Jellybris-Setup-Windows-x64.exe.sha256
 Get-FileHash .\Jellybris-Windows-x64.zip -Algorithm SHA256
 Get-Content .\Jellybris-Windows-x64.zip.sha256
 ```
