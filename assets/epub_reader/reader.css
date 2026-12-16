@@ -17,6 +17,10 @@ html, body {
   background: transparent;
 }
 
+body.jb-spread-double #viewer {
+  max-width: 1200px;
+}
+
 #loading {
   position: absolute;
   inset: 0;

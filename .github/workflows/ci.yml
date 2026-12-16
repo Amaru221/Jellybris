@@ -79,3 +79,80 @@ jobs:
 
       - name: Build Android debug APK
         run: flutter build apk --debug
+
+  linux:
+    name: Linux - analyze, test, package, Xvfb smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (with submodules)
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+
+      - name: Install Linux build and runtime dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            clang \
+            cmake \
+            ninja-build \
+            pkg-config \
+            libgtk-3-dev \
+            liblzma-dev \
+            libsecret-1-dev \
+            libwebkit2gtk-4.1-dev \
+            libgstreamer1.0-dev \
+            libgstreamer-plugins-base1.0-dev \
+            libasound2-dev \
+            libjsoncpp-dev \
+            libcurl4-openssl-dev \
+            xvfb
+
+      - name: Set up Flutter 3.50.3
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.3
+          cache: true
+
+      - name: Make bundled 7-Zip and scripts executable
+        run: chmod +x linux/tools/7zz scripts/*.sh
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze lib (errors only; legacy infos/warnings are non-fatal)
+        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Build Linux release
+        run: flutter build linux --release
+
+      - name: Package Linux release (tar.gz + .deb + SHA-256)
+        run: bash scripts/package_linux.sh --skip-build
+
+      - name: Smoke test release bundle under Xvfb
+        run: |
+          set +e
+          xvfb-run -a timeout 10s ./build/linux/x64/release/bundle/jellybris > /tmp/jellybris-smoke.log 2>&1
+          status=$?
+          set -e
+          cat /tmp/jellybris-smoke.log || true
+          if [ "$status" -ne 124 ]; then
+            echo "Jellybris exited before the 10s smoke window (exit code $status)"
+            exit 1
+          fi
+          echo "Jellybris stayed alive for the 10s Xvfb smoke window."
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: Jellybris-Linux-x64
+          path: |
+            dist/Jellybris-Linux-x64.tar.gz
+            dist/Jellybris-Linux-x64.tar.gz.sha256
+            dist/jellybris_*_amd64.deb
+            dist/jellybris_*_amd64.deb.sha256
+          if-no-files-found: error

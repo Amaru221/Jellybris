@@ -74,6 +74,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final compactAppBar = MediaQuery.sizeOf(context).width < 560;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -86,11 +87,18 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           style: const TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
-          TextButton.icon(
-            onPressed: _openLibraryFolder,
-            icon: const Icon(Icons.folder_open_rounded, size: 19),
-            label: const Text('Open library folder'),
-          ),
+          if (compactAppBar)
+            IconButton(
+              tooltip: 'Open library folder',
+              icon: const Icon(Icons.folder_open_rounded),
+              onPressed: _openLibraryFolder,
+            )
+          else
+            TextButton.icon(
+              onPressed: _openLibraryFolder,
+              icon: const Icon(Icons.folder_open_rounded, size: 19),
+              label: const Text('Open library folder'),
+            ),
           const SizedBox(width: 8),
         ],
       ),

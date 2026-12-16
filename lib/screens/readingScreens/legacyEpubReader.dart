@@ -20,12 +20,14 @@ import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/utils/epub_font_options.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
+import 'package:jellybris/widgets/epub_font_menu_button.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:jellybook_epub_view/jellybook_epub_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -54,6 +56,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   String? _selectedText;
   bool _annotationDialogOpen = false;
   bool _showAnnotationsPanel = false;
+  EpubFontOption _fontOption = epubFontOptions.first;
   String? _lastJumpedAnnotationId;
   BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
@@ -114,9 +117,11 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
         throw 'The EPUB file could not be found:\n$path';
       }
       var userId = '';
+      var fontOption = epubFontOptions.first;
       try {
         final prefs = await SharedPreferences.getInstance();
         userId = prefs.getString('UserId') ?? '';
+        fontOption = epubFontOptionById(prefs.getString(epubFontPreference));
       } catch (e) {
         logger.w('Could not read preferences in legacy EPUB reader: $e');
       }
@@ -137,6 +142,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
         _epubController = controller;
         _repository = repository;
         _userId = userId;
+        _fontOption = fontOption;
         _annotations = annotations;
         _chapterLabel = widget.title;
         _loading = false;
@@ -188,6 +194,17 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     if (!isDesktopPlatform) return;
     final isFull = await windowManager.isFullScreen();
     await windowManager.setFullScreen(!isFull);
+  }
+
+  Future<void> _setFontOption(EpubFontOption option) async {
+    if (option.id == _fontOption.id) return;
+    setState(() => _fontOption = option);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(epubFontPreference, option.id);
+    } catch (e) {
+      logger.w('Could not persist EPUB font: $e');
+    }
   }
 
   Future<void> _onAudioPickerPressed() async {
@@ -716,6 +733,10 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
               icon: const Icon(Icons.sticky_note_2_outlined),
               onPressed: _addNote,
             ),
+            EpubFontMenuButton(
+              selected: _fontOption,
+              onSelected: (option) => unawaited(_setFontOption(option)),
+            ),
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',
               icon: const Icon(Icons.bookmarks_outlined),
@@ -805,6 +826,18 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                             }
                           },
                           controller: _epubController!,
+                          builders: EpubViewBuilders<DefaultBuilderOptions>(
+                            options: DefaultBuilderOptions(
+                              textStyle: TextStyle(
+                                height: 1.25,
+                                fontSize: 16,
+                                fontFamily: _fontOption.previewFamily,
+                                fontFamilyFallback: _fontOption.isBookDefault
+                                    ? null
+                                    : _fontOption.fallbackFamilies,
+                              ),
+                            ),
+                          ),
                           onDocumentLoaded: (document) {
                             logger.d('Document loaded: ${document.Title}');
                             Future.delayed(const Duration(milliseconds: 700), () {

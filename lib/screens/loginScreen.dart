@@ -213,9 +213,13 @@ class _LoginScreenState extends State<LoginScreen> {
                     else
                       const Icon(Icons.login),
                     const SizedBox(width: 10),
-                    Text(
-                      loc?.connect ?? 'Connect',
-                      style: const TextStyle(fontSize: 16),
+                    Flexible(
+                      child: Text(
+                        loc?.connect ?? 'Connect',
+                        textAlign: TextAlign.center,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 16),
+                      ),
                     ),
                   ],
                 ),
@@ -229,7 +233,12 @@ class _LoginScreenState extends State<LoginScreen> {
                   children: [
                     const Icon(Icons.cloud_off_outlined),
                     const SizedBox(width: 10),
-                    Text(loc?.pageLoginOfflineReader ?? 'Offline Reader'),
+                    Flexible(
+                      child: Text(
+                        loc?.pageLoginOfflineReader ?? 'Offline Reader',
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
                   ],
                 ),
               ),
