@@ -1,11 +1,26 @@
+<p align="center">
+  <img src="assets/images/logo_512.png" alt="Jellybris" width="140" />
+</p>
+
 # Jellybris
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
+[![Version: 2.4.0+6](https://img.shields.io/badge/Version-2.4.0%2B6-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.4.0)
 
 Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servidor **Jellyfin**. Jellybris es una adaptación de [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
 > **Autor de Jellybris:** Amaru221  
 > **Basado en:** JellyBook (MIT). El aviso de copyright original y el texto completo de la licencia MIT se conservan en [`LICENSE.md`](LICENSE.md) y en [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-> **Próximamente:** Jellybris también estará disponible para **iOS y macOS**.
+## 📱 Disponibilidad por plataforma
+
+| Plataforma | Estado | Artefacto / notas |
+| --- | --- | --- |
+| **Windows 10/11 x64** | ✅ Disponible | `Jellybris-Setup-Windows-x64.exe` (instalador autónomo) y `Jellybris-Windows-x64.zip` (portable) |
+| **Android** | ✅ Disponible | `Jellybris-Android.apk` (release firmado) |
+| **Linux x64** | ✅ Disponible | `Jellybris-Linux-x64.tar.gz` (portable) y `jellybris_2.4.0+6_amd64.deb` (Debian/Ubuntu) |
+| **macOS** | ⏳ Pendiente de compilación | Requiere entorno macOS con Xcode |
+| **iOS** | ⏳ Pendiente de compilación | Requiere entorno macOS con Xcode |
 
 ---
 
