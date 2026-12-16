@@ -25,6 +25,7 @@ import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -61,6 +62,7 @@ class _EpubReaderState extends State<EpubReader> {
   String _userId = '';
   _PendingEpubSelection? _pendingSelection;
   bool _annotationDialogOpen = false;
+  bool _showAnnotationsPanel = false;
   String? _lastJumpedAnnotationId;
   Entry? _entry;
   BookAnnotationRepository? _repository;
@@ -902,6 +904,15 @@ class _EpubReaderState extends State<EpubReader> {
                 onPressed: _toggleFullscreen,
               ),
             IconButton(
+              tooltip: 'Anotaciones (${_annotations.length})',
+              icon: const Icon(Icons.bookmarks_outlined),
+              color: _showAnnotationsPanel &&
+                      isWideAnnotationsLayout(context)
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
+              onPressed: _toggleAnnotationsPanel,
+            ),
+            IconButton(
               tooltip: 'Atajos de teclado (?)',
               icon: const Icon(Icons.keyboard_outlined),
               onPressed: _showShortcutsHelp,
@@ -995,8 +1006,11 @@ class _EpubReaderState extends State<EpubReader> {
             ),
           ),
         Expanded(
-          child: Stack(
+          child: Row(
             children: [
+              Expanded(
+                child: Stack(
+                  children: [
               Positioned.fill(
                 child: InAppWebView(
             initialFile: 'assets/epub_reader/reader.html',
@@ -1095,11 +1109,59 @@ class _EpubReaderState extends State<EpubReader> {
                     child: _buildSelectionBar(context, _pendingSelection!),
                   ),
                 ),
+                  ],
+                ),
+              ),
+              if (_showAnnotationsPanel &&
+                  isWideAnnotationsLayout(context)) ...[
+                const VerticalDivider(width: 1),
+                SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
+              ],
             ],
           ),
         ),
       ],
     );
+  }
+
+  void _jumpFromPanel(BookAnnotation annotation) {
+    _lastJumpedAnnotationId = annotation.id;
+    if (annotation.cfiStart.isNotEmpty) {
+      unawaited(_callJs(
+          'window.JellybrisReader.goTo(${jsonEncode(annotation.cfiStart)});'));
+    }
+  }
+
+  Widget _buildAnnotationsSidePanel() {
+    return AnnotationsPanel(
+      annotations: _annotations,
+      showPage: false,
+      sortByPage: false,
+      onClose: () => setState(() => _showAnnotationsPanel = false),
+      onJump: _jumpFromPanel,
+      onEdit: (annotation) => unawaited(_editAnnotation(annotation)),
+      onDelete: (annotation) => unawaited(_deleteAnnotation(annotation)),
+    );
+  }
+
+  Future<void> _showAnnotationsSheet() {
+    return showAnnotationsBottomSheet(
+      context,
+      annotations: _annotations,
+      showPage: false,
+      sortByPage: false,
+      onJump: _jumpFromPanel,
+      onEdit: (annotation) => unawaited(_editAnnotation(annotation)),
+      onDelete: (annotation) => unawaited(_deleteAnnotation(annotation)),
+    );
+  }
+
+  void _toggleAnnotationsPanel() {
+    if (isWideAnnotationsLayout(context)) {
+      setState(() => _showAnnotationsPanel = !_showAnnotationsPanel);
+    } else {
+      unawaited(_showAnnotationsSheet());
+    }
   }
 
   Widget _buildSelectionBar(

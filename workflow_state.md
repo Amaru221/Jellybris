@@ -46,7 +46,7 @@
 - **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos:** solo `submodules/tentacle`. `jellybook_epub_view` se retiró como submódulo en E2-T7 y se usa la copia vendorizada `third_party/jellybook_epub_view`; `epubx` está vendorizado en `third_party/epubx`.
 - **NuGet (Windows):** `flutter_inappwebview_windows` necesita `nuget` en el `PATH` para descargar WebView2/WIL/nlohmann.json. En Windows, `nuget.exe` 8.0.1 está en `D:\Personal-D\tools\nuget`; anteponerlo al `PATH` al compilar. En CI lo instala `nuget/setup-nuget@v2`. `windows/CMakeLists.txt` define `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` para MSVC 2026.
-- **Pruebas:** `flutter test` tiene 88 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
+- **Pruebas:** `flutter test` tiene 97 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
 - **Release actual:** `v2.2.0` (`2.2.0+3`) en GitHub; `dist/` está ignorado por Git. Assets: `Jellybris-Windows-x64.zip` (+ `.sha256`, empaquetado con `scripts/package_windows.ps1`, instalador `scripts/Install-Jellybris.ps1`), `Jellybris-Windows-x64.exe` (+ `.sha256`, ejecutable suelto), `Jellybris-Android.apk` (+ `.sha256`, firmado con la clave de release en `D:\Personal-D\garcis\Proyects\Jellybris-signing` y `android/key.properties` ignorado por Git) y `Jellybris-Linux-x64.tar.gz` (+ `.sha256`, bundle portable con `7zz` incluido).
@@ -92,9 +92,9 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | --- | --- | --- |
 | 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
 | 2. Paquetes y visor con anotaciones | ✅ Completada (100 %) | Isar con `BookAnnotation` y repositorio offline-first (E2-T1/E2-T5), lector EPUB Epub.js (E2-T2), lector PDF pdfrx único (E2-T3/E2-T7), visor CBZ/CBR con marcadores/notas/zonas (E2-T4), UI de anotación local (E2-T6), motores antiguos retirados/justificados (E2-T7) y pruebas de persistencia/offline (E2-T8). |
-| 3. UI/UX escritorio + móvil | 🟡 Parcial (~75 %) | Base adaptativa y atajos; E3-T1 completada (teclado EPUB, menús contextuales de selección/anotación, zoom PDF con Ctrl+rueda y ayuda de atajos); faltan panel de notas completo (E3-T2), pantallas heredadas (E3-T3), pruebas visuales (E3-T4) e iOS/macOS (E3-T5). |
+| 3. UI/UX escritorio + móvil | 🟡 Parcial (~80 %) | Base adaptativa y atajos; E3-T1 (teclado, menús contextuales, zoom PDF con Ctrl+rueda, ayuda de atajos) y E3-T2 (panel de notas adaptativo con filtros por tipo/color y estado de sincronización) completadas; faltan pantallas heredadas (E3-T3), pruebas visuales (E3-T4) e iOS/macOS (E3-T5). |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
-| 5. Linux (desarrollo y compilación) | 🟡 Parcial (~75 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado, tests Linux, servicios de plataforma XDG/keyring/diálogos/audio documentados e implementados (E5-T1..E5-T4) y lectores/anotaciones en Linux (E5-T5); faltan UI/UX Linux (E5-T6), empaquetado (E5-T7), CI Linux (E5-T8) y E2E (E5-T9). |
+| 5. Linux (desarrollo y compilación) | 🟡 Parcial (~80 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado, tests Linux, servicios de plataforma XDG/keyring/diálogos/audio (E5-T1..E5-T4), lectores/anotaciones en Linux (E5-T5) y UI/UX Linux (E5-T6: panel de notas compartido, atajos y menú de selección en el lector EPUB clásico, pruebas responsive 360/768/1280/1920); faltan empaquetado (E5-T7), CI Linux (E5-T8) y E2E (E5-T9). |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
@@ -316,7 +316,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 6. Etapa 3 — UI/UX completa escritorio y móvil
 
 **Objetivo:** misma app cómoda en móvil, tablet y escritorio, con anotaciones utilizables con ratón, teclado y táctil.
-**Estado:** 🟡 Parcial (~60 %).
+**Estado:** 🟡 Parcial (~80 %).
 
 ### Lo que ya existe (no rehacer)
 
@@ -346,10 +346,16 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
       - Atajos nuevos: `B` marcador, `N` nota de página (nuevo botón/acción y `BookAnnotation(kind: note)`), `[`/`]` anterior/siguiente anotación, `?`/`F1` ayuda.
     - **CBZ/CBR** (`cbrCbzReader.dart`): atajos `B` marcador, `N` nota, `Z` zona, `[`/`]` anterior/siguiente anotación, `?`/`F1` ayuda, `Escape` cierra panel; botón de ayuda en barra y panel; botón «Copiar» de nota en el detalle.
     - **Verificación:** `flutter test` 88/88 en Windows y Linux; `flutter analyze lib` sin errores; `node --check assets/epub_reader/reader.js` OK; builds Windows/Android/Linux OK. Prueba visual interactiva de los nuevos menús contextuales/atajos y del zoom `Ctrl+rueda` queda pendiente para E3-T4/E5-T9.
-- [ ] **E3-T2 — Panel de notas.**
+- [x] **E3-T2 — Panel de notas.**
   - Escritorio: panel lateral dentro del lector.
   - Móvil: hoja inferior o pantalla dedicada.
   - Lista, filtros por tipo/color, saltar a la anotación y estado de sincronización (local/pendiente/sincronizada/conflicto).
+  - Implementación:
+    - `lib/widgets/annotations_panel.dart`: panel compartido `AnnotationsPanel` con cabecera, contador, filtros por tipo (`Todos`/`Marcadores`/`Notas`/`Resaltados`) y por color, ordenación por página o fecha de creación, acciones de saltar/editar/eliminar y etiqueta de estado de sincronización por anotación.
+    - Adaptativo con `wideAnnotationsLayoutBreakpoint = 840` (`isWideAnnotationsLayout`): en escritorio/tablet ancha se muestra como panel lateral fijo dentro del lector; en móvil se abre como hoja inferior (`showAnnotationsBottomSheet`, `showModalBottomSheet` con 82 % de altura y cierre seguro). En `epubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart` y `legacyEpubReader.dart` el botón «Anotaciones» de la barra superior alterna el panel lateral (escritorio) o abre la hoja inferior (móvil); `Escape` cierra el panel lateral; el salto desde el panel lleva al CFI/página de la anotación.
+    - `lib/utils/annotation_sync_status.dart`: `AnnotationSyncStatus` (`local`, `pending`, `synced`, `conflict`) derivado de `dirty`, `lastSyncedAt`/`serverRevision` y el nuevo campo `conflict` de `BookAnnotation`; etiquetas `Local`/`Pendiente`/`Sincronizada`/`Conflicto`. `BookAnnotation` + codegen regenerado; `BookAnnotationRepository.markSynced` limpia `conflict`.
+    - `test/annotations_panel_test.dart` (9 pruebas): clasificación de estados de sincronización, renderizado sin overflow en 360/768/1280/1920 px, escalado de texto 1.3x a 360 px, filtros por tipo/color, callbacks de saltar/editar/eliminar y umbral del layout adaptativo.
+  - **Verificación:** `flutter test` 97/97 en Windows y Linux; `flutter analyze lib` sin errores; builds Windows release, Linux release y Android debug OK.
 - [ ] **E3-T3 — Refactor adaptativo de pantallas heredadas.**
   - `lib/screens/EditScreen.dart`: eliminar anchos fijos basados en `MediaQuery`, sustituir el selector de fecha Cupertino en hoja inferior por un diálogo adaptativo.
   - `lib/screens/offlineBookReader.dart`: sustituir medidas fijas de móvil por layout responsive.
@@ -451,7 +457,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 8. Etapa 5 — Linux: desarrollo y compilación
 
 **Objetivo:** Jellybris funcional y empaquetado en Linux, reutilizando la lógica Dart común y los motores elegidos (Epub.js/WebView, pdfrx, Isar, plugin propio).
-**Estado:** 🟡 Parcial (~45 %). Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado y tests Linux 13/13 completados (E5-T1/E5-T2/E5-T3); pendientes servicios de plataforma, lectores/anotaciones en Linux, UI, empaquetado, CI y pruebas E2E.
+**Estado:** 🟡 Parcial (~80 %). E5-T1..E5-T6 completadas; pendientes empaquetado (E5-T7), CI Linux (E5-T8) y validación E2E (E5-T9).
 
 **Prerrequisitos:** Etapa 1 cerrada (base y CI). Puede avanzar en paralelo a las Etapas 2–4 en la parte de plataforma, pero para cerrar necesita los lectores, anotaciones y sincronización funcionando en Linux.
 
@@ -502,9 +508,16 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
     - **Persistencia/sync**: `BookAnnotation` en Isar vía `BookAnnotationRepository`, offline-first y preparado para la cola de sync; la sincronización efectiva con el plugin llegará con la Etapa 4 (E4-T7/E4-T8).
     - **Limitación conocida:** los subrayados del EPUB clásico/Linux se guardan y gestionan en el panel lateral, pero no se pintan inline sobre el texto en `flutter_html`; la paridad visual completa de Epub.js en Linux queda supeditada a evaluar `webview_cef` (D-10).
   - **Verificación:** `flutter test` 87/87 en Windows y Linux; `flutter analyze lib` sin errores; `flutter build linux --release` OK en Docker; `flutter build windows --release` y `flutter build apk --debug` OK. Prueba de runtime gráfico Linux pendiente de E5-T9.
-- [ ] **E5-T6 — UI/UX Linux.**
+- [x] **E5-T6 — UI/UX Linux.**
   - Barra lateral, atajos de teclado, menús contextuales, panel de notas y diálogos adaptados.
   - Pruebas de los mismos breakpoints (360, 768, 1280, 1920) y revisión de fuentes/escalado.
+  - Implementación:
+    - Panel de notas compartido (`AnnotationsPanel`) integrado también en el lector EPUB clásico de Linux (`legacyEpubReader.dart`): panel lateral en escritorio y hoja inferior en ventanas estrechas, filtros por tipo/color, estados de sincronización, salto por CFI, editar y eliminar.
+    - Atajos de teclado en el lector EPUB clásico/Linux: `F11` pantalla completa, `B` marcador, `N` nota, `[`/`]` anotación anterior/siguiente, `Escape` cierra panel/selección y `?`/`F1` abre la ayuda visual compartida (`showKeyboardShortcutsDialog`).
+    - Menú contextual «Más opciones» en la barra de selección del lector EPUB clásico (copiar texto, añadir nota, cancelar selección) además de los 4 colores y «Nota»; los lectores PDF/CBZ/CBR/EPUB moderno ya compartían los menús de E3-T1 y siguen usando el panel adaptativo.
+    - La barra lateral de escritorio / navegación inferior de `homeScreen.dart` y los diálogos de anotación/atajos ya eran adaptativos y se mantienen; tipografía y escalado revisados en la suite responsive (incluye 360 px con `TextScaler` 1.3).
+    - `test/annotations_panel_test.dart`: pruebas a 360, 768, 1280 y 1920 px sin overflow y revisión de escalado de texto.
+  - **Verificación:** `flutter test` 97/97 en Linux (Docker) y Windows; `flutter analyze lib` sin errores; `flutter build linux --release` OK en Docker `jellybris-linux-dev:3.50.3`; builds Windows release y Android debug OK. Runtime gráfico Linux pendiente de E5-T9.
 - [ ] **E5-T7 — Compilación Release y empaquetado Linux.**
   - `flutter build linux --release` en entorno limpio.
   - Resolver **D-09** (formato de distribución).
@@ -572,11 +585,12 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-16 | Asistente | 2 | E2-T8 — Pruebas de persistencia y offline: reinicio de Isar, ediciones offline, tombstones, localizadores CFI/página/rects y operaciones sin red | — | `test/annotation_persistence_test.dart` (5 pruebas); 87/87 tests; builds Windows/Android/Linux OK |
 | 2026-12-16 | Asistente | 5 | E5-T5 — Lectores y anotaciones en Linux: EPUB clásico con marcadores/notas/selección/panel, PDF pdfrx y CBZ/CBR con anotaciones; persistencia Isar | `f9547ae` | `legacyEpubReader.dart` (SelectionArea + BookAnnotationRepository + panel), `epub_reader_test.dart`/`legacy_epub_formatting_test.dart` actualizados con `BookAnnotationSchema`; 87/87 tests; build Linux release OK; runtime gráfico pendiente E5-T9 |
 | 2026-12-16 | Asistente | 3 | E3-T1 — Teclado y menús contextuales: atajos EPUB vía WebView, menús de selección/anotación (color, nota, copiar, eliminar), zoom PDF con Ctrl+rueda, atajos de anotaciones y ayuda visual de atajos | — | `shortcuts_help_dialog.dart`, `epubReader.dart`, `reader.js`, `pdfReader.dart`, `cbrCbzReader.dart`, `test/shortcuts_help_dialog_test.dart`; 88/88 tests; JS check OK; builds Windows/Android/Linux OK; verificación visual interactiva pendiente E3-T4/E5-T9 |
+| 2026-12-16 | Asistente | 3, 5 | E3-T2 — Panel de notas adaptativo + estados de sincronización; E5-T6 — UI/UX Linux (panel y atajos en EPUB clásico, menú de selección, pruebas responsive) | — | `annotations_panel.dart`, `annotation_sync_status.dart`, `book_annotation.dart/.g.dart` (`conflict`), repositorio, `epubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart`, `legacyEpubReader.dart`, `test/annotations_panel_test.dart` (9 pruebas); 97/97 tests; builds Windows/Linux/Android OK |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E3-T2 — Panel de notas**: panel lateral en escritorio, hoja inferior/pantalla dedicada en móvil, lista con filtros por tipo/color, salto a la anotación y estado de sincronización. En paralelo, la siguiente tarea Linux es **E5-T6 — UI/UX Linux** (barra lateral, atajos, menús contextuales, panel de notas, diálogos adaptados y pruebas responsive).
+**E3-T3 — Refactor adaptativo de pantallas heredadas** (`EditScreen`, `offlineBookReader`, `AudioPicker` y ancho de línea EPUB). En paralelo, la siguiente tarea Linux es **E5-T7 — Compilación Release y empaquetado Linux** (requiere decidir D-09: formato de distribución).
 
 ---
 

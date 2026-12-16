@@ -22,6 +22,7 @@ import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -75,6 +76,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   final Map<int, Size> _pageSizes = {};
   final Set<int> _pageSizeLoading = {};
   bool _annotatingArea = false;
+  bool _showAnnotationsPanel = false;
   String? _lastJumpedAnnotationId;
   Offset? _areaDragStart;
   Offset? _areaDragCurrent;
@@ -374,8 +376,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape) {
-      if (_scaffoldKey.currentState?.isEndDrawerOpen ?? false) {
-        Navigator.of(context).pop();
+      if (_showAnnotationsPanel && isWideAnnotationsLayout(context)) {
+        setState(() => _showAnnotationsPanel = false);
       }
       return KeyEventResult.handled;
     }
@@ -781,7 +783,11 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           IconButton(
             tooltip: 'Anotaciones (${_annotations.length})',
             icon: const Icon(Icons.bookmarks_outlined),
-            onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+            color: _showAnnotationsPanel &&
+                    isWideAnnotationsLayout(context)
+                ? Theme.of(context).colorScheme.primary
+                : null,
+            onPressed: _toggleAnnotationsPanel,
           ),
           if (isDesktopPlatform)
             IconButton(
@@ -802,7 +808,6 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           const SizedBox(width: 6),
         ],
       ),
-      endDrawer: _buildAnnotationsDrawer(),
       body: _buildBody(loc),
     );
   }
@@ -876,7 +881,18 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                 onAudioPickerPressed: _onAudioPickerPressed,
               ),
             ),
-          Expanded(child: _isVertical ? _buildVertical() : _buildPaged()),
+          Expanded(
+            child: Row(
+              children: [
+                Expanded(child: _isVertical ? _buildVertical() : _buildPaged()),
+                if (_showAnnotationsPanel &&
+                    isWideAnnotationsLayout(context)) ...[
+                  const VerticalDivider(width: 1),
+                  SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
+                ],
+              ],
+            ),
+          ),
           if (!_isVertical) _buildControls(loc),
         ],
       ),
@@ -1134,7 +1150,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       badges.add(_buildBadge(
         icon: Icons.sticky_note_2,
         color: Colors.lightBlueAccent,
-        onTap: () => _scaffoldKey.currentState?.openEndDrawer(),
+        onTap: _openAnnotationsPanel,
       ));
     }
 
@@ -1230,119 +1246,54 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     );
   }
 
-  Widget _buildAnnotationsDrawer() {
-    final sorted = [..._annotations]..sort((a, b) {
-        final pageCompare = a.page.compareTo(b.page);
-        return pageCompare != 0
-            ? pageCompare
-            : a.createdAt.compareTo(b.createdAt);
-      });
-    return Drawer(
-      width: 360,
-      backgroundColor: const Color(0xFF151821),
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-              child: Row(
-                children: [
-                  const Icon(Icons.bookmarks_outlined, color: Colors.white70),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Anotaciones (${sorted.length})',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Atajos de teclado (?)',
-                    icon: const Icon(Icons.keyboard_outlined,
-                        color: Colors.white70),
-                    onPressed: _showShortcutsHelp,
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    icon: const Icon(Icons.close, color: Colors.white70),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(color: Colors.white24, height: 1),
-            Expanded(
-              child: sorted.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          'Sin anotaciones todavía.\nUsa los botones de la barra superior para añadir marcadores, notas o zonas.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.white54),
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      itemCount: sorted.length,
-                      separatorBuilder: (_, __) =>
-                          const Divider(color: Colors.white12, height: 1),
-                      itemBuilder: (context, index) {
-                        final annotation = sorted[index];
-                        return ListTile(
-                          leading: Icon(
-                            _annotationIcon(annotation),
-                            color: Color(annotation.color),
-                          ),
-                          title: Text(
-                            'Página ${annotation.page} · ${_annotationKindLabel(annotation)}',
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: annotation.note.isNotEmpty
-                              ? Text(
-                                  annotation.note,
-                                  maxLines: 3,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(color: Colors.white70),
-                                )
-                              : null,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Editar',
-                                icon: const Icon(Icons.edit_outlined,
-                                    color: Colors.white70),
-                                onPressed: () => _editAnnotation(annotation),
-                              ),
-                              IconButton(
-                                tooltip: 'Eliminar',
-                                icon: const Icon(Icons.delete_outline,
-                                    color: Colors.white70),
-                                onPressed: () => _deleteAnnotation(annotation),
-                              ),
-                            ],
-                          ),
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            if (!_isVertical) {
-                              _goTo(annotation.page - 1, animate: false);
-                            }
-                          },
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
+  void _jumpFromPanel(BookAnnotation annotation) {
+    _lastJumpedAnnotationId = annotation.id;
+    final targetIndex = (annotation.page - 1).clamp(0, _pages.length - 1);
+    if (_isVertical) {
+      setState(() => _currentIndex = targetIndex);
+    } else {
+      unawaited(_goTo(targetIndex, animate: false));
+    }
+  }
+
+  Widget _buildAnnotationsSidePanel() {
+    return AnnotationsPanel(
+      annotations: _annotations,
+      showPage: true,
+      sortByPage: true,
+      onClose: () => setState(() => _showAnnotationsPanel = false),
+      onJump: _jumpFromPanel,
+      onEdit: (annotation) => unawaited(_editAnnotation(annotation)),
+      onDelete: (annotation) => unawaited(_deleteAnnotation(annotation)),
     );
+  }
+
+  Future<void> _showAnnotationsSheet() {
+    return showAnnotationsBottomSheet(
+      context,
+      annotations: _annotations,
+      showPage: true,
+      sortByPage: true,
+      onJump: _jumpFromPanel,
+      onEdit: (annotation) => unawaited(_editAnnotation(annotation)),
+      onDelete: (annotation) => unawaited(_deleteAnnotation(annotation)),
+    );
+  }
+
+  void _openAnnotationsPanel() {
+    if (isWideAnnotationsLayout(context)) {
+      setState(() => _showAnnotationsPanel = true);
+    } else {
+      unawaited(_showAnnotationsSheet());
+    }
+  }
+
+  void _toggleAnnotationsPanel() {
+    if (isWideAnnotationsLayout(context)) {
+      setState(() => _showAnnotationsPanel = !_showAnnotationsPanel);
+    } else {
+      unawaited(_showAnnotationsSheet());
+    }
   }
 
   Widget _buildControls(AppLocalizations? loc) {

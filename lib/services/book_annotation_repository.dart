@@ -280,6 +280,7 @@ class BookAnnotationRepository {
     if (existing == null) return null;
     existing
       ..dirty = false
+      ..conflict = false
       ..lastSyncedAt = syncedAt ?? _clock()
       ..serverRevision = serverRevision;
     await _isar.writeTxn(() async {

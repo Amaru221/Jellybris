@@ -59,6 +59,9 @@ class BookAnnotation {
   @Index()
   bool dirty;
 
+  /// True when a future sync merge detected a conflict that needs resolution.
+  bool conflict;
+
   /// Last time this annotation was successfully synced.
   DateTime? lastSyncedAt;
 
@@ -83,6 +86,7 @@ class BookAnnotation {
     required this.updatedAt,
     this.deletedAt,
     this.dirty = true,
+    this.conflict = false,
     this.lastSyncedAt,
     this.serverRevision = 0,
   }) : rects = List<double>.of(rects);

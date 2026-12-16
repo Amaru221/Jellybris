@@ -32,84 +32,89 @@ const BookAnnotationSchema = CollectionSchema(
       name: r'color',
       type: IsarType.long,
     ),
-    r'createdAt': PropertySchema(
+    r'conflict': PropertySchema(
       id: 3,
+      name: r'conflict',
+      type: IsarType.bool,
+    ),
+    r'createdAt': PropertySchema(
+      id: 4,
       name: r'createdAt',
       type: IsarType.dateTime,
     ),
     r'deletedAt': PropertySchema(
-      id: 4,
+      id: 5,
       name: r'deletedAt',
       type: IsarType.dateTime,
     ),
     r'dirty': PropertySchema(
-      id: 5,
+      id: 6,
       name: r'dirty',
       type: IsarType.bool,
     ),
     r'format': PropertySchema(
-      id: 6,
+      id: 7,
       name: r'format',
       type: IsarType.string,
     ),
     r'id': PropertySchema(
-      id: 7,
+      id: 8,
       name: r'id',
       type: IsarType.string,
     ),
     r'isDeleted': PropertySchema(
-      id: 8,
+      id: 9,
       name: r'isDeleted',
       type: IsarType.bool,
     ),
     r'itemId': PropertySchema(
-      id: 9,
+      id: 10,
       name: r'itemId',
       type: IsarType.string,
     ),
     r'kind': PropertySchema(
-      id: 10,
+      id: 11,
       name: r'kind',
       type: IsarType.byte,
       enumMap: _BookAnnotationkindEnumValueMap,
     ),
     r'lastSyncedAt': PropertySchema(
-      id: 11,
+      id: 12,
       name: r'lastSyncedAt',
       type: IsarType.dateTime,
     ),
     r'note': PropertySchema(
-      id: 12,
+      id: 13,
       name: r'note',
       type: IsarType.string,
     ),
     r'page': PropertySchema(
-      id: 13,
+      id: 14,
       name: r'page',
       type: IsarType.long,
     ),
     r'rects': PropertySchema(
-      id: 14,
+      id: 15,
       name: r'rects',
       type: IsarType.doubleList,
     ),
     r'selectedText': PropertySchema(
-      id: 15,
+      id: 16,
       name: r'selectedText',
       type: IsarType.string,
     ),
     r'serverRevision': PropertySchema(
-      id: 16,
+      id: 17,
       name: r'serverRevision',
       type: IsarType.long,
     ),
     r'updatedAt': PropertySchema(
-      id: 17,
+      id: 18,
       name: r'updatedAt',
       type: IsarType.dateTime,
     ),
     r'userId': PropertySchema(
-      id: 18,
+      id: 19,
       name: r'userId',
       type: IsarType.string,
     )
@@ -221,22 +226,23 @@ void _bookAnnotationSerialize(
   writer.writeString(offsets[0], object.cfiEnd);
   writer.writeString(offsets[1], object.cfiStart);
   writer.writeLong(offsets[2], object.color);
-  writer.writeDateTime(offsets[3], object.createdAt);
-  writer.writeDateTime(offsets[4], object.deletedAt);
-  writer.writeBool(offsets[5], object.dirty);
-  writer.writeString(offsets[6], object.format);
-  writer.writeString(offsets[7], object.id);
-  writer.writeBool(offsets[8], object.isDeleted);
-  writer.writeString(offsets[9], object.itemId);
-  writer.writeByte(offsets[10], object.kind.index);
-  writer.writeDateTime(offsets[11], object.lastSyncedAt);
-  writer.writeString(offsets[12], object.note);
-  writer.writeLong(offsets[13], object.page);
-  writer.writeDoubleList(offsets[14], object.rects);
-  writer.writeString(offsets[15], object.selectedText);
-  writer.writeLong(offsets[16], object.serverRevision);
-  writer.writeDateTime(offsets[17], object.updatedAt);
-  writer.writeString(offsets[18], object.userId);
+  writer.writeBool(offsets[3], object.conflict);
+  writer.writeDateTime(offsets[4], object.createdAt);
+  writer.writeDateTime(offsets[5], object.deletedAt);
+  writer.writeBool(offsets[6], object.dirty);
+  writer.writeString(offsets[7], object.format);
+  writer.writeString(offsets[8], object.id);
+  writer.writeBool(offsets[9], object.isDeleted);
+  writer.writeString(offsets[10], object.itemId);
+  writer.writeByte(offsets[11], object.kind.index);
+  writer.writeDateTime(offsets[12], object.lastSyncedAt);
+  writer.writeString(offsets[13], object.note);
+  writer.writeLong(offsets[14], object.page);
+  writer.writeDoubleList(offsets[15], object.rects);
+  writer.writeString(offsets[16], object.selectedText);
+  writer.writeLong(offsets[17], object.serverRevision);
+  writer.writeDateTime(offsets[18], object.updatedAt);
+  writer.writeString(offsets[19], object.userId);
 }
 
 BookAnnotation _bookAnnotationDeserialize(
@@ -249,23 +255,24 @@ BookAnnotation _bookAnnotationDeserialize(
     cfiEnd: reader.readStringOrNull(offsets[0]) ?? '',
     cfiStart: reader.readStringOrNull(offsets[1]) ?? '',
     color: reader.readLongOrNull(offsets[2]) ?? 0xFFFFEB3B,
-    createdAt: reader.readDateTime(offsets[3]),
-    deletedAt: reader.readDateTimeOrNull(offsets[4]),
-    dirty: reader.readBoolOrNull(offsets[5]) ?? true,
-    format: reader.readStringOrNull(offsets[6]) ?? 'epub',
-    id: reader.readString(offsets[7]),
+    conflict: reader.readBoolOrNull(offsets[3]) ?? false,
+    createdAt: reader.readDateTime(offsets[4]),
+    deletedAt: reader.readDateTimeOrNull(offsets[5]),
+    dirty: reader.readBoolOrNull(offsets[6]) ?? true,
+    format: reader.readStringOrNull(offsets[7]) ?? 'epub',
+    id: reader.readString(offsets[8]),
     isarId: id,
-    itemId: reader.readString(offsets[9]),
-    kind: _BookAnnotationkindValueEnumMap[reader.readByteOrNull(offsets[10])] ??
+    itemId: reader.readString(offsets[10]),
+    kind: _BookAnnotationkindValueEnumMap[reader.readByteOrNull(offsets[11])] ??
         AnnotationKind.highlight,
-    lastSyncedAt: reader.readDateTimeOrNull(offsets[11]),
-    note: reader.readStringOrNull(offsets[12]) ?? '',
-    page: reader.readLongOrNull(offsets[13]) ?? 0,
-    rects: reader.readDoubleList(offsets[14]) ?? const [],
-    selectedText: reader.readStringOrNull(offsets[15]) ?? '',
-    serverRevision: reader.readLongOrNull(offsets[16]) ?? 0,
-    updatedAt: reader.readDateTime(offsets[17]),
-    userId: reader.readString(offsets[18]),
+    lastSyncedAt: reader.readDateTimeOrNull(offsets[12]),
+    note: reader.readStringOrNull(offsets[13]) ?? '',
+    page: reader.readLongOrNull(offsets[14]) ?? 0,
+    rects: reader.readDoubleList(offsets[15]) ?? const [],
+    selectedText: reader.readStringOrNull(offsets[16]) ?? '',
+    serverRevision: reader.readLongOrNull(offsets[17]) ?? 0,
+    updatedAt: reader.readDateTime(offsets[18]),
+    userId: reader.readString(offsets[19]),
   );
   return object;
 }
@@ -284,37 +291,39 @@ P _bookAnnotationDeserializeProp<P>(
     case 2:
       return (reader.readLongOrNull(offset) ?? 0xFFFFEB3B) as P;
     case 3:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readBoolOrNull(offset) ?? false) as P;
     case 4:
-      return (reader.readDateTimeOrNull(offset)) as P;
+      return (reader.readDateTime(offset)) as P;
     case 5:
-      return (reader.readBoolOrNull(offset) ?? true) as P;
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 6:
-      return (reader.readStringOrNull(offset) ?? 'epub') as P;
+      return (reader.readBoolOrNull(offset) ?? true) as P;
     case 7:
-      return (reader.readString(offset)) as P;
+      return (reader.readStringOrNull(offset) ?? 'epub') as P;
     case 8:
-      return (reader.readBool(offset)) as P;
-    case 9:
       return (reader.readString(offset)) as P;
+    case 9:
+      return (reader.readBool(offset)) as P;
     case 10:
+      return (reader.readString(offset)) as P;
+    case 11:
       return (_BookAnnotationkindValueEnumMap[reader.readByteOrNull(offset)] ??
           AnnotationKind.highlight) as P;
-    case 11:
-      return (reader.readDateTimeOrNull(offset)) as P;
     case 12:
-      return (reader.readStringOrNull(offset) ?? '') as P;
+      return (reader.readDateTimeOrNull(offset)) as P;
     case 13:
-      return (reader.readLongOrNull(offset) ?? 0) as P;
-    case 14:
-      return (reader.readDoubleList(offset) ?? const []) as P;
-    case 15:
       return (reader.readStringOrNull(offset) ?? '') as P;
-    case 16:
+    case 14:
       return (reader.readLongOrNull(offset) ?? 0) as P;
+    case 15:
+      return (reader.readDoubleList(offset) ?? const []) as P;
+    case 16:
+      return (reader.readStringOrNull(offset) ?? '') as P;
     case 17:
-      return (reader.readDateTime(offset)) as P;
+      return (reader.readLongOrNull(offset) ?? 0) as P;
     case 18:
+      return (reader.readDateTime(offset)) as P;
+    case 19:
       return (reader.readString(offset)) as P;
     default:
       throw IsarError('Unknown property with id $propertyId');
@@ -1094,6 +1103,16 @@ extension BookAnnotationQueryFilter
         includeLower: includeLower,
         upper: upper,
         includeUpper: includeUpper,
+      ));
+    });
+  }
+
+  QueryBuilder<BookAnnotation, BookAnnotation, QAfterFilterCondition>
+      conflictEqualTo(bool value) {
+    return QueryBuilder.apply(this, (query) {
+      return query.addFilterCondition(FilterCondition.equalTo(
+        property: r'conflict',
+        value: value,
       ));
     });
   }
@@ -2619,6 +2638,19 @@ extension BookAnnotationQuerySortBy
     });
   }
 
+  QueryBuilder<BookAnnotation, BookAnnotation, QAfterSortBy> sortByConflict() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'conflict', Sort.asc);
+    });
+  }
+
+  QueryBuilder<BookAnnotation, BookAnnotation, QAfterSortBy>
+      sortByConflictDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'conflict', Sort.desc);
+    });
+  }
+
   QueryBuilder<BookAnnotation, BookAnnotation, QAfterSortBy> sortByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'createdAt', Sort.asc);
@@ -2853,6 +2885,19 @@ extension BookAnnotationQuerySortThenBy
     });
   }
 
+  QueryBuilder<BookAnnotation, BookAnnotation, QAfterSortBy> thenByConflict() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'conflict', Sort.asc);
+    });
+  }
+
+  QueryBuilder<BookAnnotation, BookAnnotation, QAfterSortBy>
+      thenByConflictDesc() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addSortBy(r'conflict', Sort.desc);
+    });
+  }
+
   QueryBuilder<BookAnnotation, BookAnnotation, QAfterSortBy> thenByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
       return query.addSortBy(r'createdAt', Sort.asc);
@@ -3082,6 +3127,12 @@ extension BookAnnotationQueryWhereDistinct
     });
   }
 
+  QueryBuilder<BookAnnotation, BookAnnotation, QDistinct> distinctByConflict() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addDistinctBy(r'conflict');
+    });
+  }
+
   QueryBuilder<BookAnnotation, BookAnnotation, QDistinct>
       distinctByCreatedAt() {
     return QueryBuilder.apply(this, (query) {
@@ -3214,6 +3265,12 @@ extension BookAnnotationQueryProperty
   QueryBuilder<BookAnnotation, int, QQueryOperations> colorProperty() {
     return QueryBuilder.apply(this, (query) {
       return query.addPropertyName(r'color');
+    });
+  }
+
+  QueryBuilder<BookAnnotation, bool, QQueryOperations> conflictProperty() {
+    return QueryBuilder.apply(this, (query) {
+      return query.addPropertyName(r'conflict');
     });
   }
 

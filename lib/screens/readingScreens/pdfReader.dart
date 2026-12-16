@@ -22,6 +22,7 @@ import 'package:jellybris/utils/pdf_annotation_utils.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -61,6 +62,7 @@ class _PdfReaderState extends State<PdfReader> {
   bool _hasSelection = false;
   bool _dialogOpen = false;
   bool _showSearch = false;
+  bool _showAnnotationsPanel = false;
   String _searchQuery = '';
   String? _lastJumpedAnnotationId;
   BookAnnotationRepository? _repository;
@@ -1116,117 +1118,42 @@ class _PdfReaderState extends State<PdfReader> {
     );
   }
 
-  Widget _buildAnnotationsDrawer(ThemeData theme) {
-    final sorted = [..._annotations]..sort((a, b) {
-        final pageCompare = a.page.compareTo(b.page);
-        return pageCompare != 0
-            ? pageCompare
-            : a.createdAt.compareTo(b.createdAt);
-      });
-    return Drawer(
-      width: 360,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-              child: Row(
-                children: [
-                  Icon(Icons.bookmarks_outlined,
-                      color: theme.colorScheme.onSurfaceVariant),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Anotaciones (${sorted.length})',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: sorted.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          'Sin anotaciones todavía.\nSelecciona texto o usa el marcador de la barra superior.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      itemCount: sorted.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final annotation = sorted[index];
-                        final subtitle = annotation.note.isNotEmpty
-                            ? annotation.note
-                            : annotation.selectedText;
-                        return ListTile(
-                          leading: Icon(
-                            _annotationIcon(annotation),
-                            color: Color(annotation.color),
-                          ),
-                          title: Text(
-                            'Página ${annotation.page} · ${_annotationKindLabel(annotation)}',
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: subtitle.isNotEmpty
-                              ? Text(
-                                  subtitle,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                )
-                              : null,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Editar',
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => _editAnnotation(annotation),
-                              ),
-                              IconButton(
-                                tooltip: 'Eliminar',
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () async {
-                                  final repository = _repository;
-                                  if (repository != null) {
-                                    await repository.softDelete(annotation.id);
-                                  }
-                                  if (!mounted) return;
-                                  setState(() => _annotations.removeWhere(
-                                      (a) => a.id == annotation.id));
-                                },
-                              ),
-                            ],
-                          ),
-                          onTap: () {
-                            Navigator.of(context).pop();
-                            _goTo(annotation.page);
-                          },
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
+  void _jumpFromPanel(BookAnnotation annotation) {
+    _lastJumpedAnnotationId = annotation.id;
+    unawaited(_goTo(annotation.page));
+  }
+
+  Widget _buildAnnotationsSidePanel() {
+    return AnnotationsPanel(
+      annotations: _annotations,
+      showPage: true,
+      sortByPage: true,
+      onClose: () => setState(() => _showAnnotationsPanel = false),
+      onJump: _jumpFromPanel,
+      onEdit: (annotation) => unawaited(_editAnnotation(annotation)),
+      onDelete: (annotation) => unawaited(_deleteAnnotation(annotation)),
     );
   }
 
-  // ---------------------------------------------------------------------------
-  // Viewer callbacks
-  // ---------------------------------------------------------------------------
+  Future<void> _showAnnotationsSheet() {
+    return showAnnotationsBottomSheet(
+      context,
+      annotations: _annotations,
+      showPage: true,
+      sortByPage: true,
+      onJump: _jumpFromPanel,
+      onEdit: (annotation) => unawaited(_editAnnotation(annotation)),
+      onDelete: (annotation) => unawaited(_deleteAnnotation(annotation)),
+    );
+  }
+
+  void _toggleAnnotationsPanel() {
+    if (isWideAnnotationsLayout(context)) {
+      setState(() => _showAnnotationsPanel = !_showAnnotationsPanel);
+    } else {
+      unawaited(_showAnnotationsSheet());
+    }
+  }
 
   void _onViewerReady(PdfDocument document, PdfViewerController controller) {
     if (!mounted) return;
@@ -1403,7 +1330,6 @@ class _PdfReaderState extends State<PdfReader> {
       onKeyEvent: _handleKey,
       child: Scaffold(
         key: _scaffoldKey,
-        endDrawer: _buildAnnotationsDrawer(theme),
         appBar: AppBar(
           title: Text(
             widget.title,
@@ -1441,7 +1367,11 @@ class _PdfReaderState extends State<PdfReader> {
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',
               icon: const Icon(Icons.bookmarks_outlined),
-              onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+              color: _showAnnotationsPanel &&
+                      isWideAnnotationsLayout(context)
+                  ? theme.colorScheme.primary
+                  : null,
+              onPressed: _toggleAnnotationsPanel,
             ),
             if (isDesktopPlatform)
               IconButton(
@@ -1500,8 +1430,11 @@ class _PdfReaderState extends State<PdfReader> {
                           ),
                         ),
                       Expanded(
-                        child: Stack(
+                        child: Row(
                           children: [
+                            Expanded(
+                              child: Stack(
+                                children: [
                             Positioned.fill(
                               child: ColoredBox(
                                 color: const Color(0xFF2A2A2E),
@@ -1558,6 +1491,17 @@ class _PdfReaderState extends State<PdfReader> {
                                   ),
                                 ),
                               ),
+                                ],
+                              ),
+                            ),
+                            if (_showAnnotationsPanel &&
+                                isWideAnnotationsLayout(context)) ...[
+                              const VerticalDivider(width: 1),
+                              SizedBox(
+                                width: 340,
+                                child: _buildAnnotationsSidePanel(),
+                              ),
+                            ],
                           ],
                         ),
                       ),

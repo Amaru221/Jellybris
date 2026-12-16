@@ -11,6 +11,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
+import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/book_annotation.dart';
@@ -22,6 +23,8 @@ import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/annotations_panel.dart';
+import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:jellybook_epub_view/jellybook_epub_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -48,6 +51,8 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   String _chapterLabel = '';
   String? _selectedText;
   bool _annotationDialogOpen = false;
+  bool _showAnnotationsPanel = false;
+  String? _lastJumpedAnnotationId;
   BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
 
@@ -355,13 +360,97 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   }
 
   void _jumpToAnnotation(BookAnnotation annotation) {
-    Navigator.of(context).pop();
+    _lastJumpedAnnotationId = annotation.id;
     if (annotation.cfiStart.isEmpty) return;
     try {
       _epubController?.gotoEpubCfi(annotation.cfiStart);
     } catch (e) {
       logger.w('Could not jump to EPUB annotation: $e');
     }
+  }
+
+  void _jumpAnnotation(int direction) {
+    if (_annotations.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay anotaciones en este libro')),
+      );
+      return;
+    }
+    final sorted = [..._annotations]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final currentIndex = _lastJumpedAnnotationId == null
+        ? -1
+        : sorted.indexWhere((a) => a.id == _lastJumpedAnnotationId);
+    final nextIndex = currentIndex < 0
+        ? (direction > 0 ? 0 : sorted.length - 1)
+        : (currentIndex + direction) % sorted.length;
+    final annotation = sorted[nextIndex];
+    _jumpToAnnotation(annotation);
+    final label = annotation.note.isNotEmpty ? annotation.note : '';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Anotación ${nextIndex + 1}/${sorted.length}${label.isEmpty ? '' : ': $label'}',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _showShortcutsHelp() {
+    return showKeyboardShortcutsDialog(
+      context,
+      title: 'Atajos de teclado · EPUB',
+      entries: const [
+        ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
+        ShortcutHelpEntry(keys: 'B', action: 'Añadir / quitar marcador'),
+        ShortcutHelpEntry(keys: 'N', action: 'Añadir nota en la posición actual'),
+        ShortcutHelpEntry(
+            keys: '[ / ]', action: 'Anotación anterior / siguiente'),
+        ShortcutHelpEntry(keys: 'Escape', action: 'Cerrar panel o selección'),
+        ShortcutHelpEntry(keys: '? / F1', action: 'Mostrar esta ayuda'),
+      ],
+    );
+  }
+
+  KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    if (key == LogicalKeyboardKey.f1 ||
+        (key == LogicalKeyboardKey.slash &&
+            HardwareKeyboard.instance.isShiftPressed)) {
+      _showShortcutsHelp();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyB) {
+      unawaited(_toggleBookmark());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyN) {
+      unawaited(_addNote());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft) {
+      _jumpAnnotation(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight) {
+      _jumpAnnotation(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      if (_showAnnotationsPanel && isWideAnnotationsLayout(context)) {
+        setState(() => _showAnnotationsPanel = false);
+      } else if (_selectedText != null) {
+        setState(() => _selectedText = null);
+      }
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.f11) {
+      _toggleFullscreen();
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
   }
 
   Widget _buildSelectionBar(BuildContext context) {
@@ -410,107 +499,93 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
               icon: const Icon(Icons.close),
               onPressed: () => setState(() => _selectedText = null),
             ),
+            PopupMenuButton<String>(
+              key: const Key('legacyEpubSelectionMoreButton'),
+              tooltip: 'Más opciones',
+              icon: const Icon(Icons.more_vert),
+              onSelected: (action) {
+                switch (action) {
+                  case 'copy':
+                    final text = _selectedText;
+                    if (text != null) {
+                      unawaited(Clipboard.setData(ClipboardData(text: text)));
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                            content: Text('Texto copiado al portapapeles')),
+                      );
+                    }
+                    break;
+                  case 'note':
+                    unawaited(_saveSelection(withNote: true));
+                    break;
+                  case 'cancel':
+                    setState(() => _selectedText = null);
+                    break;
+                }
+              },
+              itemBuilder: (context) => const [
+                PopupMenuItem(
+                  value: 'copy',
+                  child: ListTile(
+                    leading: Icon(Icons.copy),
+                    title: Text('Copiar texto'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'note',
+                  child: ListTile(
+                    leading: Icon(Icons.edit_note),
+                    title: Text('Añadir nota'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'cancel',
+                  child: ListTile(
+                    leading: Icon(Icons.close),
+                    title: Text('Cancelar selección'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _buildAnnotationsDrawer(BuildContext context) {
-    final theme = Theme.of(context);
-    final sorted = [..._annotations]..sort((a, b) {
-        final pageCompare = a.page.compareTo(b.page);
-        if (pageCompare != 0) return pageCompare;
-        return a.createdAt.compareTo(b.createdAt);
-      });
-    return Drawer(
-      width: 360,
-      child: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
-              child: Row(
-                children: [
-                  Icon(Icons.bookmarks_outlined,
-                      color: theme.colorScheme.onSurfaceVariant),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Anotaciones (${sorted.length})',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Cerrar',
-                    icon: const Icon(Icons.close),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: sorted.isEmpty
-                  ? const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Text(
-                          'Sin anotaciones todavía.\nSelecciona texto o usa el marcador de la barra superior.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    )
-                  : ListView.separated(
-                      itemCount: sorted.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (context, index) {
-                        final annotation = sorted[index];
-                        final subtitle = annotation.note.isNotEmpty
-                            ? annotation.note
-                            : annotation.selectedText;
-                        return ListTile(
-                          leading: Icon(
-                            _kindIcon(annotation),
-                            color: Color(annotation.color),
-                          ),
-                          title: Text(
-                            _kindLabel(annotation),
-                            style: const TextStyle(fontWeight: FontWeight.w600),
-                          ),
-                          subtitle: subtitle.isNotEmpty
-                              ? Text(
-                                  subtitle,
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                )
-                              : null,
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              IconButton(
-                                tooltip: 'Editar',
-                                icon: const Icon(Icons.edit_outlined),
-                                onPressed: () => _editAnnotation(annotation),
-                              ),
-                              IconButton(
-                                tooltip: 'Eliminar',
-                                icon: const Icon(Icons.delete_outline),
-                                onPressed: () => _deleteAnnotation(annotation),
-                              ),
-                            ],
-                          ),
-                          onTap: () => _jumpToAnnotation(annotation),
-                        );
-                      },
-                    ),
-            ),
-          ],
-        ),
-      ),
+  Widget _buildAnnotationsSidePanel() {
+    return AnnotationsPanel(
+      annotations: _annotations,
+      showPage: false,
+      sortByPage: false,
+      onClose: () => setState(() => _showAnnotationsPanel = false),
+      onJump: _jumpToAnnotation,
+      onEdit: (annotation) => unawaited(_editAnnotation(annotation)),
+      onDelete: (annotation) => unawaited(_deleteAnnotation(annotation)),
     );
+  }
+
+  Future<void> _showAnnotationsSheet() {
+    return showAnnotationsBottomSheet(
+      context,
+      annotations: _annotations,
+      showPage: false,
+      sortByPage: false,
+      onJump: _jumpToAnnotation,
+      onEdit: (annotation) => unawaited(_editAnnotation(annotation)),
+      onDelete: (annotation) => unawaited(_deleteAnnotation(annotation)),
+    );
+  }
+
+  void _toggleAnnotationsPanel() {
+    if (isWideAnnotationsLayout(context)) {
+      setState(() => _showAnnotationsPanel = !_showAnnotationsPanel);
+    } else {
+      unawaited(_showAnnotationsSheet());
+    }
   }
 
   // ---------------------------------------------------------------------------
@@ -568,9 +643,9 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
 
     return Focus(
       autofocus: true,
+      onKeyEvent: _handleKey,
       child: Scaffold(
         key: _scaffoldKey,
-        endDrawer: _buildAnnotationsDrawer(context),
         appBar: AppBar(
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
@@ -601,7 +676,16 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',
               icon: const Icon(Icons.bookmarks_outlined),
-              onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+              color: _showAnnotationsPanel &&
+                      isWideAnnotationsLayout(context)
+                  ? Theme.of(context).colorScheme.primary
+                  : null,
+              onPressed: _toggleAnnotationsPanel,
+            ),
+            IconButton(
+              tooltip: 'Atajos de teclado (?)',
+              icon: const Icon(Icons.keyboard_outlined),
+              onPressed: _showShortcutsHelp,
             ),
             IconButton(
               tooltip: 'Table of contents',
@@ -646,7 +730,10 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             ),
           ),
         ),
-        body: Stack(
+        body: Row(
+          children: [
+            Expanded(
+              child: Stack(
           children: [
             Column(
               children: [
@@ -711,6 +798,14 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                 bottom: 16,
                 child: Center(child: _buildSelectionBar(context)),
               ),
+          ],
+        ),
+            ),
+            if (_showAnnotationsPanel &&
+                isWideAnnotationsLayout(context)) ...[
+              const VerticalDivider(width: 1),
+              SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
+            ],
           ],
         ),
       ),
