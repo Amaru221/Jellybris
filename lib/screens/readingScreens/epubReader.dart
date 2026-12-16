@@ -21,6 +21,7 @@ import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
 import 'package:jellybris/utils/epub_page_layout.dart';
@@ -829,11 +830,7 @@ class _EpubReaderState extends State<EpubReader> {
   // Helpers Dart -> JS
   // ---------------------------------------------------------------------------
 
-  String _newAnnotationId() {
-    final random = math.Random.secure().nextInt(0x7fffffff);
-    return 'ann-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}-'
-        '${random.toRadixString(16)}';
-  }
+  String _newAnnotationId() => newAnnotationId();
 
   Future<void> _applyAnnotationToJs(BookAnnotation annotation) async {
     final map = {

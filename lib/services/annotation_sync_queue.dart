@@ -41,6 +41,13 @@ class AnnotationSyncQueue {
 
   Future<BookAnnotation?> getById(String id) => _repository.getById(id);
 
+  /// Replaces legacy non-UUID IDs on pending rows before upload.
+  Future<BookAnnotation> ensureSyncableId(
+    BookAnnotation annotation, {
+    String Function()? idGenerator,
+  }) =>
+      _repository.ensureSyncableId(annotation, idGenerator: idGenerator);
+
   Future<List<BookAnnotation>> pending({
     required String userId,
     String? itemId,

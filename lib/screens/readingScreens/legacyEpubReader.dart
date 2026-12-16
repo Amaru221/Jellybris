@@ -19,6 +19,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
 import 'package:jellybris/utils/epub_reader_colors.dart';
@@ -235,11 +236,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   // Annotations
   // ---------------------------------------------------------------------------
 
-  String _newAnnotationId() {
-    final random = math.Random.secure().nextInt(0x7fffffff);
-    return 'ann-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}-'
-        '${random.toRadixString(16)}';
-  }
+  String _newAnnotationId() => newAnnotationId();
 
   String _kindLabel(BookAnnotation annotation) {
     switch (annotation.kind) {

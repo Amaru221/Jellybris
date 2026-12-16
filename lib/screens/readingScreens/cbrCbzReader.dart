@@ -18,6 +18,7 @@ import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/annotation_rect_utils.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
@@ -490,11 +491,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   // Annotations
   // ---------------------------------------------------------------------------
 
-  String _newAnnotationId() {
-    final random = math.Random.secure().nextInt(0x7fffffff);
-    return 'ann-${DateTime.now().microsecondsSinceEpoch.toRadixString(16)}-'
-        '${random.toRadixString(16)}';
-  }
+  String _newAnnotationId() => newAnnotationId();
 
   String _annotationKindLabel(BookAnnotation annotation) {
     switch (annotation.kind) {

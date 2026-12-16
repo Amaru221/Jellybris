@@ -8,6 +8,7 @@
 
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/utils/annotation_id.dart';
 
 /// How a book query should order its annotations.
 enum AnnotationSort { createdAt, updatedAt, page }
@@ -295,6 +296,27 @@ class BookAnnotationRepository {
       await _isar.bookAnnotations.put(existing);
     });
     return existing;
+  }
+
+  /// Ensures a pending local annotation has a valid UUID identifier before it
+  /// is sent to the plugin. Legacy IDs such as `ann-...` are replaced in place
+  /// while preserving the Isar row and its sync metadata.
+  Future<BookAnnotation> ensureSyncableId(
+    BookAnnotation annotation, {
+    String Function()? idGenerator,
+  }) async {
+    if (isValidAnnotationUuid(annotation.id)) return annotation;
+    final generate = idGenerator ?? newAnnotationId;
+    var newId = generate();
+    for (var attempt = 0; attempt < 10; attempt++) {
+      if (await getById(newId) == null) break;
+      newId = generate();
+    }
+    annotation.id = newId;
+    await _isar.writeTxn(() async {
+      await _isar.bookAnnotations.put(annotation);
+    });
+    return annotation;
   }
 
   /// Applies a server-returned annotation version to the local store.

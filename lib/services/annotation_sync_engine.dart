@@ -189,8 +189,12 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
     if (push) {
       final pending = await queue.pending(userId: userId, itemId: itemId);
       if (pending.isNotEmpty) {
+        final syncablePending = <BookAnnotation>[];
+        for (final change in pending) {
+          syncablePending.add(await queue.ensureSyncableId(change));
+        }
         final pushResponse = await api.syncAnnotations(
-          changes: pending,
+          changes: syncablePending,
           since: cursor,
           itemId: itemId,
           cancelToken: cancelToken,
@@ -201,7 +205,7 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
           syncedAt: pushResponse.serverTime,
           conflicts: conflicts,
         );
-        pushedCount = pending.length;
+        pushedCount = syncablePending.length;
         appliedCount = pushResponse.applied;
         cursor = pushResponse.serverTime.toUtc();
       }

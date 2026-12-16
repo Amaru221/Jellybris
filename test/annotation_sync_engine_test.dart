@@ -9,6 +9,7 @@ import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/annotation_sync_engine.dart';
 import 'package:jellybris/services/annotation_sync_queue.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/utils/annotation_id.dart';
 
 import 'test_bootstrap.dart';
 
@@ -46,6 +47,8 @@ class _FakeAnnotationApi extends AnnotationApi {
 
   AnnotationDto? serverGet(String id, {String? userId}) =>
       _server['${userId ?? activeUserId}|$id'];
+
+  List<AnnotationDto> get serverAnnotations => _server.values.toList();
 
   @override
   Future<AnnotationSyncResult> syncAnnotations({
@@ -387,6 +390,28 @@ void main() {
       await repository.listForBook(itemId: _item1, userId: _userId),
       isEmpty,
     );
+  });
+
+  test('sync migrates legacy non-UUID pending ids before uploading', () async {
+    await queue.enqueueUpsert(localAnnotation(
+      id: 'ann-legacy-123',
+      note: 'legacy note',
+    ));
+
+    final summary = await engine.sync(userId: _userId);
+
+    expect(summary.pushedCount, 1);
+    expect(await repository.getById('ann-legacy-123'), isNull);
+    final serverAnnotations = api.serverAnnotations;
+    expect(serverAnnotations, hasLength(1));
+    final uploadedId = serverAnnotations.single.id;
+    expect(uploadedId, isNot('ann-legacy-123'));
+    expect(isValidAnnotationUuid(uploadedId), isTrue);
+    final local = await repository.getById(uploadedId);
+    expect(local, isNotNull);
+    expect(local!.dirty, isFalse);
+    expect(local.note, 'legacy note');
+    expect(local.serverRevision, 1);
   });
 
   test('book-scoped sync only pushes/pulls that item and keeps other pending',
