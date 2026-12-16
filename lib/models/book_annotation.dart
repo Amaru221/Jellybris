@@ -47,6 +47,9 @@ class BookAnnotation {
   int color;
 
   DateTime createdAt;
+
+  /// Last local modification time; indexed for incremental sync queries.
+  @Index()
   DateTime updatedAt;
 
   /// Soft-delete marker used for sync tombstones.

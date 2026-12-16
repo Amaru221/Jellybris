@@ -16,6 +16,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/screens/readingScreens/legacyPdfReader.dart';
+import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/pdf_annotation_utils.dart';
 import 'package:jellybris/variables.dart';
@@ -72,6 +73,7 @@ class _PdfReaderState extends State<PdfReader> {
   bool _dialogOpen = false;
   bool _showSearch = false;
   String _searchQuery = '';
+  BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
 
   late PdfPageLayoutStrategy _layoutStrategy;
@@ -118,20 +120,16 @@ class _PdfReaderState extends State<PdfReader> {
       if (path.isEmpty) throw 'The PDF file path is missing.';
       _initialPage = entry.pageNum < 1 ? 1 : entry.pageNum;
       _page = _initialPage;
-      final annotations = await isar!.bookAnnotations
-          .filter()
-          .itemIdEqualTo(widget.comicId)
-          .and()
-          .userIdEqualTo(_userId)
-          .and()
-          .formatEqualTo('pdf')
-          .and()
-          .deletedAtIsNull()
-          .sortByCreatedAt()
-          .findAll();
+      final repository = BookAnnotationRepository(isar!);
+      final annotations = await repository.listForBook(
+        itemId: widget.comicId,
+        userId: _userId,
+        formats: const {'pdf'},
+      );
       if (!mounted) return;
       setState(() {
         _path = path;
+        _repository = repository;
         _annotations = annotations;
         _loading = false;
       });
@@ -510,7 +508,7 @@ class _PdfReaderState extends State<PdfReader> {
         return;
       }
 
-      final isar = Isar.getInstance();
+      final repository = _repository;
       final now = DateTime.now().toUtc();
       final created = <BookAnnotation>[];
       final grouped = <int, List<PdfPageTextRange>>{};
@@ -559,12 +557,8 @@ class _PdfReaderState extends State<PdfReader> {
           dirty: true,
         ));
       }
-      if (created.isNotEmpty) {
-        await isar?.writeTxn(() async {
-          for (final annotation in created) {
-            await isar.bookAnnotations.put(annotation);
-          }
-        });
+      if (created.isNotEmpty && repository != null) {
+        await repository.saveAll(created);
         if (!mounted) return;
         setState(() => _annotations.addAll(created));
       }
@@ -715,15 +709,10 @@ class _PdfReaderState extends State<PdfReader> {
         ),
       );
       if (delete == true && mounted) {
-        final now = DateTime.now().toUtc();
-        annotation
-          ..deletedAt = now
-          ..updatedAt = now
-          ..dirty = true;
-        final isar = Isar.getInstance();
-        await isar?.writeTxn(() async {
-          await isar.bookAnnotations.put(annotation);
-        });
+        final repository = _repository;
+        if (repository != null) {
+          await repository.softDelete(annotation.id);
+        }
         if (!mounted) return;
         setState(() => _annotations.removeWhere((a) => a.id == annotation.id));
       }

@@ -19,6 +19,7 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
+import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
@@ -54,6 +55,7 @@ class _EpubReaderState extends State<EpubReader> {
   String _initialCfi = '';
   String _userId = '';
   Entry? _entry;
+  BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
   List<Map<String, dynamic>> _toc = [];
   String _chapterTitle = '';
@@ -99,21 +101,19 @@ class _EpubReaderState extends State<EpubReader> {
 
       final prefs = await SharedPreferences.getInstance();
       final userId = prefs.getString('UserId') ?? '';
-      final annotations = await isar.bookAnnotations
-          .filter()
-          .itemIdEqualTo(widget.comicId)
-          .and()
-          .userIdEqualTo(userId)
-          .and()
-          .deletedAtIsNull()
-          .sortByCreatedAt()
-          .findAll();
+      final repository = BookAnnotationRepository(isar);
+      final annotations = await repository.listForBook(
+        itemId: widget.comicId,
+        userId: userId,
+        formats: const {'epub'},
+      );
       final bytes = await File(path).readAsBytes();
       final base64 = base64Encode(bytes);
 
       if (!mounted) return;
       setState(() {
         _entry = entry;
+        _repository = repository;
         _userId = userId;
         _annotations = annotations;
         _epubBase64 = base64;
@@ -347,10 +347,9 @@ class _EpubReaderState extends State<EpubReader> {
       updatedAt: now,
       dirty: true,
     );
-    final isar = Isar.getInstance();
-    await isar?.writeTxn(() async {
-      await isar.bookAnnotations.put(annotation);
-    });
+    final repository = _repository;
+    if (repository == null) return;
+    await repository.save(annotation);
     if (!mounted) return;
     setState(() => _annotations.add(annotation));
     await _applyAnnotationToJs(annotation);
@@ -405,15 +404,10 @@ class _EpubReaderState extends State<EpubReader> {
     );
 
     if (delete == true && mounted) {
-      final now = DateTime.now().toUtc();
-      annotation
-        ..deletedAt = now
-        ..updatedAt = now
-        ..dirty = true;
-      final isar = Isar.getInstance();
-      await isar?.writeTxn(() async {
-        await isar.bookAnnotations.put(annotation);
-      });
+      final repository = _repository;
+      if (repository != null) {
+        await repository.softDelete(annotation.id);
+      }
       if (!mounted) return;
       setState(() => _annotations.removeWhere((a) => a.id == id));
       await _callJs(

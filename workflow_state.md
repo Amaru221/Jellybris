@@ -46,7 +46,7 @@
 - **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos ya clonados:** `submodules/jellybook_epub_view` y `submodules/tentacle`.
 - **NuGet (Windows):** `flutter_inappwebview_windows` necesita `nuget` en el `PATH` para descargar WebView2/WIL/nlohmann.json. En Windows, `nuget.exe` 8.0.1 está en `D:\Personal-D\tools\nuget`; anteponerlo al `PATH` al compilar. En CI lo instala `nuget/setup-nuget@v2`. `windows/CMakeLists.txt` define `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` para MSVC 2026.
-- **Pruebas:** `flutter test` tiene 58 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
+- **Pruebas:** `flutter test` tiene 71 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
 - **Release actual:** `v2.1.0` (`2.1.0+2`) en GitHub; `dist/` está ignorado por Git. Assets: `Jellybris-Windows-x64.zip` (+ `.sha256`, empaquetado con `scripts/package_windows.ps1`, instalador `scripts/Install-Jellybris.ps1`), `Jellybris-Android.apk` (+ `.sha256`, firmado con la clave de release en `D:\Personal-D\garcis\Proyects\Jellybris-signing` y `android/key.properties` ignorado por Git) y `Jellybris-Linux-x64.tar.gz` (+ `.sha256`, bundle portable con `7zz` incluido).
@@ -91,7 +91,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | Etapa | Estado | Resumen |
 | --- | --- | --- |
 | 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
-| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~90 %) | Isar con `BookAnnotation` (E2-T1), lector EPUB Epub.js (E2-T2), lector PDF pdfrx (E2-T3) y visor CBZ/CBR con marcadores, notas y zonas (E2-T4); faltan repositorio offline-first formal (E2-T5), UI/panel completo (E2-T6), retirada de motores antiguos (E2-T7) y pruebas de persistencia/offline (E2-T8). |
+| 2. Paquetes y visor con anotaciones | 🟡 Parcial (~95 %) | Isar con `BookAnnotation` y repositorio offline-first (E2-T1/E2-T5), lector EPUB Epub.js (E2-T2), lector PDF pdfrx (E2-T3) y visor CBZ/CBR con marcadores, notas y zonas (E2-T4); faltan UI/panel completo (E2-T6), retirada de motores antiguos (E2-T7) y pruebas de persistencia/offline E2E (E2-T8). |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~60 %) | Buena base adaptativa y atajos en varios lectores; faltan menús contextuales, anotaciones, teclado EPUB, zoom PDF y pantallas heredadas. |
 | 4. Plugin propio y sincronización | 🔴 No iniciado (0 %) | No existe plugin, endpoints de anotaciones ni cliente de sincronización. |
 | 5. Linux (desarrollo y compilación) | 🟡 Parcial (~45 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado y tests Linux 13/13 (E5-T1/E5-T2/E5-T3); faltan servicios de plataforma, lectores/anotaciones en Linux, UI, empaquetado, CI y E2E. |
@@ -207,7 +207,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 5. Etapa 2 — Visor con anotaciones y modelo local
 
 **Objetivo:** lectores EPUB/PDF con selección y anotaciones, y anotaciones guardadas localmente de forma offline-first.
-**Estado:** 🟡 Parcial (~90 %).
+**Estado:** 🟡 Parcial (~95 %).
 
 ### Lo que ya existe (no rehacer)
 
@@ -258,11 +258,19 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
     - Persistencia en Isar (`BookAnnotation`), filtrada por `itemId` + `userId` + `deletedAtIsNull` y formatos `cbz`/`cbr`; funciona igual para CBZ (ZIP) y CBR (RAR extraído con 7-Zip/`unrar_file`).
   - `lib/utils/annotation_rect_utils.dart`: `fittedImageRect`, `normalizeRectWithin`, `normalizedRectAt` con tests en `test/annotation_rect_utils_test.dart`.
   - **Verificación:** `flutter test` 58/58 en Windows y Linux; `flutter analyze lib` sin errores; builds Windows/Android/Linux OK; prueba visual Windows con el mock de Jellyfin y `Quantum_Adventures.cbz`: marcador (insignia + snackbar), nota, zona arrastrada sobre la página (rectángulo amarillo), panel con las 3 anotaciones, detalle de la zona con nota y persistencia tras reiniciar la app.
-- [ ] **E2-T5 — Modelo local `BookAnnotation` y repositorio offline-first (Isar).**
+- [x] **E2-T5 — Modelo local `BookAnnotation` y repositorio offline-first (Isar).**
   - Campos mínimos: `id`, `itemId`, `userId`, `kind` (`highlight`/`note`/`bookmark`), `format`, `cfiStart`, `cfiEnd`, `page`, `rects`, `selectedText`, `note`, `color`, `createdAt`, `updatedAt`, `deletedAt`, `dirty`, `lastSyncedAt`, `serverRevision`.
   - Colección Isar `BookAnnotation` con índices por `itemId` y `userId` (y `updatedAt` para sincronización) y `*.g.dart` generado.
   - Repositorio con CRUD local, consultas por `itemId`/`userId`, marcado de cambios pendientes y *tombstones*.
   - Tests unitarios de serialización, CRUD y filtros.
+  - Implementación: `lib/services/book_annotation_repository.dart` (`BookAnnotationRepository`) como única capa de acceso a `BookAnnotation`:
+    - Consultas: `getById`, `listForBook(itemId, userId, formats, kind, includeDeleted, updatedSince, sort)`, `watchForBook` (stream Isar), `pendingChanges` (orden por `updatedAt`, límite), `pendingUpserts`, `pendingTombstones`, `tombstones(olderThan)`, `changesSince(since)`.
+    - Mutaciones locales/offline: `save`/`saveAll` (upsert por `id`, refresca `updatedAt`, marca `dirty=true` y conserva `isarId`/`createdAt`), `softDelete` (tombstone con `deletedAt`, `updatedAt`, `dirty=true`), `restore`, `deletePermanently`, `markSynced(serverRevision)` (`dirty=false`, `lastSyncedAt`, `serverRevision`), `purgeSyncedTombstones(olderThan)`.
+    - Reloj inyectable (`clock`) para tests deterministas; sin red ni dependencias del servidor.
+  - Modelo: `@Index()` añadido a `updatedAt` (codegen regenerado con `build_runner`); índices `itemId`, `userId`, `updatedAt`, `dirty` y `deletedAt`/`id` únicos.
+  - Lectores refactorizados para usar el repositorio en lugar de escribir Isar directamente: `epubReader.dart` (formato `epub`), `pdfReader.dart` (formato `pdf`) y `cbrCbzReader.dart` (formatos `cbz`/`cbr`).
+  - Tests: `test/book_annotation_repository_test.dart` (13 pruebas: save/upsert, saveAll, filtros por libro/usuario/formato/tipo/borrado, softDelete/restore, pendingChanges orden/límite, changesSince, markSynced, purga de tombstones, deletePermanently y watchForBook).
+  - **Verificación:** `flutter test` 71/71 en Windows y Linux; `flutter analyze lib` sin errores; `flutter build windows --release`, `flutter build linux --release` y `flutter build apk --debug` OK.
 - [ ] **E2-T6 — UI mínima de anotación local.**
   - Seleccionar texto → barra flotante → elegir color / añadir nota → guardar.
   - Editar y borrar anotaciones localmente.
@@ -509,11 +517,12 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-15 | Asistente | — | Release `v2.1.0` (`2.1.0+2`): APK Android release firmado, ZIP Windows x64 y bundle Linux x64 `.tar.gz`, con checksums SHA-256 | `d33db5f` | Publicada en https://github.com/Amaru221/Jellybris/releases/tag/v2.1.0 con `Jellybris-Android.apk` (42.4 MB), `Jellybris-Windows-x64.zip` (23.1 MB) y `Jellybris-Linux-x64.tar.gz` (17.9 MB) + `.sha256`; clave release en `D:\Personal-D\garcis\Proyects\Jellybris-signing`; `flutter test` 45/45; analyze sin errores; CI `49660897719` verde (Windows + Android) |
 | 2026-12-16 | Asistente | 2 | E2-T3 — Lector PDF con `pdfrx`: zoom, paneo, salto de página, búsqueda, selección, resaltados y notas; `pdfx` como fallback | `61d26a4` | `pdfReader.dart`, `legacyPdfReader.dart`, `pdf_annotation_utils.dart`, `test/pdf_annotation_utils_test.dart`, `third_party/epubx` (vendored para `archive 4`/`image 4`); 51/51 tests; builds Windows/Android/Linux OK; prueba visual Windows con mock Jellyfin (zoom, búsqueda, salto, selección, nota y overlay); CI `49672554816` verde (Windows + Android) |
 | 2026-12-16 | Asistente | 2 | E2-T4 — Anotaciones en CBZ/CBR: marcador, nota y zona/rectángulo por página en el visor propio, panel lateral y persistencia Isar | `01b6395` | `cbrCbzReader.dart`, `annotation_rect_utils.dart`, `test/annotation_rect_utils_test.dart`; 58/58 tests; builds Windows/Android/Linux OK; prueba visual Windows con `Quantum_Adventures.cbz` (marcador, nota, zona, panel, detalle y persistencia tras reiniciar); CI `49679042154` verde (Windows + Android) |
+| 2026-12-16 | Asistente | 2 | E2-T5 — Repositorio offline-first `BookAnnotationRepository` sobre Isar, índice `updatedAt`, lectores refactorizados y tests de CRUD/filtros/tombstones | — | `lib/services/book_annotation_repository.dart`, `book_annotation.dart/.g.dart`, `epubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart`, `test/book_annotation_repository_test.dart`; 71/71 tests; builds Windows/Android/Linux OK |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E2-T5 — Modelo local `BookAnnotation` y repositorio offline-first (Isar)**: formalizar el repositorio con CRUD local, consultas por `itemId`/`userId`, marcado de cambios pendientes y *tombstones* (el modelo ya existe desde E2-T1). En paralelo, la siguiente tarea Linux es **E5-T4** (servicios de plataforma Linux: rutas XDG, 7-Zip `7zz`, keyring, diálogos), seguida de E5-T5.
+**E2-T6 — UI mínima de anotación local**: barra flotante al seleccionar texto, elegir color/nota, editar y borrar anotaciones localmente y marcadores de página en PDF y CBZ/CBR (sin servidor ni plugin). En paralelo, la siguiente tarea Linux es **E5-T4** (servicios de plataforma Linux: rutas XDG, 7-Zip `7zz`, keyring, diálogos), seguida de E5-T5.
 
 ---
 

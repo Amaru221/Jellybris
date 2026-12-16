@@ -16,6 +16,7 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
+import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/annotation_rect_utils.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
@@ -81,6 +82,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
 
   String _userId = '';
   String _annotationFormat = 'cbz';
+  BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
   final Map<int, Size> _pageSizes = {};
   final Set<int> _pageSizeLoading = {};
@@ -149,24 +151,19 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       final sourceExt = fileExtension(entry.path);
       final annotationFormat =
           (sourceExt == 'cbr' || sourceExt == 'rar') ? 'cbr' : 'cbz';
-      final stored = await isar!.bookAnnotations
-          .filter()
-          .itemIdEqualTo(comicId)
-          .and()
-          .userIdEqualTo(userId)
-          .and()
-          .deletedAtIsNull()
-          .sortByCreatedAt()
-          .findAll();
-      final annotations = stored
-          .where((a) => a.format == 'cbz' || a.format == 'cbr')
-          .toList();
+      final repository = BookAnnotationRepository(isar!);
+      final annotations = await repository.listForBook(
+        itemId: comicId,
+        userId: userId,
+        formats: const {'cbz', 'cbr'},
+      );
 
       final initial = entry.pageNum.clamp(0, pages.length - 1);
       if (!mounted) return;
       setState(() {
         _userId = userId;
         _annotationFormat = annotationFormat;
+        _repository = repository;
         _annotations = annotations;
         _pages = pages.map((f) => f.path).toList();
         _currentIndex = initial;
@@ -389,10 +386,9 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   }
 
   Future<void> _saveAnnotation(BookAnnotation annotation) async {
-    final isar = Isar.getInstance();
-    await isar?.writeTxn(() async {
-      await isar.bookAnnotations.put(annotation);
-    });
+    final repository = _repository;
+    if (repository == null) return;
+    await repository.save(annotation);
     if (!mounted) return;
     setState(() {
       final index = _annotations.indexWhere((a) => a.id == annotation.id);
@@ -405,15 +401,10 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   }
 
   Future<void> _deleteAnnotation(BookAnnotation annotation) async {
-    final now = DateTime.now().toUtc();
-    annotation
-      ..deletedAt = now
-      ..updatedAt = now
-      ..dirty = true;
-    final isar = Isar.getInstance();
-    await isar?.writeTxn(() async {
-      await isar.bookAnnotations.put(annotation);
-    });
+    final repository = _repository;
+    if (repository != null) {
+      await repository.softDelete(annotation.id);
+    }
     if (!mounted) return;
     setState(() => _annotations.removeWhere((a) => a.id == annotation.id));
   }
