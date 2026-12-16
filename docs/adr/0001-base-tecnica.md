@@ -71,7 +71,9 @@ decisiones que condicionan el resto del desarrollo.
   documentación del alcance, API, almacenamiento y desarrollo del plugin).
 - El cliente Flutter es local-first: Isar primero, cola de cambios pendientes,
   fusión por `updatedAt`/`Revision`, *tombstones* y modo degradado si el plugin
-  no está instalado.
+  no está instalado. El cliente HTTP `AnnotationApi` y los DTOs de mapeo con
+  `BookAnnotation` están en `lib/services/annotation_api.dart` y
+  `lib/models/annotation_dto.dart` (E4-T6, ver `docs/plugin-client.md`).
 
 ### 6. Extracción de archivos por plataforma
 
