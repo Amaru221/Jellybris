@@ -21,7 +21,7 @@ Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servi
 - Lector de **PDF**, **EPUB**, cómics **CBZ/ZIP** y **CBR/RAR**.
 - Reproductor de **audiolibros** con velocidad de reproducción y reanudación.
 - Audio opcional de acompañamiento mientras lees un cómic, PDF o EPUB.
-- Progreso de lectura guardado en local y sincronizado con Jellyfin.
+- Progreso de lectura guardado en local y sincronizado con Jellyfin. Con el plugin **Jellybris** se amplía la sincronización entre dispositivos de anotaciones, progreso de lectura, datos propios del cliente y sesiones de lectura.
 - Lector offline, temas (Sistema, Claro, Oscuro, AMOLED), idioma y dirección de lectura.
 - Traducciones de la app original (incluido español).
 
@@ -102,6 +102,49 @@ Ejecuta `Uninstall-Jellybris.ps1` desde la carpeta de instalación (o desde el p
 | `.mobi`, `.azw3`, `.kpf`, `.cbt`, `.cb7` | — | No soportados (igual que JellyBook original) |
 
 La disponibilidad real de cada formato de audio depende de tu servidor Jellyfin y del decodificador de Windows.
+
+---
+
+## 🔄 Sincronización entre dispositivos con el plugin Jellybris
+
+Jellybris puede sincronizar tu actividad de lectura entre varios dispositivos y tu servidor **Jellyfin** mediante el plugin propio **Jellybris**, un plugin de Jellyfin 12.x (.NET 10) con almacenamiento SQLite aislado por usuario.
+
+- **Repositorio del plugin:** https://github.com/Amaru221/Jellyfin.Plugin.Jellybris
+- **Manifiesto de repositorio Jellyfin:** `https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json`
+- **Licencia:** MIT.
+
+### Qué sincroniza
+
+| Dato | Detalles |
+| --- | --- |
+| **Anotaciones** | Subrayados, notas y marcadores por usuario y libro (`/Jellybris/Annotations`), con borrado lógico (tombstones) y sincronización incremental. |
+| **Progreso de lectura** | Tres niveles: universal (`percentage`, `position`, `isFinished`), por página (`currentPage`/`totalPages`) y por capítulo (`chapterIndex`, `chapterTitle`, `pageInChapter`, `totalPagesInChapter`), con `revision` y conflicto `409` si otro dispositivo leyó después (`/Jellybris/Progress/{itemId}`), además de actualización en lote de hasta 100 libros (`/Jellybris/Progress/batch`). |
+| **Datos propios del cliente** | Blobs JSON opacos por usuario y libro (`/Jellybris/Blobs`), por ejemplo ajustes del lector, marcas personales o citas; límite de 64 KiB por blob. No deben contener contraseñas, tokens ni secretos. |
+| **Sesiones de lectura** | Ciclo `start` / `heartbeat` / `end` (`/Jellybris/Sessions`) con cierre automático de sesiones inactivas mediante una tarea programada de Jellyfin. El timeout es configurable en el plugin (30 minutos por defecto). |
+| **Estadísticas** | Endpoint de solo lectura `/Jellybris/Statistics` con tiempo total de lectura, número de sesiones, libros terminados, media diaria, racha actual y más larga, desglose de los últimos 30 días y tiempo por libro. |
+
+### Cómo funciona la sincronización
+
+- **Aislamiento por usuario:** el `userId` se toma siempre del token autenticado de Jellyfin (nunca del cuerpo de la petición) y los datos de cada usuario quedan aislados en SQLite (`<Jellyfin DataPath>/Jellybris/annotations.db`).
+- **Control de acceso:** antes de leer o escribir anotaciones, progreso, blobs o sesiones, el plugin comprueba que el usuario tiene acceso al `itemId` en la biblioteca de Jellyfin.
+- **Local-first / offline-first:** los cambios se guardan primero en el dispositivo (Isar) y se encolan; al recuperar la conexión, al iniciar sesión o al abrir un libro se suben los pendientes y se descargan las novedades del servidor.
+- **Resolución de conflictos:** si dos dispositivos modifican el mismo libro, el servidor rechaza el cambio obsoleto con `409 Conflict` y devuelve su estado actual para fusionarlo sin perder datos. En las actualizaciones en lote, los conflictos se informan por elemento sin descartar los cambios válidos.
+- **Modo degradado:** si el plugin no está instalado o el servidor no está disponible, Jellybris permite seguir leyendo y guardando progreso y anotaciones en local, y reintenta la sincronización más tarde.
+- **Seguridad:** la sesión de Jellyfin se gestiona con el almacén seguro del dispositivo; los blobs de cliente no deben usarse para almacenar secretos.
+
+### Instalar el plugin en Jellyfin
+
+1. En Jellyfin abre **Panel de control → Complementos → Repositorios**.
+2. Añade un repositorio nuevo llamado, por ejemplo, `Jellybris`, con esta URL:
+
+```text
+https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json
+```
+
+3. Guarda, refresca el catálogo de complementos y busca **Jellybris** (requiere **Jellyfin 12.x**).
+4. Instálalo y reinicia Jellyfin cuando lo solicite.
+
+La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs).
 
 ---
 
