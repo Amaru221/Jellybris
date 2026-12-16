@@ -21,7 +21,9 @@ Lector nativo para Windows de libros, cómics, PDFs y audiolibros desde tu servi
 - Lector de **PDF**, **EPUB**, cómics **CBZ/ZIP** y **CBR/RAR**.
 - Reproductor de **audiolibros** con velocidad de reproducción y reanudación.
 - Audio opcional de acompañamiento mientras lees un cómic, PDF o EPUB.
-- Progreso de lectura guardado en local y sincronizado con Jellyfin. Con el plugin **Jellybris** se amplía la sincronización entre dispositivos de anotaciones, progreso de lectura, datos propios del cliente y sesiones de lectura.
+- Progreso de lectura guardado en local y sincronizado con Jellyfin.
+- **Sincronización entre dispositivos con el plugin Jellybris**: anotaciones, progreso de lectura en 3 niveles con resolución de conflictos `409`, actualización en lote de hasta 100 libros, blobs JSON propios del cliente, sesiones de lectura con heartbeat y cierre automático por inactividad, y estadísticas de lectura. Funciona offline-first con cola local en Isar y modo degradado si el plugin no está disponible.
+- **Estadísticas de lectura** en **Configuración → Progreso y estadísticas de lectura**: tiempo total, sesiones, libros terminados, media diaria, racha actual y más larga, desglose de los últimos 30 días y tiempo por libro.
 - Lector offline, temas (Sistema, Claro, Oscuro, AMOLED), idioma y dirección de lectura.
 - Traducciones de la app original (incluido español).
 
@@ -81,6 +83,20 @@ El hash SHA-256 calculado debe coincidir con el que aparece en el archivo `.sha2
 
 Ejecuta `Uninstall-Jellybris.ps1` desde la carpeta de instalación (o desde el paquete descomprimido). Elimina la app y los accesos directos; tus libros descargados en `Documentos\Jellybris` no se borran.
 
+### Android
+
+1. Descarga `Jellybris-Android.apk` desde [Releases](https://github.com/Amaru221/Jellybris/releases/latest).
+2. Activa la instalación de apps de orígenes desconocidos para el explorador/gestor de archivos y abre el APK.
+3. La build de release está firmada; las actualizaciones posteriores desde la propia app requieren que el APK use la misma clave de firma.
+
+### Linux (x64)
+
+- **Paquete portable (`Jellybris-Linux-x64.tar.gz`)**: descárgalo de [Releases](https://github.com/Amaru221/Jellybris/releases/latest), descomprímelo y ejecuta `./Jellybris-Linux-x64/jellybris` o `./install.sh` para instalarlo en tu usuario (`~/.local/opt/jellybris`, lanzador y acceso directo). Incluye `7zz` para cómics CBR/RAR.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.4.0+6_amd64.deb` o `sudo dpkg -i jellybris_2.4.0+6_amd64.deb && sudo apt-get -f install`. Instala en `/opt/jellybris`, crea el comando `jellybris`, el lanzador de escritorio y los iconos.
+- Cada asset publica su checksum `.sha256`; instrucciones detalladas en [`docs/linux-packaging.md`](docs/linux-packaging.md).
+
+> Para sincronizar anotaciones, progreso, sesiones y estadísticas entre Windows, Android y Linux, instala el **plugin Jellybris 0.2.0.0** en tu servidor Jellyfin (ver la sección siguiente).
+
 ---
 
 ## 🚀 Primeros pasos
@@ -127,9 +143,11 @@ Jellybris puede sincronizar tu actividad de lectura entre varios dispositivos y 
 
 - **Aislamiento por usuario:** el `userId` se toma siempre del token autenticado de Jellyfin (nunca del cuerpo de la petición) y los datos de cada usuario quedan aislados en SQLite (`<Jellyfin DataPath>/Jellybris/annotations.db`).
 - **Control de acceso:** antes de leer o escribir anotaciones, progreso, blobs o sesiones, el plugin comprueba que el usuario tiene acceso al `itemId` en la biblioteca de Jellyfin.
-- **Local-first / offline-first:** los cambios se guardan primero en el dispositivo (Isar) y se encolan; al recuperar la conexión, al iniciar sesión o al abrir un libro se suben los pendientes y se descargan las novedades del servidor.
-- **Resolución de conflictos:** si dos dispositivos modifican el mismo libro, el servidor rechaza el cambio obsoleto con `409 Conflict` y devuelve su estado actual para fusionarlo sin perder datos. En las actualizaciones en lote, los conflictos se informan por elemento sin descartar los cambios válidos.
-- **Modo degradado:** si el plugin no está instalado o el servidor no está disponible, Jellybris permite seguir leyendo y guardando progreso y anotaciones en local, y reintenta la sincronización más tarde.
+- **Local-first / offline-first:** la app guarda primero en Isar (incluidas las colecciones `ReadingProgressLocal` y `ClientDataBlobLocal`) y encola los cambios pendientes. Al iniciar sesión, al abrir un libro, al cambiar el progreso o al recuperar la conectividad se suben los pendientes y se descargan las novedades del servidor.
+- **Reanudación entre dispositivos:** al abrir un libro la app consulta el progreso remoto del plugin y lo aplica a la posición local (`progress`, `epubCfi`, `pageNum`) antes de cargar el lector.
+- **Resolución de conflictos:** si dos dispositivos modifican el mismo libro, el servidor rechaza el cambio obsoleto con `409 Conflict` y devuelve su estado actual. La app fusiona el progreso sin perder el avance más alto ni `isFinished`, fusiona los blobs JSON conservando claves locales y reintenta la subida. En los lotes, los conflictos se informan por elemento sin descartar los cambios válidos.
+- **Sesiones de lectura:** los lectores EPUB, PDF, CBZ/CBR y audiolibros inician la sesión al abrir el libro, envían `heartbeat` cada minuto y la cierran al salir; las sesiones inactivas se cierran automáticamente en Jellyfin (30 minutos por defecto, configurable en el plugin).
+- **Modo degradado:** si el plugin no está instalado o el servidor no está disponible, Jellybris permite seguir leyendo y guardando progreso y anotaciones en local, muestra el estado degradado en **Configuración → Progreso y estadísticas de lectura** y reintenta la sincronización más tarde.
 - **Seguridad:** la sesión de Jellyfin se gestiona con el almacén seguro del dispositivo; los blobs de cliente no deben usarse para almacenar secretos.
 
 ### Instalar el plugin en Jellyfin
@@ -141,10 +159,10 @@ Jellybris puede sincronizar tu actividad de lectura entre varios dispositivos y 
 https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json
 ```
 
-3. Guarda, refresca el catálogo de complementos y busca **Jellybris** (requiere **Jellyfin 12.x**).
+3. Guarda, refresca el catálogo de complementos y busca **Jellybris** versión **`0.2.0.0`** (requiere **Jellyfin 12.x**).
 4. Instálalo y reinicia Jellyfin cuando lo solicite.
 
-La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs). La integración offline-first en la app (DTOs, persistencia Isar, cola de pendientes, fusión de conflictos, sesiones desde lectores y pantalla de estadísticas) está en [`docs/plugin-reading-sync.md`](docs/plugin-reading-sync.md).
+La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs), y la release del plugin en https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/tag/v0.2.0.0. La integración offline-first en la app (DTOs, persistencia Isar, cola de pendientes, fusión de conflictos, sesiones desde lectores y pantalla de estadísticas) está en [`docs/plugin-reading-sync.md`](docs/plugin-reading-sync.md).
 
 ---
 
@@ -239,6 +257,10 @@ lib/
   screens/infoScreen.dart           Ficha del libro y acciones
   screens/downloaderScreen.dart     Descarga en streaming + extracción
   screens/readingScreens/           PDF, EPUB, CBZ/CBR y audiolibros
+  screens/reading_statistics_screen.dart  Estadísticas y estado de sincronización de lectura
+  services/annotation_api.dart       Cliente REST de anotaciones con el plugin
+  services/reading_sync_*.dart      Cliente, repositorio Isar, motor offline-first y controlador de lectura
+  services/reading_session_tracker.dart  Sesiones start/heartbeat/end desde los lectores
   services/archive_extractor.dart   ZIP (Dart) y RAR (7-Zip integrado / unrar en móvil)
   utils/app_paths.dart              Rutas, nombres seguros, URL, orden natural
   utils/background_service_compat.dart  Compatibilidad de plugin solo-móvil

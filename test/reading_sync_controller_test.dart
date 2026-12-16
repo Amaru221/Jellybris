@@ -226,6 +226,14 @@ void main() {
         localChangeDebounce: Duration.zero,
       );
 
+  Future<void> waitUntil(FutureOr<bool> Function() condition) async {
+    final deadline = DateTime.now().add(const Duration(seconds: 3));
+    while (DateTime.now().isBefore(deadline)) {
+      if (await condition()) return;
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+  }
+
   test('onLogin pushes pending progress and blobs to the plugin', () async {
     await repository.saveLocalProgress(
       userId: _user,
@@ -273,7 +281,10 @@ void main() {
       chapterIndex: 2,
       chapterTitle: 'Chapter 3',
     );
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await waitUntil(() async =>
+        controller.uiState.phase == ReadingSyncPhase.synced &&
+        controller.uiState.pendingCount == 0 &&
+        await repository.pendingCount(_user) == 0);
 
     final localProgress = await repository.getProgress(_user, _item);
     expect(localProgress!.percentage, 63.5);
@@ -294,7 +305,8 @@ void main() {
         'quotes': [1, 2]
       },
     );
-    await Future<void>.delayed(const Duration(milliseconds: 20));
+    await waitUntil(() async =>
+        api.blobs[_item] != null && await repository.pendingCount(_user) == 0);
 
     final localBlob = await repository.getBlob(_user, _item);
     expect((localBlob!.data as Map)['theme'], 'night');
@@ -406,7 +418,9 @@ void main() {
     expect(api.calls, isEmpty);
 
     connectivity.add(true);
-    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await waitUntil(() =>
+        api.calls.contains('putProgressBatch:1') &&
+        controller.uiState.phase == ReadingSyncPhase.synced);
 
     expect(api.calls, contains('putProgressBatch:1'));
     expect(controller.uiState.phase, ReadingSyncPhase.synced);
