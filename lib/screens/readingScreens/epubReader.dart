@@ -29,6 +29,7 @@ import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/epub_font_menu_button.dart';
+import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -923,14 +924,7 @@ class _EpubReaderState extends State<EpubReader> {
             _chapterTitle.isNotEmpty ? _chapterTitle : widget.title,
             overflow: TextOverflow.ellipsis,
           ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(3),
-            child: LinearProgressIndicator(
-              value: _progress,
-              minHeight: 3,
-              backgroundColor: Colors.transparent,
-            ),
-          ),
+          bottom: ReaderProgressBar(value: _progress),
           actions: [
             IconButton(
               tooltip: 'Índice',

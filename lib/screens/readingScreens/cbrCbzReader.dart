@@ -23,6 +23,7 @@ import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
+import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
@@ -805,6 +806,9 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           ),
           const SizedBox(width: 6),
         ],
+        bottom: ReaderProgressBar(
+          value: _pages.isNotEmpty ? (_currentIndex + 1) / _pages.length : 0,
+        ),
       ),
       body: _buildBody(loc),
     );
