@@ -670,7 +670,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 **Objetivo:** cerrar la experiencia de sincronización de anotaciones con resolución de conflictos, búsqueda global, portabilidad/backup, diagnóstico claro, ajustes de lector sincronizados y administración del plugin en Jellyfin.
 
-**Estado:** 🔴 No iniciado (0 %).
+**Estado:** 🟡 En curso (~14 %). E7-T1 completada; pendientes E7-T2..E7-T7.
 
 **Prerrequisitos:** Etapas 1–6 completadas (E4-T12/E5-T9/E6-T7 incluidos). Reutiliza `BookAnnotationRepository`, copias de conflicto, `AnnotationSyncController`, `ClientDataBlobLocal`/E6-T3, SQLite del plugin y su sistema de migraciones/empaquetado.
 
