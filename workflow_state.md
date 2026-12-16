@@ -1,7 +1,7 @@
 # Workflow State — Jellybris
 
 > Documento operativo para agentes (humanos o subagentes) que ejecutan la hoja de ruta de Jellybris.
-> Fuente: hoja de ruta acordada de **6 etapas** (base/plataformas → visor y anotaciones → UI/UX → plugin propio y sincronización → Linux → progreso de lectura, blobs de cliente y estadísticas).
+> Fuente: hoja de ruta acordada de **9 etapas** (base/plataformas → visor y anotaciones → UI/UX → plugin propio y sincronización → Linux → progreso de lectura, blobs de cliente y estadísticas → madurez de sincronización y anotaciones → descargas y lectura aumentada → estudio y perfiles multiusuario).
 >
 > **Regla de oro:** las decisiones marcadas como `Pendiente` **no se asumen ni se implementan por adelantado**. Cuando una tarea llegue a una de ellas, se detiene esa parte, se elige una opción, se documenta en el Registro de decisiones y después se implementa.
 >
@@ -9,7 +9,7 @@
 >
 > **Actualización 2026-12-16:** por instrucción expresa del usuario se adelanta el inicio de la Etapa 4 tras E3-T3. E4-T1..E4-T11 quedan completadas: plugin propio Jellyfin 12.x en .NET 10 (API REST, SQLite, validación/seguridad, empaquetado ZIP, `manifest.json` y release `v0.1.0.1` en **https://github.com/Amaru221/Jellyfin.Plugin.Jellybris**) y cliente Flutter (AnnotationApi/DTOs, cola local-first, motor de sincronización con conflictos/backoff/conectividad, modo degradado e integración UI/login/lectores). Falta solo E4-T12 (validación E2E contra Jellyfin 12.4 real).
 
-> **Actualización 2026-12-16 (hoja de ruta):** se añade la **Etapa 6 — Progreso de lectura, blobs de cliente y estadísticas** como última etapa, a ejecutar después de completar las Etapas 1–5 (incluidas las validaciones E2E pendientes E4-T12/E5-T9).
+> **Actualización 2026-12-16 (hoja de ruta):** se añade la **Etapa 6 — Progreso de lectura, blobs de cliente y estadísticas**, y se formalizan las recomendaciones post-Etapa 6 en las **Etapas 7–9**: madurez de sincronización y anotaciones, descargas y lectura aumentada, y estudio y perfiles multiusuario. Se ejecutarán en orden después de completar las Etapas 1–6.
 
 ---
 
@@ -26,7 +26,7 @@
 
 ### Reglas para el agente
 
-1. **Trabajar en orden de etapa** (1 → 2 → 3 → 4 → 5 → 6). No empezar la siguiente sin cumplir el criterio de cierre de la anterior, salvo instrucción expresa. La Etapa 5 (Linux) puede adelantarse en paralelo a partir de la Etapa 1 si hay entorno Linux/WSL/CI, pero no se cierra hasta que las Funcionalidades de las Etapas 2–4 funcionen también en Linux. La Etapa 6 es la última y no se inicia hasta finalizar las Etapas 1–5.
+1. **Trabajar en orden de etapa** (1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9). No empezar la siguiente sin cumplir el criterio de cierre de la anterior, salvo instrucción expresa. La Etapa 5 (Linux) puede adelantarse en paralelo a partir de la Etapa 1 si hay entorno Linux/WSL/CI, pero no se cierra hasta que las Funcionalidades de las Etapas 2–4 funcionen también en Linux. Las Etapas 7–9 son posteriores a la Etapa 6 y no se inician hasta finalizarla.
 2. **Antes de tocar una tarea:** leerla completa, revisar sus referencias y comprobar si tiene una decisión pendiente asociada.
 3. **Al terminar una tarea:** marcar la casilla, añadir una línea en `Registro de progreso` (fecha, agente, tarea, commit, evidencia) y actualizar el estado de la etapa si aplica.
 4. **Al tomar una decisión:** rellenar la fila correspondiente en `Registro de decisiones` con fecha, opción elegida, motivo e impacto. Cambiar el estado de la decisión de `Pendiente` a `Tomada`.
@@ -101,6 +101,9 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 4. Plugin propio y sincronización | 🟡 Parcial (~90 %) | Código, tests y documentación del plugin en el repositorio externo **https://github.com/Amaru221/Jellyfin.Plugin.Jellybris**: E4-T1 (alcance MVP congelado), E4-T2 (proyecto en C#/.NET 10 con Jellyfin 12.4.0, `BasePlugin`, DI y manifiestos), E4-T3 (controlador REST autenticado `/Jellybris/Annotations` con aislamiento por usuario, validación de acceso al `itemId`, tombstones y `Sync` incremental), E4-T4 (SQLite `DataPath/Jellybris/annotations.db` con migraciones `user_version`, índices, WAL, backups online e integrity check), E4-T5 (límites/validación centralizada, errores estructurados y pruebas de integración/aislamiento) y E4-T11 (ZIP + `manifest.json` + guía de instalación, release `v0.1.0.0`) completadas en el repo del plugin; E4-T6 (`AnnotationApi` + `AnnotationDto` en Flutter, detección de plugin ausente), E4-T7 (cola local-first con filtros por ítem, tombstones, `applyRemote`/`markSynced`), E4-T8 (motor pull-first/push-second, cursores incrementales, fusión por `updatedAt`+`revision`, copias de conflicto, tombstones, backoff y recuperación de conectividad), E4-T9 (modo degradado con banner/snackbar y bloqueo nulo de lectura/anotaciones) y E4-T10 (panel con estados/errores/reintento, hooks de login/libro y subida tras cambios locales) completadas en JellyBris. Falta solo E4-T12 (validación E2E contra Jellyfin 12.4 real). |
 | 5. Linux (desarrollo y compilación) | 🟡 Parcial (~95 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado, tests Linux, servicios de plataforma XDG/keyring/diálogos/audio (E5-T1..E5-T4), lectores/anotaciones (E5-T5), UI/UX Linux (E5-T6), empaquetado Linux tar.gz + .deb con checksums (E5-T7, D-09) y CI Linux con smoke Xvfb y artifact (E5-T8) completados; falta validación E2E (E5-T9). |
 | 6. Progreso de lectura, blobs de cliente y estadísticas | 🟡 Parcial (~95 %) | E6-T1..E6-T6 completadas: plugin Jellyfin `0.2.0.0` (`132/132` tests; release v0.2.0.0 con ZIP + SHA-256) con progreso en 3 niveles + batch, blobs JSON opacos, sesiones con cierre automático por inactividad (30 min por defecto), estadísticas y SQLite v4; Flutter (`227/227` tests Windows+Linux) con `ReadingSyncApi`, DTOs, Isar (`ReadingProgressLocal`, `ClientDataBlobLocal`), cola de pendientes, fusión de conflictos `409`, sincronización en login/apertura/cambios/conectividad, sesiones desde lectores, modo degradado, pantalla de estadísticas en Ajustes y README ampliado; release app `v2.4.0` (`2.4.0+6`) con builds Windows/Android/Linux. E6-T7 parcial: empaquetado, documentación, releases y tests de integración con SQLite real (dos dispositivos/aislamiento/conflictos offline) completados; queda la validación contra Jellyfin 12.4 real/Docker (no hay imagen 12.4.0 disponible en el registro Docker local) junto a E4-T12/E5-T9. |
+| 7. Madurez de sincronización y anotaciones | 🔴 No iniciado (0 %) | Etapa planificada: centro de conflictos de anotaciones, búsqueda global de notas/subrayados, exportar/importar y backup de usuario, diagnóstico avanzado de sincronización, sincronización de ajustes del lector con Client Data Blobs y panel de administración del plugin en Jellyfin. |
+| 8. Descargas y lectura aumentada | 🔴 No iniciado (0 %) | Etapa planificada: descargas reanudables con cola/pausa/cancelación real y segundo plano, lectura en voz alta (TTS) y diccionario/traducción al seleccionar texto. |
+| 9. Estudio y perfiles multiusuario | 🔴 No iniciado (0 %) | Etapa planificada: modo estudio con flashcards y repetición espaciada, y perfiles multiusuario en el mismo dispositivo con datos/descargas aislados por usuario. |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
@@ -663,23 +666,121 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 10. Recomendaciones futuras priorizadas (post-Etapa 6)
+## 10. Etapa 7 — Madurez de sincronización, anotaciones y administración del plugin
 
-> Funcionalidades propuestas para valorar después de la Etapa 6. No forman parte todavía de una etapa cerrada ni de tareas comprometidas; se incorporarán al plan cuando el usuario lo indique.
+**Objetivo:** cerrar la experiencia de sincronización de anotaciones con resolución de conflictos, búsqueda global, portabilidad/backup, diagnóstico claro, ajustes de lector sincronizados y administración del plugin en Jellyfin.
 
-| Prioridad | Funcionalidad | Por qué es importante / remarcable | Coste orientativo | Notas / encaje |
-| --- | --- | --- | --- | --- |
-| Alta | **Centro de conflictos de anotaciones** | El motor ya crea copias de conflicto automáticamente, pero el usuario no tiene una pantalla clara para resolverlas; es clave para que la sincronización sea confiable. | Bajo-medio | Comparación local vs remota lado a lado, conservar local/remota/ambas, marcar resuelto y reintentar; reutiliza `conflict`, `serverRevision` y las copias ya generadas. |
-| Alta | **Búsqueda global de anotaciones y notas** | Permite consultar todos los subrayados, notas y marcadores del usuario, no solo los de un libro abierto; muy útil para estudio y relectura. | Bajo-medio | Búsqueda por `note`/`selectedText`/título, filtros por tipo, color, formato, fecha y estado de sync, orden y salto directo al libro/página/CFI; Isar ya tiene los campos adecuados. |
-| Alta | **Exportar/importar anotaciones y backup de usuario** | Red de seguridad y portabilidad entre servidores/cuentas/dispositivos; muy valorado por usuarios reales aunque quedase diferido en D-04. | Medio | Exportar/importar JSON/Markdown/CSV, backup/restore de biblioteca local y metadatos, opción de ZIP con portadas/notas; puede ser función de la app usando el formato del plugin. |
-| Alta | **Descargas reanudables y cola de descargas** | El downloader actual hace streaming a disco, pero al fallar reintenta desde cero y no ofrece pausa/cancelación visible ni cola; mejora práctica muy visible en bibliotecas grandes o redes inestables. | Medio | Reanudación con `Range`/`If-Range`, pausar/reanudar/cancelar desde UI, cola con prioridad y límite de concurrencia, reintentos con backoff, verificación de tamaño/checksum y descarga en segundo plano. |
-| Alta | **Sincronizar ajustes del lector mediante Client Data Blobs** | Aprovecha la infraestructura de blobs de E6-T3 para que fuente, tamaños, colores, vista de una/doble página, dirección de lectura y velocidad de audio viajen entre dispositivos. | Bajo | Guardar preferencias por usuario (global o por libro) en blobs; conflicto por `updatedAt` y modo degradado si el plugin falta. |
-| Alta | **Diagnóstico avanzado de sincronización** | El banner de estado ya informa de forma básica; llevar más lejos el diagnóstico reduce soporte y da confianza al usuario. | Bajo-medio | Última sincronización correcta, pendientes por libro, errores recientes con detalle, “sincronizar ahora”, reintento por elemento y causa clara (sesión caducada, plugin ausente, sin red, conflicto, error de servidor). |
-| Media | **Panel de administración del plugin en Jellyfin** | Facilita instalaciones reales y soporte: estado/versión, activación, configuración de límites/timeout de sesiones, backup/restore de BD y espacio usado. | Medio | Página de configuración del plugin en el dashboard; útil para diagnosticar problemas como `NotSupported` o incompatibilidades de ABI sin depender solo de logs. |
-| Media | **Lectura en voz alta / TTS** | Función muy visible y diferencial para EPUB/PDF con selección de capítulo, voz y velocidad; útil en Android/Windows/Linux. | Medio-alto | Depende de APIs/plugins de TTS por plataforma; puede empezar como opción experimental en una plataforma y extenderse. |
-| Media | **Diccionario y traducción al seleccionar texto** | Menú contextual “Definir”, “Traducir”, “Buscar en Wikipedia”; muy práctico para idiomas y estudio. | Medio | Integración con servicios online u offline; cuidar privacidad, idioma y disponibilidad sin red. |
-| Media-baja | **Modo estudio / flashcards** | Convierte subrayados y notas en tarjetas de repaso con repetición espaciada y estadísticas de estudio; muy diferencial frente a Jellyfin/JellyBook. | Medio-alto | Más nicho; conviene después de búsqueda global, exportación y centro de conflictos. |
-| Media-baja | **Perfiles multiusuario en el mismo dispositivo** | Cambio rápido de cuenta sin cerrar sesión, con biblioteca/caché local, descargas y progreso aislados por usuario; importante si el equipo se comparte. | Alto | Requiere separar datos locales por usuario en Isar, descargas, sesión y sincronización; hacerlo cuando exista demanda clara. |
+**Estado:** 🔴 No iniciado (0 %).
+
+**Prerrequisitos:** Etapas 1–6 completadas (E4-T12/E5-T9/E6-T7 incluidos). Reutiliza `BookAnnotationRepository`, copias de conflicto, `AnnotationSyncController`, `ClientDataBlobLocal`/E6-T3, SQLite del plugin y su sistema de migraciones/empaquetado.
+
+### Tareas
+
+- [ ] **E7-T1 — Centro de conflictos de anotaciones.**
+  - Pantalla dedicada (accesible desde panel de notas/ajustes) que liste anotaciones con `conflict` o copias de conflicto pendientes.
+  - Comparación lado a lado de versión local vs remota con contexto del libro, tipo, fecha y estado de sincronización.
+  - Acciones: conservar local, conservar remota, conservar ambas como anotaciones independientes, marcar resuelto y reintentar subida; nunca perder contenido.
+  - Indicador del número de conflictos pendientes y tests de widget/resolución.
+- [ ] **E7-T2 — Búsqueda global de anotaciones y notas.**
+  - Nueva vista global de todos los subrayados, notas y marcadores del usuario, independiente del libro abierto.
+  - Búsqueda por `note`, `selectedText` y título del libro; filtros por tipo, color, formato, fecha y estado de sincronización; orden configurable.
+  - Salto directo al libro/página/CFI, contador de resultados, carga eficiente/paginación y funcionamiento completamente offline con Isar; tests responsive.
+- [ ] **E7-T3 — Exportar/importar anotaciones y backup de usuario.**
+  - Exportación de anotaciones seleccionadas o de toda la biblioteca en JSON versionado + Markdown/CSV legibles.
+  - Importación con vista previa, estrategia de merge (añadir/actualizar) y manejo explícito de conflictos.
+  - Backup/restore de biblioteca local y metadatos, opción de ZIP con portadas/notas y validación de integridad; tests de round-trip.
+- [ ] **E7-T4 — Diagnóstico avanzado de sincronización.**
+  - Pantalla/sección de salud de sincronización: última sincronización correcta, cambios pendientes por libro, conflictos, errores recientes con detalle y estado del plugin/sesión.
+  - Botones “Sincronizar ahora” y reintento por elemento; causas claras y accionables (sesión caducada, plugin ausente/desactualizado, sin red, conflicto, error de servidor).
+  - Tests de mapeo de errores y estados; integración con `AnnotationSyncController` y `ReadingSyncController`.
+- [ ] **E7-T5 — Sincronizar ajustes del lector mediante Client Data Blobs.**
+  - Guardar/leer preferencias globales y por libro en los blobs de E6-T3: fuente y tamaño, colores de lectura, vista de una/doble página, dirección de lectura, velocidad de audio y preferencias equivalentes de los lectores.
+  - Resolución de conflictos por `updatedAt`, migración desde `SharedPreferences` locales y modo degradado si el plugin falta.
+  - Tests de sincronización, conflicto y fallback; verificar que abrir un libro en otro dispositivo conserva los ajustes.
+- [ ] **E7-T6 — Panel de administración y diagnóstico del plugin en Jellyfin.**
+  - Página de configuración del plugin en el dashboard de Jellyfin (solo administradores): estado/versión/ABI, activación de módulos, límites y timeout de sesiones.
+  - Backup/restore de la base de datos del plugin, espacio usado, versión de esquema y estado de integridad.
+  - Diagnóstico de compatibilidad/estado del plugin útil ante `NotSupported`/errores de carga; documentación y tests.
+- [ ] **E7-T7 — Integración, pruebas, documentación y release de Etapa 7.**
+  - Tests unitarios/widget/integración de todas las tareas, `flutter analyze`/`flutter test` y tests del plugin en verde.
+  - Actualizar docs de usuario/plugin, versiones/release y comprobar builds Windows, Android y Linux sin regresiones.
+
+### Criterio de cierre de Etapa 7
+
+- Los conflictos de anotaciones se resuelven desde la UI sin pérdida de datos y se puede reintentar la sincronización.
+- La búsqueda global encuentra anotaciones por texto/filtros y salta al libro/página/CFI correctamente.
+- Exportar/importar y backup/restore funcionan con round-trip verificado y manejo explícito de conflictos.
+- El diagnóstico de sincronización muestra estado, pendientes, errores y causas claras, con reintento manual.
+- Los ajustes del lector se sincronizan entre dispositivos mediante blobs con conflicto `updatedAt` y fallback local.
+- El panel de administración del plugin permite consultar estado/configuración y gestionar backup/restore de forma segura.
+- Tests y builds Windows/Android/Linux en verde; documentación y releases actualizadas.
+
+---
+
+## 11. Etapa 8 — Descargas y lectura aumentada
+
+**Objetivo:** mejorar las descargas para redes inestables/bibliotecas grandes y añadir herramientas de apoyo a la lectura (TTS y diccionario/traducción) integradas en los lectores.
+
+**Estado:** 🔴 No iniciado (0 %).
+
+**Prerrequisitos:** Etapas 1–7 completadas.
+
+### Tareas
+
+- [ ] **E8-T1 — Descargas reanudables, cola y control real.**
+  - Reanudación por `Range`/`If-Range` reutilizando el archivo temporal cuando el servidor lo permita; validación de integridad al completar.
+  - Pausa, reanudar y cancelar visibles desde la UI (incluida la pantalla de descarga activa) y reintentos automáticos con backoff.
+  - Cola de descargas con prioridad, límite de concurrencia y descarga en segundo plano en móvil/escritorio; manejo de conflictos de nombres/espacio y limpieza de temporales.
+  - Tests de reanudación, cancelación, cola, errores de red y verificación de archivo.
+- [ ] **E8-T2 — Lectura en voz alta / TTS.**
+  - Reproducción TTS para EPUB/PDF con selección de capítulo, texto seleccionado, voz/idioma y velocidad; controles de reproducir/pausar/saltar y estado en la UI.
+  - Empezar con una plataforma/opción experimental si alguna API de TTS no está disponible, documentando soporte por plataforma y degradación clara.
+  - Tests de lógica de selección/cola de voz y verificación manual en plataformas soportadas.
+- [ ] **E8-T3 — Diccionario y traducción al seleccionar texto.**
+  - Añadir acciones “Definir”, “Traducir” y “Buscar en Wikipedia” al menú contextual de selección de EPUB/PDF cuando haya texto seleccionado.
+  - Diálogo/panel con idioma origen/destino, resultados, caché opcional y aviso de privacidad; funcionamiento sin red con mensaje claro y opción de desactivar servicios externos.
+  - Tests de acciones de menú, parseo de configuración y fallback offline.
+- [ ] **E8-T4 — Integración, pruebas, documentación y release de Etapa 8.**
+  - Tests completos, `flutter analyze`, builds Windows/Android/Linux y actualización de docs/versiones/release.
+  - Verificar que descargas, TTS y traducción no rompen lectores ni anotaciones/progreso.
+
+### Criterio de cierre de Etapa 8
+
+- Una descarga interrumpida se puede pausar/cancelar y reanudar desde el byte correcto cuando el servidor soporta `Range`; la cola y los reintentos funcionan con backoff.
+- TTS reproduce al menos un formato principal en las plataformas soportadas con controles de voz/velocidad y degradación clara donde no esté disponible.
+- Diccionario/traducción/Wikipedia funcionan desde la selección de texto con manejo offline y privacidad documentada.
+- Tests y builds Windows/Android/Linux en verde; documentación y releases actualizadas.
+
+---
+
+## 12. Etapa 9 — Estudio y perfiles multiusuario
+
+**Objetivo:** añadir herramientas de estudio basadas en anotaciones y soporte real para varias cuentas en el mismo dispositivo con datos locales aislados.
+
+**Estado:** 🔴 No iniciado (0 %).
+
+**Prerrequisitos:** Etapas 1–8 completadas.
+
+### Tareas
+
+- [ ] **E9-T1 — Modo estudio / flashcards.**
+  - Convertir subrayados/notas en mazos de tarjetas con repetición espaciada (algoritmo configurable/documented) y sesiones de repaso.
+  - UI de repaso (mostrar pregunta/respuesta, valorar dificultad, saltar), edición de tarjetas y estadísticas de estudio; persistencia local offline y sincronización opcional.
+  - Tests de programación de repasos, persistencia y UI; exportación opcional de mazos.
+- [ ] **E9-T2 — Perfiles multiusuario en el mismo dispositivo.**
+  - Cambio rápido de cuenta sin cerrar sesión, con sesión/credenciales separadas y biblioteca, caché, descargas, progreso/anotaciones y ajustes aislados por usuario.
+  - Separar datos locales por usuario en Isar (migración/namespace), carpetas de descargas y preferencias; evitar fugas de datos entre perfiles.
+  - UI de gestión/selección de perfiles, migración de datos existentes de un solo usuario y tests de aislamiento/seguridad.
+- [ ] **E9-T3 — Integración, pruebas, documentación y validación E2E de Etapa 9.**
+  - Tests completos, builds Windows/Android/Linux, documentación y releases.
+  - Validación E2E de estudio y cambio de perfil con aislamiento de datos, incluyendo sincronización con Jellyfin 12.x cuando aplique.
+
+### Criterio de cierre de Etapa 9
+
+- El modo estudio crea mazos desde anotaciones, programa repasos, persiste offline y muestra estadísticas básicas.
+- Se puede cambiar de perfil/usuario sin cerrar sesión y cada usuario ve solo su biblioteca, descargas, progreso, anotaciones y ajustes.
+- La migración desde el perfil único existente no pierde datos.
+- Tests y builds Windows/Android/Linux en verde; documentación y releases actualizadas.
 
 ### Descartado como prioridad de reimplementación en el plugin
 
@@ -687,7 +788,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 11. Backlog futuro (fuera del alcance de estas etapas)
+## 13. Backlog futuro (fuera del alcance de estas etapas)
 
 - Exportar/importar anotaciones y compartirlas entre usuarios (diferido por D-04).
 - Etiquetas avanzadas y carpetas de notas.
@@ -699,7 +800,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 12. Registro de progreso
+## 14. Registro de progreso
 
 Añadir una fila por tarea completada. Formato sugerido:
 
@@ -765,11 +866,11 @@ Añadir una fila por tarea completada. Formato sugerido:
 
 ### Próxima tarea recomendada al retomar
 
-✅ E6-T7 (empaquetado, documentación y releases) completado: plugin `0.2.0.0` y app `v2.4.0` publicados; README actualizado con funcionalidades e instalación Windows/Android/Linux y plugin. Queda pendiente la **validación E2E contra Jellyfin 12.4 real/Docker** (la etiqueta `jellyfin/jellyfin:12.4.0` no está disponible en el registro Docker), junto con **E4-T12** y **E5-T9**; **E3-T5** espera macOS con Xcode (D-07 macOS).
+✅ E6-T7 (empaquetado, documentación y releases) completado: plugin `0.2.0.0` y app `v2.4.0` publicados; README actualizado con funcionalidades e instalación Windows/Android/Linux y plugin. Queda pendiente la **validación E2E contra Jellyfin 12.4 real/Docker** (la etiqueta `jellyfin/jellyfin:12.4.0` no está disponible en el registro Docker), junto con **E4-T12** y **E5-T9**; **E3-T5** espera macOS con Xcode (D-07 macOS). Una vez cerradas las Etapas 1–6, iniciar la **Etapa 7 — Madurez de sincronización, anotaciones y administración del plugin** por **E7-T1**.
 
 ---
 
-## 13. Plantilla de actualización para el agente
+## 15. Plantilla de actualización para el agente
 
 Al completar una tarea:
 
