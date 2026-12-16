@@ -7,9 +7,15 @@
 
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+
+import 'xdg_paths.dart';
+
+/// Linux application id used by the GTK runner (`APPLICATION_ID`).
+const String linuxApplicationId = 'com.amaru221.jellybris';
 
 const String libraryPathPreference = 'libraryPath';
 const String defaultLibraryFolderName = 'Jellybris';
@@ -22,6 +28,18 @@ bool get isMobilePlatform => Platform.isAndroid || Platform.isIOS;
 /// Directory for the Isar database and log files. Never shown to the user as
 /// a library location.
 Future<Directory> getAppDataDirectory() async {
+  if (Platform.isLinux) {
+    // path_provider_linux uses $XDG_DATA_HOME/<application-id>; keep an
+    // explicit XDG fallback for minimal environments without xdg-user-dirs.
+    try {
+      return await getApplicationSupportDirectory();
+    } catch (e) {
+      final env = Platform.environment;
+      final base = xdgDataHome(env) ??
+          p.posix.join(env['HOME'] ?? Directory.current.path, '.local', 'share');
+      return Directory(p.posix.join(base, linuxApplicationId));
+    }
+  }
   if (isDesktopPlatform) {
     return getApplicationSupportDirectory();
   }
@@ -32,6 +50,38 @@ Future<Directory> getAppDataDirectory() async {
 Future<String> getDefaultLibraryDirectory() async {
   if (isMobilePlatform) {
     return (await getApplicationDocumentsDirectory()).path;
+  }
+  if (Platform.isLinux) {
+    // Prefer the XDG Documents directory (path_provider_linux uses
+    // xdg-user-dirs). Fall back to ~/.config/user-dirs.dirs or ~/Documents.
+    try {
+      final documents = await getApplicationDocumentsDirectory();
+      if (documents.path.isNotEmpty) {
+        return p.posix.join(documents.path, defaultLibraryFolderName);
+      }
+    } catch (e) {
+      debugPrint('Could not resolve Linux Documents directory via path_provider: $e');
+    }
+    final env = Platform.environment;
+    String? userDirsContent;
+    final configHome = xdgConfigHome(env);
+    if (configHome != null) {
+      try {
+        final userDirsFile = File(p.posix.join(configHome, 'user-dirs.dirs'));
+        if (await userDirsFile.exists()) {
+          userDirsContent = await userDirsFile.readAsString();
+        }
+      } catch (_) {
+        // Ignore malformed or unreadable user-dirs.dirs; use defaults.
+      }
+    }
+    final documents = xdgDocumentsDirectory(
+      environment: env,
+      userDirsContent: userDirsContent,
+    );
+    if (documents != null) {
+      return p.posix.join(documents, defaultLibraryFolderName);
+    }
   }
   final documents = await getApplicationDocumentsDirectory();
   return p.join(documents.path, defaultLibraryFolderName);

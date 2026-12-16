@@ -16,8 +16,8 @@
 | `file_selector` / `file_selector_linux` | Elegir carpeta de biblioteca | ✅ Oficial | GTK 3 | Compila | — |
 | `flutter_secure_storage` / `flutter_secure_storage_linux` | Guardar credenciales | ✅ Oficial (libsecret) | `libsecret-1-dev`; runtime: Secret Service (gnome-keyring/kwallet) | Compila | Si no hay keyring, `login.dart` captura el error y usa preferencias |
 | `isar` + `isar_flutter_libs` | BD local (`Entry`, `Folder`, `Login`, `BookAnnotation`) | ✅ `linux/libisar.so` incluido en el fork | Ninguna extra | **Test `book_annotation_model_test` OK en Linux** | Decisión D-01: se mantiene Isar |
-| `pdfx` (actual) | Lector PDF actual | ✅ Oficial (PDFium) | Ninguna extra | Compila | Será sustituido por `pdfrx` en E2-T3 y retirado en E2-T7 |
-| `pdfrx` (futuro E2-T3) | Lector PDF con anotaciones | ✅ Oficial (pub.dev 3.7.0: Android, iOS, Windows, macOS, Linux, Web) | Ninguna extra conocida | Verificado soporte en pub.dev; se integra en E2-T3 | Requiere Flutter ≥3.50 / Dart ^3.14 (compatible con 3.50.3 / 3.14.3) |
+| `pdfx` | Lector PDF antiguo | ✅ Oficial (PDFium) | Ninguna extra | — | **Retirado en E2-T7**; sustituido por `pdfrx` |
+| `pdfrx` | Lector PDF con zoom, búsqueda, selección, resaltados, notas y marcadores | ✅ Oficial (pub.dev 3.7.0: Android, iOS, Windows, macOS, Linux, Web) | Ninguna extra conocida | Integrado en E2-T3; compila en Linux | Requiere Flutter ≥3.50 / Dart ^3.14 (compatible con 3.50.3 / 3.14.3) |
 | `flutter_inappwebview` (futuro E2-T2) | Epub.js en Windows/Android/iOS/macOS | ⚠️ Sin soporte Linux oficial en 6.1.5 | — | Analizado en E5-T3 | **D-10:** en Linux se mantiene `jellybook_epub_view` como lector EPUB temporal |
 | `flutter_inappwebview_linux` (alternativa) | Implementación Linux de inappwebview | ⚠️ Beta `0.1.0-beta.1`, basada en WPE WebKit | WPE WebKit (no disponible en los repos de Ubuntu 24.04) | Descartada para Ubuntu 24.04 | No se usa |
 | `webview_cef` (alternativa futura) | WebView CEF para Linux/macOS/Windows | ✅ Linux/macOS/Windows (CEF 149) | Descarga CEF (~330 MB), C++20 | No integrado | Candidato futuro para paridad Epub.js en Linux; coste alto de build/distribución |
@@ -29,7 +29,7 @@
 | `device_info_plus` | Nombre/ID de dispositivo | ✅ Linux | Ninguna | Compila | Servicio `DeviceInfoService` |
 | `image_picker` | Cambiar portada al editar | ✅ Linux vía `image_picker_linux`/`file_selector_linux` | GTK | Compila | Servicio `ImagePickerService` |
 | `jni` (FFI transitivo) | Dependencia nativa de plugins Android | ✅ Compila en Linux | JDK 21 (`JAVA_HOME`) | Compila tras añadir OpenJDK 21 a la imagen | No se usa directamente en Linux |
-| `jellybook_epub_view` (submódulo) | Lector EPUB actual | ✅ Dart/Flutter puro | Ninguna | Compila y test EPUB OK en Linux | **D-10:** lector EPUB de Linux hasta integrar CEF/Epub.js |
+| `jellybook_epub_view` (vendorizado en `third_party/`, parcheado) | Lector EPUB de Linux y *fallback* de escritorio | ✅ Dart/Flutter puro | Ninguna | Compila y test EPUB OK en Linux | **D-10:** lector EPUB de Linux hasta integrar CEF/Epub.js; submódulo retirado en E2-T7 |
 | `unrar_file` | Extracción RAR en Android/iOS | ❌ Solo móvil | — | No se compila en Linux | **D-06:** encapsulado; en Linux se usa 7-Zip |
 | `flutter_background_service` | Audio en segundo plano en Android/iOS | ❌ Solo móvil | — | No se compila en Linux | **D-06:** encapsulado en `BackgroundServiceCompat`; no necesario en escritorio |
 | `archive` (Dart) | Extracción ZIP/CBZ | ✅ Dart puro | Ninguna | Tests OK en Linux | Con protección *zip-slip* |

@@ -16,9 +16,10 @@ policy is compatible with the project (D-10).
 
 ## `jellybook_epub_view` 3.0.0
 
-Vendored copy of `submodules/jellybook_epub_view` 3.0.0 (MIT, see `LICENSE`),
-used by the legacy/fallback EPUB reader and on Linux (D-10). Patched only for
-EPUB typography:
+Vendored copy of `jellybook_epub_view` 3.0.0 (MIT, see `LICENSE`), used by the
+legacy/fallback EPUB reader and on Linux (D-10). The original git submodule was
+removed from the repository in E2-T7; this directory is now the source of the
+package. Patched only for EPUB typography and rendering:
 
 - `lib/src/data/text_fix.dart` + `lib/src/data/epub_cfi_reader.dart`:
   `protectEmDashesInDocument` inserts WORD JOINER (U+2060) next to em dashes

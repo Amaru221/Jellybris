@@ -91,8 +91,8 @@ Ejecuta `Uninstall-Jellybris.ps1` desde la carpeta de instalación (o desde el p
 
 | Formato | Lector | Notas |
 | --- | --- | --- |
-| `.pdf` | PDFium (`pdfx`) | Navegación por teclado, deslizador, progreso |
-| `.epub` | `jellybook_epub_view` | Índice lateral, enlaces externos, progreso por CFI |
+| `.pdf` | PDFium (`pdfrx`) | Zoom, búsqueda, selección, resaltados, notas, marcadores y progreso |
+| `.epub` | Epub.js + WebView (EPUB clásico en Linux) | Índice lateral, enlaces externos, anotaciones y progreso por CFI |
 | `.cbz`, `.zip` | Visor de imágenes | Extracción Dart segura, zoom y audio opcional |
 | `.cbr`, `.rar` | Visor de imágenes | Extracción con 7-Zip incluido en la app |
 | `.mp3`, `.m4a`, `.m4b`, `.flac`, `.wav` | Reproductor de audio | Velocidad, ±30 s, reanudación |
@@ -211,6 +211,6 @@ THIRD_PARTY_NOTICES.md              Avisos de JellyBook, submódulos, 7-Zip y de
 ## 📄 Licencia y créditos
 
 - **Jellybris:** Copyright (c) 2026 **Amaru221**. Licencia MIT.
-- **Basado en JellyBook:** https://github.com/JellyBookOrg/JellyBook — Copyright (c) 2022 Kara. Licencia MIT. El aviso de copyright original y el texto MIT completo se conservan en `LICENSE.md`; los submódulos (`jellybook_epub_view` y `tentacle`) tienen sus propios avisos MIT en `THIRD_PARTY_NOTICES.md`.
+- **Basado en JellyBook:** https://github.com/JellyBookOrg/JellyBook — Copyright (c) 2022 Kara. Licencia MIT. El aviso de copyright original y el texto MIT completo se conservan en `LICENSE.md`; el submódulo `tentacle` y la copia vendorizada de `jellybook_epub_view` tienen sus propios avisos MIT en `THIRD_PARTY_NOTICES.md`.
 - **7-Zip:** LGPL-2.1+ con restricción unRAR; licencia incluida en `data\tools\7z-License.txt`.
-- Flutter, Tentacle, `pdfx`, `audioplayers`, `jellybook_epub_view`, Isar y el resto de dependencias mantienen sus licencias respectivas (ver `THIRD_PARTY_NOTICES.md` y la página de licencias dentro de la app).
+- Flutter, Tentacle, `pdfrx`, `flutter_inappwebview`/Epub.js, `audioplayers`, `jellybook_epub_view`, Isar y el resto de dependencias mantienen sus licencias respectivas (ver `THIRD_PARTY_NOTICES.md` y la página de licencias dentro de la app).

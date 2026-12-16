@@ -9,7 +9,6 @@ list(APPEND FLUTTER_PLUGIN_LIST
   flutter_inappwebview_windows
   flutter_secure_storage_windows
   isar_flutter_libs
-  pdfx
   sentry_flutter
   url_launcher_windows
 )

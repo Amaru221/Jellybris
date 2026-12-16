@@ -40,7 +40,7 @@ decisiones que condicionan el resto del desarrollo.
   - WebKitGTK u otra alternativa que resuelva **D-10** en Linux.
 - Se añade un puente JS↔Dart para selección, rangos CFI, resaltados, notas,
   índice, navegación y restauración de posición.
-- `jellybook_epub_view` se mantiene como *fallback* hasta alcanzar paridad.
+- `jellybook_epub_view` se mantiene como lector EPUB de Linux (D-10) y *fallback* en escritorio; el submódulo original se retiró en E2-T7 y se usa la copia vendorizada `third_party/jellybook_epub_view`.
 - Implementación (E2-T2): `assets/epub_reader/` contiene `reader.html`, `reader.css`, `reader.js`, `epub.min.js` (Epub.js 0.3.93) y `jszip.min.js` (JSZip 3.10.1). El lector está en `lib/screens/readingScreens/epubReader.dart` y el *fallback* en `legacyEpubReader.dart`.
 - En Windows `flutter_inappwebview_windows` necesita `nuget` en el `PATH` (descarga WebView2, Windows Implementation Library y nlohmann.json) y MSVC moderno exige definir `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS`.
 - En Android se usa una copia parcheada de `flutter_inappwebview_android` 1.1.3 en `third_party/` porque AGP 9 rechaza `proguard-android.txt`.
@@ -49,9 +49,9 @@ decisiones que condicionan el resto del desarrollo.
 
 - Se sustituye `pdfx` por **pdfrx** para tener zoom, selección de texto,
   resaltados, notas, búsqueda y localizadores por página/rectángulos.
-- `pdfx` se mantiene como *fallback* hasta alcanzar paridad.
-- Implementación (E2-T3): `lib/screens/readingScreens/pdfReader.dart` usa `pdfrx` 3.7.0 (`PdfViewer.file`, `PdfViewerController`, `PdfTextSearcher`) con zoom, paneo, salto de página, búsqueda, selección de texto y anotaciones `BookAnnotation` (`format='pdf'`, `page`, `rects` normalizados 0..1). `legacyPdfReader.dart` conserva el lector `pdfx`.
-- `pdfrx` 3.7 y `pdfx` 2.11 requieren `archive ^4.7.1` e `image ^4.13.1` vía `dependency_overrides`; `epubx` 4.0.0 se vendoriza en `third_party/epubx` con `decodeImage(Uint8List)` adaptado a `image 4.x`.
+- Implementación (E2-T3): `lib/screens/readingScreens/pdfReader.dart` usa `pdfrx` 3.7.0 (`PdfViewer.file`, `PdfViewerController`, `PdfTextSearcher`) con zoom, paneo, salto de página, búsqueda, selección de texto y anotaciones `BookAnnotation` (`format='pdf'`, `page`, `rects` normalizados 0..1).
+- E2-T7: `pdfx` y `legacyPdfReader.dart` se retiraron; `pdfrx` es el único motor PDF (con reintento de carga en caso de error). `jellybook_epub_view` se conserva justificado por D-10 para Linux y como *fallback* de escritorio.
+- `pdfrx` 3.7 requiere `archive ^4.7.1` e `image ^4.13.1` vía `dependency_overrides`; `epubx` 4.0.0 se vendoriza en `third_party/epubx` con `decodeImage(Uint8List)` adaptado a `image 4.x`.
 
 ### 5. Anotaciones y plugin propio (D-04, D-05)
 
@@ -134,7 +134,7 @@ Las diferencias entre sistemas se concentran en servicios:
   con servicios comunes; CI detecta regresiones en Windows y Android desde ya.
 - **Costes/riesgos:**
   - Epub.js + WebView2 y pdfrx implican un puente nativo/Dart y pruebas de
-    paridad antes de retirar `jellybook_epub_view`/`pdfx`.
+    paridad antes de retirar los motores antiguos (E2-T7: `pdfx` retirado; `jellybook_epub_view` se mantiene justificado por D-10 para Linux).
   - El plugin propio exige mantener compatibilidad con Jellyfin 12.x y pruebas
     con servidor real/Docker.
   - Linux tiene decisiones abiertas (D-07 extracción RAR, D-09 empaquetado,

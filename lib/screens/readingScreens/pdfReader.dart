@@ -15,7 +15,6 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
-import 'package:jellybris/screens/readingScreens/legacyPdfReader.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/pdf_annotation_utils.dart';
@@ -48,7 +47,7 @@ class _PdfReaderState extends State<PdfReader> {
 
   bool _loading = true;
   bool _viewerReady = false;
-  bool _useFallback = false;
+  int _reloadTick = 0;
   String? _error;
   String _path = '';
   String _userId = '';
@@ -1040,16 +1039,16 @@ class _PdfReaderState extends State<PdfReader> {
             ),
             const SizedBox(height: 18),
             FilledButton.icon(
-              onPressed: () => setState(() => _useFallback = true),
-              icon: const Icon(Icons.menu_book_rounded),
-              label: const Text('Abrir lector clásico'),
-            ),
-            const SizedBox(height: 8),
-            TextButton(
               onPressed: () {
-                if (mounted) _controller.retryFailedRenderings();
+                if (!mounted) return;
+                setState(() {
+                  _viewerReady = false;
+                  _totalPages = 0;
+                  _reloadTick++;
+                });
               },
-              child: const Text('Reintentar'),
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar'),
             ),
             if (theme.brightness == Brightness.dark)
               const SizedBox.shrink(),
@@ -1065,9 +1064,6 @@ class _PdfReaderState extends State<PdfReader> {
 
   @override
   Widget build(BuildContext context) {
-    if (_useFallback) {
-      return LegacyPdfReader(comicId: widget.comicId, title: widget.title);
-    }
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final bookmarks = _annotations
@@ -1168,6 +1164,7 @@ class _PdfReaderState extends State<PdfReader> {
                                 color: const Color(0xFF2A2A2E),
                                 child: PdfViewer.file(
                                   _path,
+                                  key: ValueKey(_reloadTick),
                                   controller: _controller,
                                   initialPageNumber: _initialPage,
                                   params: PdfViewerParams(
