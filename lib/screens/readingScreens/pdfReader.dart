@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
@@ -21,6 +22,7 @@ import 'package:jellybris/utils/pdf_annotation_utils.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
@@ -60,6 +62,7 @@ class _PdfReaderState extends State<PdfReader> {
   bool _dialogOpen = false;
   bool _showSearch = false;
   String _searchQuery = '';
+  String? _lastJumpedAnnotationId;
   BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
 
@@ -268,6 +271,28 @@ class _PdfReaderState extends State<PdfReader> {
         HardwareKeyboard.instance.isMetaPressed;
     if (ctrl && key == LogicalKeyboardKey.keyF) {
       _openSearch();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.f1 ||
+        (key == LogicalKeyboardKey.slash &&
+            HardwareKeyboard.instance.isShiftPressed)) {
+      _showShortcutsHelp();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyB) {
+      unawaited(_toggleBookmark());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyN) {
+      unawaited(_addPageNote());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft) {
+      _jumpAnnotation(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight) {
+      _jumpAnnotation(1);
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.escape && _showSearch) {
@@ -479,6 +504,21 @@ class _PdfReaderState extends State<PdfReader> {
     return annotation.rects.isNotEmpty ? Icons.border_color : Icons.highlight;
   }
 
+  String _colorName(int color) {
+    switch (color) {
+      case 0xFFFFEB3B:
+        return 'amarillo';
+      case 0xFFA5D6A7:
+        return 'verde';
+      case 0xFF90CAF9:
+        return 'azul';
+      case 0xFFF48FB1:
+        return 'rosa';
+      default:
+        return 'color';
+    }
+  }
+
   void _customizeContextMenuItems(
     PdfViewerContextMenuBuilderParams params,
     List<ContextMenuButtonItem> items,
@@ -487,8 +527,21 @@ class _PdfReaderState extends State<PdfReader> {
         params.contextMenuFor != PdfViewerPart.selectedText) {
       return;
     }
+    for (final color in kAnnotationColors) {
+      items.add(ContextMenuButtonItem(
+        label: 'Resaltar (${_colorName(color)})',
+        onPressed: () {
+          params.dismissContextMenu();
+          unawaited(_createAnnotationFromSelection(
+            params.textSelectionDelegate,
+            colorOverride: color,
+            withNote: false,
+          ));
+        },
+      ));
+    }
     items.add(ContextMenuButtonItem(
-      label: 'Resaltar o añadir nota',
+      label: 'Añadir nota',
       onPressed: () {
         params.dismissContextMenu();
         unawaited(_createAnnotationFromSelection(
@@ -497,6 +550,244 @@ class _PdfReaderState extends State<PdfReader> {
         ));
       },
     ));
+  }
+
+  Future<void> _deleteAnnotation(BookAnnotation annotation) async {
+    final repository = _repository;
+    if (repository != null) {
+      await repository.softDelete(annotation.id);
+    }
+    if (!mounted) return;
+    setState(() => _annotations.removeWhere((a) => a.id == annotation.id));
+  }
+
+  Future<void> _updateAnnotationColor(
+      BookAnnotation annotation, int color) async {
+    annotation.color = color;
+    final repository = _repository;
+    if (repository != null) {
+      await repository.save(annotation);
+    }
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _copyText(String text) async {
+    final value = text.trim();
+    if (value.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: value));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Texto copiado al portapapeles')),
+      );
+    }
+  }
+
+  Future<void> _addPageNote() async {
+    if (_dialogOpen || _totalPages <= 0) return;
+    _dialogOpen = true;
+    try {
+      final page = _page;
+      final draft = await showAnnotationEditorDialog(
+        context,
+        title: 'Nueva nota (página $page)',
+        showColors: false,
+        requireNote: true,
+      );
+      if (draft == null || !mounted) return;
+      final repository = _repository;
+      if (repository == null) return;
+      final now = DateTime.now().toUtc();
+      final annotation = BookAnnotation(
+        id: _newAnnotationId(),
+        itemId: widget.comicId,
+        userId: _userId,
+        kind: AnnotationKind.note,
+        format: 'pdf',
+        page: page,
+        note: draft.note,
+        color: kAnnotationColors.first,
+        createdAt: now,
+        updatedAt: now,
+        dirty: true,
+      );
+      await repository.save(annotation);
+      if (!mounted) return;
+      setState(() => _annotations.add(annotation));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Nota añadida en la página $page')),
+      );
+    } catch (e) {
+      logger.w('Could not add PDF page note: $e');
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  void _jumpAnnotation(int direction) {
+    if (_annotations.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay anotaciones en este libro')),
+      );
+      return;
+    }
+    final sorted = [..._annotations]..sort((a, b) {
+        final pageCompare = a.page.compareTo(b.page);
+        return pageCompare != 0
+            ? pageCompare
+            : a.createdAt.compareTo(b.createdAt);
+      });
+    final currentIndex = _lastJumpedAnnotationId == null
+        ? -1
+        : sorted.indexWhere((a) => a.id == _lastJumpedAnnotationId);
+    final nextIndex = currentIndex < 0
+        ? (direction > 0 ? 0 : sorted.length - 1)
+        : (currentIndex + direction) % sorted.length;
+    final annotation = sorted[nextIndex];
+    _lastJumpedAnnotationId = annotation.id;
+    unawaited(_goTo(annotation.page));
+    final label =
+        annotation.note.isNotEmpty ? annotation.note : annotation.selectedText;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Anotación ${nextIndex + 1}/${sorted.length} · página ${annotation.page}${label.isEmpty ? '' : ': $label'}',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  Future<void> _showAnnotationActionSheet(BookAnnotation annotation) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ListTile(
+                leading: Icon(_annotationIcon(annotation)),
+                title: Text(
+                  'Página ${annotation.page} · ${_annotationKindLabel(annotation)}',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: annotation.note.isNotEmpty
+                    ? Text(annotation.note)
+                    : (annotation.selectedText.isNotEmpty
+                        ? Text(
+                            '«${annotation.selectedText.length > 140 ? '${annotation.selectedText.substring(0, 140)}…' : annotation.selectedText}»',
+                            maxLines: 3,
+                            overflow: TextOverflow.ellipsis,
+                          )
+                        : null),
+              ),
+              if (annotation.kind != AnnotationKind.bookmark) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Text('Color',
+                      style: Theme.of(sheetContext).textTheme.labelLarge),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Row(
+                    children: [
+                      for (final color in kAnnotationColors)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: InkWell(
+                            key: Key('pdfSheetColor-$color'),
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              _updateAnnotationColor(annotation, color);
+                            },
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: Color(color),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: annotation.color == color
+                                      ? Theme.of(sheetContext)
+                                          .colorScheme
+                                          .primary
+                                      : Colors.transparent,
+                                  width: 3,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              ListTile(
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Editar'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(_editAnnotation(annotation));
+                },
+              ),
+              if (annotation.selectedText.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.copy_outlined),
+                  title: const Text('Copiar texto'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_copyText(annotation.selectedText));
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Eliminar'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(_deleteAnnotation(annotation));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.close),
+                title: const Text('Cerrar'),
+                onTap: () => Navigator.of(sheetContext).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showShortcutsHelp() {
+    showKeyboardShortcutsDialog(
+      context,
+      title: 'Atajos de teclado · PDF',
+      entries: const [
+        ShortcutHelpEntry(
+            keys: '← / →', action: 'Página anterior / siguiente'),
+        ShortcutHelpEntry(
+            keys: 'RePág / AvPág / Espacio',
+            action: 'Página siguiente / anterior'),
+        ShortcutHelpEntry(keys: 'Inicio / Fin', action: 'Primera / última página'),
+        ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
+        ShortcutHelpEntry(
+            keys: '+ / - / 0', action: 'Acercar / alejar / ajustar página'),
+        ShortcutHelpEntry(
+            keys: 'Ctrl + rueda / Pinch', action: 'Zoom en el visor'),
+        ShortcutHelpEntry(keys: 'Ctrl+F', action: 'Buscar en el documento'),
+        ShortcutHelpEntry(keys: 'B', action: 'Marcador de página'),
+        ShortcutHelpEntry(keys: 'N', action: 'Añadir nota a la página actual'),
+        ShortcutHelpEntry(
+            keys: '[ / ]', action: 'Anotación anterior / siguiente'),
+        ShortcutHelpEntry(
+            keys: 'Clic derecho sobre selección',
+            action: 'Menú contextual: resaltar, color, nota, copiar'),
+        ShortcutHelpEntry(keys: '? / F1', action: 'Mostrar esta ayuda'),
+      ],
+    );
   }
 
   Future<void> _toggleBookmark() async {
@@ -711,6 +1002,14 @@ class _PdfReaderState extends State<PdfReader> {
             ),
           ),
           actions: [
+            if (annotation.selectedText.isNotEmpty)
+              TextButton.icon(
+                onPressed: () {
+                  unawaited(_copyText(annotation.selectedText));
+                },
+                icon: const Icon(Icons.copy_outlined),
+                label: const Text('Copiar'),
+              ),
             TextButton.icon(
               key: const Key('annotationEditButton'),
               onPressed: () => Navigator.of(dialogContext).pop('edit'),
@@ -962,6 +1261,10 @@ class _PdfReaderState extends State<PdfReader> {
             unawaited(_showAnnotationDetails(bookmark));
             return true;
           },
+          onSecondaryTap: (_) {
+            unawaited(_showAnnotationActionSheet(bookmark));
+            return true;
+          },
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: Container(
@@ -996,6 +1299,10 @@ class _PdfReaderState extends State<PdfReader> {
               unawaited(_showAnnotationDetails(annotation));
               return true;
             },
+            onSecondaryTap: (_) {
+              unawaited(_showAnnotationActionSheet(annotation));
+              return true;
+            },
             child: MouseRegion(
               cursor: SystemMouseCursors.click,
               child: DecoratedBox(
@@ -1010,6 +1317,28 @@ class _PdfReaderState extends State<PdfReader> {
       }
     }
     return overlays;
+  }
+
+  void _onViewerPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (!HardwareKeyboard.instance.isControlPressed) return;
+    if (!_viewerReady || !_controller.isReady) return;
+    if (event.scrollDelta.dy == 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
+      final scroll = resolved as PointerScrollEvent;
+      if (scroll.scrollDelta.dy == 0) return;
+      final current = _controller.currentZoom;
+      final factor = scroll.scrollDelta.dy < 0 ? 1.1 : 1 / 1.1;
+      final target = (current * factor)
+          .clamp(_controller.minScale, _controller.maxScale)
+          .toDouble();
+      if ((target - current).abs() < 0.001) return;
+      _controller.setZoom(
+        scroll.localPosition,
+        target,
+        duration: const Duration(milliseconds: 0),
+      );
+    });
   }
 
   Widget _buildErrorBanner(
@@ -1091,13 +1420,22 @@ class _PdfReaderState extends State<PdfReader> {
               onPressed: _showSearch ? _closeSearch : _openSearch,
             ),
             IconButton(
-              tooltip: bookmarks.isEmpty ? 'Añadir marcador' : 'Quitar marcador',
+              tooltip: bookmarks.isEmpty
+                  ? 'Añadir marcador (B)'
+                  : 'Quitar marcador (B)',
               icon: Icon(
                 bookmarks.isEmpty ? Icons.bookmark_border : Icons.bookmark,
                 color: bookmarks.isEmpty ? null : Colors.amber,
               ),
               onPressed: _viewerReady && _totalPages > 0
                   ? _toggleBookmark
+                  : null,
+            ),
+            IconButton(
+              tooltip: 'Añadir nota a esta página (N)',
+              icon: const Icon(Icons.sticky_note_2_outlined),
+              onPressed: _viewerReady && _totalPages > 0
+                  ? _addPageNote
                   : null,
             ),
             IconButton(
@@ -1111,6 +1449,11 @@ class _PdfReaderState extends State<PdfReader> {
                 icon: const Icon(Icons.fullscreen),
                 onPressed: _toggleFullscreen,
               ),
+            IconButton(
+              tooltip: 'Atajos de teclado (?)',
+              icon: const Icon(Icons.keyboard_outlined),
+              onPressed: _showShortcutsHelp,
+            ),
             IconButton(
               tooltip: 'Read-along audio',
               icon: Icon(
@@ -1188,6 +1531,13 @@ class _PdfReaderState extends State<PdfReader> {
                                     errorBannerBuilder: _buildErrorBanner,
                                   ),
                                 ),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: Listener(
+                                behavior: HitTestBehavior.translucent,
+                                onPointerSignal: _onViewerPointerSignal,
+                                child: const SizedBox.expand(),
                               ),
                             ),
                             if (_viewerReady)

@@ -22,6 +22,7 @@ import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
@@ -74,6 +75,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   final Map<int, Size> _pageSizes = {};
   final Set<int> _pageSizeLoading = {};
   bool _annotatingArea = false;
+  String? _lastJumpedAnnotationId;
   Offset? _areaDragStart;
   Offset? _areaDragCurrent;
   bool _dialogOpen = false;
@@ -272,6 +274,69 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     await windowManager.setFullScreen(!isFull);
   }
 
+  void _jumpAnnotation(int direction) {
+    if (_annotations.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay anotaciones en este cómic')),
+      );
+      return;
+    }
+    final sorted = [..._annotations]..sort((a, b) {
+        final pageCompare = a.page.compareTo(b.page);
+        return pageCompare != 0
+            ? pageCompare
+            : a.createdAt.compareTo(b.createdAt);
+      });
+    final currentIndex = _lastJumpedAnnotationId == null
+        ? -1
+        : sorted.indexWhere((a) => a.id == _lastJumpedAnnotationId);
+    final nextIndex = currentIndex < 0
+        ? (direction > 0 ? 0 : sorted.length - 1)
+        : (currentIndex + direction) % sorted.length;
+    final annotation = sorted[nextIndex];
+    _lastJumpedAnnotationId = annotation.id;
+    final targetIndex = (annotation.page - 1).clamp(0, _pages.length - 1);
+    if (_isVertical) {
+      setState(() => _currentIndex = targetIndex);
+    } else {
+      unawaited(_goTo(targetIndex, animate: false));
+    }
+    final label = annotation.note.isNotEmpty ? annotation.note : '';
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Anotación ${nextIndex + 1}/${sorted.length} · página ${annotation.page}${label.isEmpty ? '' : ': $label'}',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _showShortcutsHelp() {
+    showKeyboardShortcutsDialog(
+      context,
+      title: 'Atajos de teclado · Cómic',
+      entries: const [
+        ShortcutHelpEntry(
+            keys: '← / → / A / D', action: 'Página anterior / siguiente'),
+        ShortcutHelpEntry(
+            keys: '↓ / ↑ / RePág / AvPág / Espacio',
+            action: 'Página siguiente / anterior'),
+        ShortcutHelpEntry(keys: 'Inicio / Fin', action: 'Primera / última página'),
+        ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
+        ShortcutHelpEntry(
+            keys: '+ / - / 0', action: 'Acercar / alejar / ajustar página'),
+        ShortcutHelpEntry(keys: 'B', action: 'Marcador de página'),
+        ShortcutHelpEntry(keys: 'N', action: 'Añadir nota a la página actual'),
+        ShortcutHelpEntry(keys: 'Z', action: 'Resaltar una zona de la página'),
+        ShortcutHelpEntry(
+            keys: '[ / ]', action: 'Anotación anterior / siguiente'),
+        ShortcutHelpEntry(keys: 'Escape', action: 'Cancelar selección de zona'),
+        ShortcutHelpEntry(keys: '? / F1', action: 'Mostrar esta ayuda'),
+      ],
+    );
+  }
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
@@ -281,6 +346,38 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         return KeyEventResult.handled;
       }
       return KeyEventResult.ignored;
+    }
+    if (key == LogicalKeyboardKey.f1 ||
+        (key == LogicalKeyboardKey.slash &&
+            HardwareKeyboard.instance.isShiftPressed)) {
+      _showShortcutsHelp();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyB) {
+      unawaited(_toggleBookmark());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyN) {
+      unawaited(_addPageNote());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyZ) {
+      _toggleAreaSelection();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft) {
+      _jumpAnnotation(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight) {
+      _jumpAnnotation(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      if (_scaffoldKey.currentState?.isEndDrawerOpen ?? false) {
+        Navigator.of(context).pop();
+      }
+      return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft) {
       _isRtl ? _next() : _previous();
@@ -597,6 +694,19 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
             ),
           ),
           actions: [
+            if (annotation.note.isNotEmpty)
+              TextButton.icon(
+                onPressed: () async {
+                  await Clipboard.setData(ClipboardData(text: annotation.note));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Nota copiada')),
+                    );
+                  }
+                },
+                icon: const Icon(Icons.copy_outlined),
+                label: const Text('Copiar'),
+              ),
             TextButton.icon(
               key: const Key('annotationEditButton'),
               onPressed: () => Navigator.of(dialogContext).pop('edit'),
@@ -679,6 +789,11 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
               icon: const Icon(Icons.fullscreen),
               onPressed: _toggleFullscreen,
             ),
+          IconButton(
+            tooltip: 'Atajos de teclado (?)',
+            icon: const Icon(Icons.keyboard_outlined),
+            onPressed: _showShortcutsHelp,
+          ),
           IconButton(
             tooltip: 'Read-along audio',
             icon: Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
@@ -1144,6 +1259,12 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                         fontWeight: FontWeight.bold,
                       ),
                     ),
+                  ),
+                  IconButton(
+                    tooltip: 'Atajos de teclado (?)',
+                    icon: const Icon(Icons.keyboard_outlined,
+                        color: Colors.white70),
+                    onPressed: _showShortcutsHelp,
                   ),
                   IconButton(
                     tooltip: 'Cerrar',

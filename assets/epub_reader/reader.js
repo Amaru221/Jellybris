@@ -229,6 +229,18 @@
           call('onExternalLink', { url: absolute || rawHref });
         }
       }, true);
+      doc.addEventListener('contextmenu', function (event) {
+        try {
+          var selection = contents.window.getSelection();
+          if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) {
+            event.preventDefault();
+            event.stopPropagation();
+            call('onSelectionMenu', {});
+          }
+        } catch (e) {
+          console.warn('Context menu error: ' + e);
+        }
+      }, true);
       doc.addEventListener('keydown', onKeyDown, true);
     });
   }
@@ -309,15 +321,24 @@
   function onKeyDown(event) {
     if (!rendition) return;
     var key = event.key;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
     if (key === 'ArrowRight' || key === 'PageDown' || key === ' ') {
       event.preventDefault();
+      event.stopPropagation();
       next();
     } else if (key === 'ArrowLeft' || key === 'PageUp') {
       event.preventDefault();
+      event.stopPropagation();
       prev();
     } else if (key === 'Home') {
       event.preventDefault();
+      event.stopPropagation();
       goTo(undefined);
+    } else if (key === 'F11' || key === '?' || key === 'n' || key === 'N' ||
+               key === '[' || key === ']' || key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      call('onKeyShortcut', { key: key });
     }
   }
 

@@ -25,6 +25,7 @@ import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/legacy.dart';
@@ -60,6 +61,7 @@ class _EpubReaderState extends State<EpubReader> {
   String _userId = '';
   _PendingEpubSelection? _pendingSelection;
   bool _annotationDialogOpen = false;
+  String? _lastJumpedAnnotationId;
   Entry? _entry;
   BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
@@ -332,73 +334,402 @@ class _EpubReaderState extends State<EpubReader> {
     await _applyAnnotationToJs(annotation);
   }
 
+  Future<void> _deleteAnnotation(BookAnnotation annotation) async {
+    final repository = _repository;
+    if (repository != null) {
+      await repository.softDelete(annotation.id);
+    }
+    if (!mounted) return;
+    setState(() => _annotations.removeWhere((a) => a.id == annotation.id));
+    await _callJs(
+        'window.JellybrisReader.removeAnnotation(${jsonEncode(annotation.id)});');
+  }
+
+  Future<void> _updateAnnotationColor(
+      BookAnnotation annotation, int color) async {
+    annotation.color = color;
+    final repository = _repository;
+    if (repository != null) {
+      await repository.save(annotation);
+    }
+    if (mounted) setState(() {});
+    await _applyAnnotationToJs(annotation);
+  }
+
+  Future<void> _copyText(String text) async {
+    final value = text.trim();
+    if (value.isEmpty) return;
+    await Clipboard.setData(ClipboardData(text: value));
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Texto copiado al portapapeles')),
+      );
+    }
+  }
+
+  Future<void> _showAnnotationActionSheet(BookAnnotation annotation) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ListTile(
+                leading: Icon(
+                  annotation.kind == AnnotationKind.note
+                      ? Icons.sticky_note_2
+                      : Icons.border_color,
+                ),
+                title: Text(
+                  annotation.kind == AnnotationKind.note ? 'Nota' : 'Subrayado',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: annotation.selectedText.isEmpty
+                    ? (annotation.note.isEmpty ? null : Text(annotation.note))
+                    : Text(
+                        '«${annotation.selectedText.length > 140 ? '${annotation.selectedText.substring(0, 140)}…' : annotation.selectedText}»',
+                        maxLines: 3,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+              ),
+              if (annotation.note.isNotEmpty &&
+                  annotation.selectedText.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(annotation.note),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Text('Color',
+                    style: Theme.of(sheetContext).textTheme.labelLarge),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Row(
+                  children: [
+                    for (final color in kAnnotationColors)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: InkWell(
+                          key: Key('epubSheetColor-$color'),
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            _updateAnnotationColor(annotation, color);
+                          },
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: Color(color),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: annotation.color == color
+                                    ? Theme.of(sheetContext)
+                                        .colorScheme
+                                        .primary
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              ListTile(
+                key: const Key('annotationEditButton'),
+                leading: const Icon(Icons.edit_outlined),
+                title: const Text('Editar nota'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(_editAnnotation(annotation));
+                },
+              ),
+              if (annotation.selectedText.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.copy_outlined),
+                  title: const Text('Copiar texto'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_copyText(annotation.selectedText));
+                  },
+                ),
+              ListTile(
+                key: const Key('annotationDeleteButton'),
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Eliminar'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(_deleteAnnotation(annotation));
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.close),
+                title: const Text('Cerrar'),
+                onTap: () => Navigator.of(sheetContext).pop(),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Future<void> _handleAnnotationClicked(dynamic args) async {
     final data = _firstArg(args);
     final id = (data['id'] ?? '').toString();
     if (id.isEmpty) return;
     final index = _annotations.indexWhere((a) => a.id == id && !a.isDeleted);
     if (index < 0) return;
-    final annotation = _annotations[index];
+    await _showAnnotationActionSheet(_annotations[index]);
+  }
 
-    final action = await showDialog<String>(
+  Future<void> _showSelectionContextMenu() async {
+    final selection = _pendingSelection;
+    if (selection == null) return;
+    final existing = _annotations
+        .where((a) => a.cfiStart == selection.cfi && !a.isDeleted)
+        .toList();
+    final preview = selection.selectedText.length > 140
+        ? '${selection.selectedText.substring(0, 140)}…'
+        : selection.selectedText;
+    await showModalBottomSheet<void>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(annotation.kind == AnnotationKind.note
-            ? 'Nota'
-            : 'Subrayado'),
-        content: SingleChildScrollView(
+      builder: (sheetContext) => SafeArea(
+        child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              if (annotation.selectedText.isNotEmpty) ...[
-                Text(
-                  '«${annotation.selectedText}»',
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                child: Text(
+                  '«$preview»',
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontStyle: FontStyle.italic),
                 ),
-                const SizedBox(height: 10),
-              ],
-              if (annotation.note.isNotEmpty)
-                Text(annotation.note)
-              else
-                const Text('Sin nota.',
-                    style: TextStyle(color: Colors.grey)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                child: Text(
+                  existing.isEmpty ? 'Resaltar' : 'Cambiar color',
+                  style: Theme.of(sheetContext).textTheme.labelLarge,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: Row(
+                  children: [
+                    for (final color in kAnnotationColors)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 12),
+                        child: InkWell(
+                          key: Key('epubMenuColor-$color'),
+                          customBorder: const CircleBorder(),
+                          onTap: () {
+                            Navigator.of(sheetContext).pop();
+                            if (existing.isEmpty) {
+                              unawaited(_savePendingSelection(color: color));
+                            } else {
+                              unawaited(_updateAnnotationColor(
+                                  existing.first, color));
+                              unawaited(_clearEpubSelection());
+                            }
+                          },
+                          child: Container(
+                            width: 32,
+                            height: 32,
+                            decoration: BoxDecoration(
+                              color: Color(color),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: existing.isNotEmpty &&
+                                        existing.first.color == color
+                                    ? Theme.of(sheetContext)
+                                        .colorScheme
+                                        .primary
+                                    : Colors.transparent,
+                                width: 3,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              ListTile(
+                key: const Key('epubSelectionNoteButton'),
+                leading: const Icon(Icons.edit_note),
+                title: Text(existing.isEmpty
+                    ? 'Añadir nota'
+                    : 'Editar nota'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  if (existing.isEmpty) {
+                    unawaited(_savePendingSelection(withNote: true));
+                  } else {
+                    unawaited(_editAnnotation(existing.first));
+                  }
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.copy_outlined),
+                title: const Text('Copiar'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(_copyText(selection.selectedText));
+                },
+              ),
+              if (existing.isNotEmpty)
+                ListTile(
+                  leading: const Icon(Icons.delete_outline),
+                  title: const Text('Eliminar'),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(_deleteAnnotation(existing.first));
+                    unawaited(_clearEpubSelection());
+                  },
+                ),
+              ListTile(
+                leading: const Icon(Icons.close),
+                title: const Text('Cancelar'),
+                onTap: () => Navigator.of(sheetContext).pop(),
+              ),
             ],
           ),
         ),
-        actions: [
-          TextButton.icon(
-            key: const Key('annotationEditButton'),
-            onPressed: () => Navigator.of(dialogContext).pop('edit'),
-            icon: const Icon(Icons.edit_outlined),
-            label: const Text('Editar'),
-          ),
-          TextButton.icon(
-            key: const Key('annotationDeleteButton'),
-            onPressed: () => Navigator.of(dialogContext).pop('delete'),
-            icon: const Icon(Icons.delete_outline),
-            label: const Text('Eliminar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop('close'),
-            child: const Text('Cerrar'),
-          ),
-        ],
       ),
     );
+  }
 
+  Future<void> _createNoteShortcut() async {
+    if (_pendingSelection != null) {
+      await _savePendingSelection(withNote: true);
+      return;
+    }
+    if (_annotationDialogOpen) return;
+    _annotationDialogOpen = true;
+    final draft = await showAnnotationEditorDialog(
+      context,
+      title: 'Nueva nota',
+      showColors: false,
+      requireNote: true,
+      previewText: _chapterTitle,
+    );
+    _annotationDialogOpen = false;
+    if (draft == null || !mounted) return;
+    final repository = _repository;
+    if (repository == null) return;
+    final cfi = _pendingCfi.isNotEmpty ? _pendingCfi : _initialCfi;
+    final now = DateTime.now().toUtc();
+    final annotation = BookAnnotation(
+      id: _newAnnotationId(),
+      itemId: widget.comicId,
+      userId: _userId,
+      kind: AnnotationKind.note,
+      format: 'epub',
+      cfiStart: cfi,
+      selectedText: _chapterTitle,
+      note: draft.note,
+      color: kAnnotationColors.first,
+      createdAt: now,
+      updatedAt: now,
+      dirty: true,
+    );
+    await repository.save(annotation);
     if (!mounted) return;
-    if (action == 'edit') {
-      await _editAnnotation(annotation);
-    } else if (action == 'delete') {
-      final repository = _repository;
-      if (repository != null) {
-        await repository.softDelete(annotation.id);
-      }
-      if (!mounted) return;
-      setState(() => _annotations.removeWhere((a) => a.id == id));
-      await _callJs(
-          'window.JellybrisReader.removeAnnotation(${jsonEncode(id)});');
+    setState(() => _annotations.add(annotation));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Nota guardada')),
+    );
+  }
+
+  void _jumpAnnotation(int direction) {
+    if (_annotations.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay anotaciones en este libro')),
+      );
+      return;
+    }
+    final sorted = [..._annotations]
+      ..sort((a, b) => a.createdAt.compareTo(b.createdAt));
+    final currentIndex = _lastJumpedAnnotationId == null
+        ? -1
+        : sorted.indexWhere((a) => a.id == _lastJumpedAnnotationId);
+    final nextIndex = currentIndex < 0
+        ? (direction > 0 ? 0 : sorted.length - 1)
+        : (currentIndex + direction) % sorted.length;
+    final annotation = sorted[nextIndex];
+    _lastJumpedAnnotationId = annotation.id;
+    if (annotation.cfiStart.isNotEmpty) {
+      unawaited(_callJs(
+          'window.JellybrisReader.goTo(${jsonEncode(annotation.cfiStart)});'));
+    }
+    final label =
+        annotation.note.isNotEmpty ? annotation.note : annotation.selectedText;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          'Anotación ${nextIndex + 1}/${sorted.length}${label.isEmpty ? '' : ': $label'}',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  void _showShortcutsHelp() {
+    showKeyboardShortcutsDialog(
+      context,
+      title: 'Atajos de teclado · EPUB',
+      entries: const [
+        ShortcutHelpEntry(
+            keys: '← / →', action: 'Página anterior / siguiente'),
+        ShortcutHelpEntry(
+            keys: 'RePág / AvPág / Espacio',
+            action: 'Página siguiente / anterior'),
+        ShortcutHelpEntry(keys: 'Inicio', action: 'Ir al principio del libro'),
+        ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
+        ShortcutHelpEntry(
+            keys: 'N', action: 'Añadir nota a la selección o posición actual'),
+        ShortcutHelpEntry(
+            keys: '[ / ]', action: 'Anotación anterior / siguiente'),
+        ShortcutHelpEntry(keys: 'Escape', action: 'Cancelar selección'),
+        ShortcutHelpEntry(
+            keys: 'Clic derecho sobre selección',
+            action: 'Menú contextual: color, nota, copiar, editar, eliminar'),
+        ShortcutHelpEntry(keys: '? / F1', action: 'Mostrar esta ayuda'),
+      ],
+    );
+  }
+
+  void _handleShortcutKeyString(String key) {
+    switch (key) {
+      case 'F11':
+        unawaited(_toggleFullscreen());
+        break;
+      case '?':
+      case 'F1':
+        _showShortcutsHelp();
+        break;
+      case 'n':
+      case 'N':
+        unawaited(_createNoteShortcut());
+        break;
+      case '[':
+        _jumpAnnotation(-1);
+        break;
+      case ']':
+        _jumpAnnotation(1);
+        break;
+      case 'Escape':
+        unawaited(_clearEpubSelection());
+        break;
     }
   }
 
@@ -470,7 +801,34 @@ class _EpubReaderState extends State<EpubReader> {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
     if (key == LogicalKeyboardKey.f11) {
-      _toggleFullscreen();
+      unawaited(_toggleFullscreen());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.f1) {
+      _showShortcutsHelp();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.slash &&
+        HardwareKeyboard.instance.isShiftPressed) {
+      _showShortcutsHelp();
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyN) {
+      unawaited(_createNoteShortcut());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketLeft) {
+      _jumpAnnotation(-1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.bracketRight) {
+      _jumpAnnotation(1);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.escape) {
+      if (_pendingSelection != null) {
+        unawaited(_clearEpubSelection());
+      }
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowRight ||
@@ -543,6 +901,11 @@ class _EpubReaderState extends State<EpubReader> {
                 icon: const Icon(Icons.fullscreen),
                 onPressed: _toggleFullscreen,
               ),
+            IconButton(
+              tooltip: 'Atajos de teclado (?)',
+              icon: const Icon(Icons.keyboard_outlined),
+              onPressed: _showShortcutsHelp,
+            ),
             IconButton(
               tooltip: 'Audio de acompañamiento',
               icon: Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
@@ -680,6 +1043,21 @@ class _EpubReaderState extends State<EpubReader> {
                 },
               );
               controller.addJavaScriptHandler(
+                handlerName: 'onSelectionMenu',
+                callback: (args) {
+                  unawaited(_showSelectionContextMenu());
+                  return null;
+                },
+              );
+              controller.addJavaScriptHandler(
+                handlerName: 'onKeyShortcut',
+                callback: (args) {
+                  final data = _firstArg(args);
+                  _handleShortcutKeyString((data['key'] ?? '').toString());
+                  return null;
+                },
+              );
+              controller.addJavaScriptHandler(
                 handlerName: 'onAnnotationClicked',
                 callback: (args) async {
                   await _handleAnnotationClicked(args);
@@ -766,6 +1144,12 @@ class _EpubReaderState extends State<EpubReader> {
               onPressed: () => _savePendingSelection(withNote: true),
               icon: const Icon(Icons.edit_note, size: 18),
               label: const Text('Nota'),
+            ),
+            IconButton(
+              key: const Key('epubSelectionMenuButton'),
+              tooltip: 'Más opciones',
+              icon: const Icon(Icons.more_horiz),
+              onPressed: _showSelectionContextMenu,
             ),
             IconButton(
               key: const Key('epubClearSelectionButton'),
