@@ -6,6 +6,7 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
+import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/reading_sync_api.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
@@ -448,5 +449,45 @@ void main() {
     expect(controller.uiState.phase, ReadingSyncPhase.synced);
     expect(controller.uiState.pendingCount, 0);
     expect(api.progress[_item]!.percentage, 33);
+  });
+
+  test('records error code and recent error history after recovery', () async {
+    await repository.saveLocalProgress(
+      userId: _user,
+      progress: ReadingProgressDto(
+        itemId: _item,
+        percentage: 20,
+        lastReadAt: now,
+        updatedAt: now,
+      ),
+    );
+    api.unavailable = true;
+    final controller = createController();
+    addTearDown(controller.dispose);
+
+    await controller.onLogin();
+
+    expect(controller.uiState.phase, ReadingSyncPhase.pluginUnavailable);
+    expect(controller.uiState.errorCode, 'pluginUnavailable');
+    expect(controller.uiState.recentErrors, hasLength(1));
+    expect(
+        controller.uiState.recentErrors.single.source, SyncErrorSource.reading);
+    expect(controller.uiState.recentErrors.single.code, 'pluginUnavailable');
+
+    api.unavailable = false;
+    await controller.retry();
+    expect(controller.uiState.phase, ReadingSyncPhase.synced);
+    expect(controller.uiState.errorCode, isNull);
+    expect(controller.uiState.recentErrors, hasLength(1));
+  });
+
+  test('retryItem targets a single book from diagnostics', () async {
+    final controller = createController();
+    addTearDown(controller.dispose);
+
+    await controller.retryItem(_item);
+
+    expect(controller.uiState.phase, ReadingSyncPhase.synced);
+    expect(api.calls.any((call) => call.contains(_item)), isTrue);
   });
 }

@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/annotation_sync_engine.dart';
@@ -148,8 +149,7 @@ void main() {
     expect(controller.uiState.pendingCount, 1);
   });
 
-  test('manual retry repeats the active book scope and clears error',
-      () async {
+  test('manual retry repeats the active book scope and clears error', () async {
     synchronizer.failures.add(const AnnotationApiException(
       'forbidden',
       kind: AnnotationApiErrorKind.forbidden,
@@ -194,5 +194,38 @@ void main() {
     expect(synchronizer.calls, 1);
     expect(controller.uiState.phase, AnnotationSyncPhase.synced);
     expect(controller.syncGeneration, 1);
+  });
+
+  test('records recent errors with code and keeps history after recovery',
+      () async {
+    synchronizer.failures.add(const AnnotationApiException(
+      'plugin missing',
+      kind: AnnotationApiErrorKind.pluginUnavailable,
+      statusCode: 404,
+    ));
+
+    await controller.onBookOpened(itemId: 'item-1');
+
+    expect(controller.uiState.phase, AnnotationSyncPhase.pluginUnavailable);
+    expect(controller.uiState.errorCode, 'pluginUnavailable');
+    expect(controller.uiState.recentErrors, hasLength(1));
+    expect(controller.uiState.recentErrors.single.source,
+        SyncErrorSource.annotations);
+    expect(controller.uiState.recentErrors.single.code, 'pluginUnavailable');
+    expect(controller.uiState.recentErrors.single.message,
+        contains('plugin Jellybris'));
+
+    await controller.retry();
+    expect(controller.uiState.phase, AnnotationSyncPhase.synced);
+    expect(controller.uiState.errorCode, isNull);
+    expect(controller.uiState.recentErrors, hasLength(1));
+  });
+
+  test('syncNow is global and retryItem targets a single book', () async {
+    await controller.onBookOpened(itemId: 'item-1');
+    await controller.syncNow();
+    await controller.retryItem('item-2');
+
+    expect(synchronizer.itemIds, <String?>['item-1', null, 'item-2']);
   });
 }

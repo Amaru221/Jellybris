@@ -20,6 +20,7 @@ import 'package:jellybris/screens/annotation_backup_screen.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/screens/annotations_search_screen.dart';
 import 'package:jellybris/screens/reading_statistics_screen.dart';
+import 'package:jellybris/screens/sync_diagnostics_screen.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -223,6 +224,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _accountCard(theme),
                     const SizedBox(height: 16),
                     _readingSyncCard(theme),
+                    const SizedBox(height: 12),
+                    _syncDiagnosticsCard(theme),
                     const SizedBox(height: 12),
                     _annotationConflictsCard(theme),
                     const SizedBox(height: 12),
@@ -810,6 +813,55 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _syncDiagnosticsCard(ThemeData theme) {
+    final compact = MediaQuery.sizeOf(context).width < 420;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('syncDiagnosticsEntry'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const SyncDiagnosticsScreen()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.health_and_safety_outlined,
+                  color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Diagnóstico de sincronización',
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: compact ? 14 : 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Salud de la sincronización, pendientes por libro, conflictos, errores y causas accionables.',
+                      softWrap: true,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: compact ? 12 : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

@@ -8,6 +8,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
+import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/annotation_sync_service.dart'
     show onlineConnectivityStream;
@@ -24,12 +25,16 @@ class ReadingSyncUiState {
   final int pendingCount;
   final DateTime? lastSyncedAt;
   final String? errorMessage;
+  final String? errorCode;
+  final List<SyncErrorRecord> recentErrors;
 
   const ReadingSyncUiState({
     this.phase = ReadingSyncPhase.idle,
     this.pendingCount = 0,
     this.lastSyncedAt,
     this.errorMessage,
+    this.errorCode,
+    this.recentErrors = const [],
   });
 
   bool get isSyncing => phase == ReadingSyncPhase.syncing;
@@ -45,6 +50,8 @@ class ReadingSyncUiState {
     int? pendingCount,
     DateTime? lastSyncedAt,
     String? errorMessage,
+    String? errorCode,
+    List<SyncErrorRecord>? recentErrors,
     bool clearError = false,
   }) {
     return ReadingSyncUiState(
@@ -52,6 +59,8 @@ class ReadingSyncUiState {
       pendingCount: pendingCount ?? this.pendingCount,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      errorCode: clearError ? null : errorCode ?? this.errorCode,
+      recentErrors: recentErrors ?? this.recentErrors,
     );
   }
 }
@@ -269,6 +278,13 @@ class ReadingSyncController extends ChangeNotifier {
   /// all books and blobs, then updates the status banner.
   Future<void> retry() => _runSync(itemId: null, refreshRuntime: false);
 
+  /// Alias for global sync from the diagnostics screen.
+  Future<void> syncNow() => retry();
+
+  /// Retries synchronization for a single book's progress/blobs.
+  Future<void> retryItem(String itemId) =>
+      _runSync(itemId: itemId, refreshRuntime: false);
+
   /// Refreshes the pending local change count for the UI.
   Future<int> refreshPendingCount() async {
     try {
@@ -309,6 +325,7 @@ class ReadingSyncController extends ChangeNotifier {
           phase: ReadingSyncPhase.synced,
           pendingCount: pending,
           lastSyncedAt: summary.serverTime,
+          recentErrors: _state.recentErrors,
         ));
       },
       onError: (error, stack) {
@@ -338,10 +355,21 @@ class ReadingSyncController extends ChangeNotifier {
       if (refreshRuntime) _runtime = null;
       runtime = _runtime ??= await _runtimeFactory();
       if (runtime == null) {
+        const message =
+            'No hay una sesión de Jellyfin activa para sincronizar el progreso de lectura.';
         _setState(_state.copyWith(
           phase: ReadingSyncPhase.error,
-          errorMessage:
-              'No hay una sesión de Jellyfin activa para sincronizar el progreso de lectura.',
+          errorMessage: message,
+          errorCode: 'noSession',
+          recentErrors: appendSyncError(
+            _state.recentErrors,
+            SyncErrorRecord(
+              source: SyncErrorSource.reading,
+              code: 'noSession',
+              message: message,
+              occurredAt: _clock(),
+            ),
+          ),
         ));
         return;
       }
@@ -369,6 +397,7 @@ class ReadingSyncController extends ChangeNotifier {
         phase: ReadingSyncPhase.synced,
         pendingCount: pending,
         lastSyncedAt: summary.serverTime,
+        recentErrors: _state.recentErrors,
       ));
     } on AnnotationApiException catch (error) {
       if (_disposed) return;
@@ -380,24 +409,46 @@ class ReadingSyncController extends ChangeNotifier {
       final phase = isPluginUnavailable
           ? ReadingSyncPhase.pluginUnavailable
           : ReadingSyncPhase.error;
+      final message = readingSyncErrorMessage(error);
       _syncGeneration++;
       _setState(ReadingSyncUiState(
         phase: phase,
         pendingCount: _state.pendingCount,
         lastSyncedAt: _state.lastSyncedAt,
-        errorMessage: readingSyncErrorMessage(error),
+        errorMessage: message,
+        errorCode: error.kind.name,
+        recentErrors: appendSyncError(
+          _state.recentErrors,
+          SyncErrorRecord(
+            source: SyncErrorSource.reading,
+            code: error.kind.name,
+            message: message,
+            occurredAt: _clock(),
+          ),
+        ),
       ));
     } catch (_) {
       if (_disposed) return;
       await _refreshPendingAfterError(runtime);
       if (_disposed) return;
+      const message =
+          'No se pudo sincronizar el progreso. Los cambios siguen guardados en local.';
       _syncGeneration++;
       _setState(ReadingSyncUiState(
         phase: ReadingSyncPhase.error,
         pendingCount: _state.pendingCount,
         lastSyncedAt: _state.lastSyncedAt,
-        errorMessage:
-            'No se pudo sincronizar el progreso. Los cambios siguen guardados en local.',
+        errorMessage: message,
+        errorCode: 'unexpected',
+        recentErrors: appendSyncError(
+          _state.recentErrors,
+          SyncErrorRecord(
+            source: SyncErrorSource.reading,
+            code: 'unexpected',
+            message: message,
+            occurredAt: _clock(),
+          ),
+        ),
       ));
     } finally {
       _syncInFlight = false;
@@ -423,6 +474,7 @@ class ReadingSyncController extends ChangeNotifier {
   void _handleError(Object error) {
     _syncGeneration++;
     if (error is AnnotationApiException) {
+      final message = readingSyncErrorMessage(error);
       _setState(ReadingSyncUiState(
         phase: error.kind == AnnotationApiErrorKind.pluginUnavailable ||
                 error.kind == AnnotationApiErrorKind.invalidResponse
@@ -430,13 +482,34 @@ class ReadingSyncController extends ChangeNotifier {
             : ReadingSyncPhase.error,
         pendingCount: _state.pendingCount,
         lastSyncedAt: _state.lastSyncedAt,
-        errorMessage: readingSyncErrorMessage(error),
+        errorMessage: message,
+        errorCode: error.kind.name,
+        recentErrors: appendSyncError(
+          _state.recentErrors,
+          SyncErrorRecord(
+            source: SyncErrorSource.reading,
+            code: error.kind.name,
+            message: message,
+            occurredAt: _clock(),
+          ),
+        ),
       ));
     } else {
+      const message =
+          'No se pudo sincronizar el progreso. Los cambios siguen guardados en local.';
       _setState(_state.copyWith(
         phase: ReadingSyncPhase.error,
-        errorMessage:
-            'No se pudo sincronizar el progreso. Los cambios siguen guardados en local.',
+        errorMessage: message,
+        errorCode: 'unexpected',
+        recentErrors: appendSyncError(
+          _state.recentErrors,
+          SyncErrorRecord(
+            source: SyncErrorSource.reading,
+            code: 'unexpected',
+            message: message,
+            occurredAt: _clock(),
+          ),
+        ),
       ));
     }
   }

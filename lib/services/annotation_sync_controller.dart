@@ -8,6 +8,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
+import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/annotation_conflict_repository.dart';
 import 'package:jellybris/services/annotation_sync_engine.dart';
@@ -23,12 +24,16 @@ class AnnotationSyncUiState {
   final int pendingCount;
   final DateTime? lastSyncedAt;
   final String? errorMessage;
+  final String? errorCode;
+  final List<SyncErrorRecord> recentErrors;
 
   const AnnotationSyncUiState({
     this.phase = AnnotationSyncPhase.idle,
     this.pendingCount = 0,
     this.lastSyncedAt,
     this.errorMessage,
+    this.errorCode,
+    this.recentErrors = const [],
   });
 
   bool get isSyncing => phase == AnnotationSyncPhase.syncing;
@@ -45,6 +50,8 @@ class AnnotationSyncUiState {
     int? pendingCount,
     DateTime? lastSyncedAt,
     String? errorMessage,
+    String? errorCode,
+    List<SyncErrorRecord>? recentErrors,
     bool clearError = false,
   }) {
     return AnnotationSyncUiState(
@@ -52,6 +59,8 @@ class AnnotationSyncUiState {
       pendingCount: pendingCount ?? this.pendingCount,
       lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
       errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
+      errorCode: clearError ? null : errorCode ?? this.errorCode,
+      recentErrors: recentErrors ?? this.recentErrors,
     );
   }
 }
@@ -101,15 +110,18 @@ class AnnotationSyncController extends ChangeNotifier {
   AnnotationSyncController({
     AnnotationSyncRuntimeFactory? runtimeFactory,
     AnnotationSyncOnlineStreamFactory? onlineStreamFactory,
+    DateTime Function()? clock,
     this.localChangeDebounce = const Duration(milliseconds: 400),
   })  : _runtimeFactory = runtimeFactory ?? _defaultRuntimeFactory,
         _onlineStreamFactory =
-            onlineStreamFactory ?? (() => onlineConnectivityStream());
+            onlineStreamFactory ?? (() => onlineConnectivityStream()),
+        _clock = clock ?? (() => DateTime.now().toUtc());
 
   static AnnotationSyncController instance = AnnotationSyncController();
 
   final AnnotationSyncRuntimeFactory _runtimeFactory;
   final AnnotationSyncOnlineStreamFactory _onlineStreamFactory;
+  final DateTime Function() _clock;
   final Duration localChangeDebounce;
 
   AnnotationSyncRuntime? _runtime;
@@ -174,6 +186,13 @@ class AnnotationSyncController extends ChangeNotifier {
   Future<void> retry() =>
       _runSync(itemId: _activeItemId, refreshRuntime: false);
 
+  /// Global "Sincronizar ahora": flushes every pending annotation.
+  Future<void> syncNow() => _runSync(itemId: null, refreshRuntime: false);
+
+  /// Retries synchronization for a single book from the diagnostics screen.
+  Future<void> retryItem(String itemId) =>
+      _runSync(itemId: itemId, refreshRuntime: false);
+
   /// Registers a local create/edit/delete already persisted in Isar and
   /// schedules an upload shortly after.
   Future<void> onLocalChange({required String itemId}) async {
@@ -219,6 +238,7 @@ class AnnotationSyncController extends ChangeNotifier {
           phase: AnnotationSyncPhase.synced,
           pendingCount: pending,
           lastSyncedAt: summary.serverTime,
+          recentErrors: _state.recentErrors,
         ));
       },
       onError: (error, stack) {
@@ -252,6 +272,17 @@ class AnnotationSyncController extends ChangeNotifier {
           phase: AnnotationSyncPhase.error,
           errorMessage:
               'No hay una sesión de Jellyfin activa para sincronizar las anotaciones.',
+          errorCode: 'noSession',
+          recentErrors: appendSyncError(
+            _state.recentErrors,
+            SyncErrorRecord(
+              source: SyncErrorSource.annotations,
+              code: 'noSession',
+              message:
+                  'No hay una sesión de Jellyfin activa para sincronizar las anotaciones.',
+              occurredAt: _clock(),
+            ),
+          ),
         ));
         return;
       }
@@ -271,6 +302,7 @@ class AnnotationSyncController extends ChangeNotifier {
         phase: AnnotationSyncPhase.synced,
         pendingCount: pending,
         lastSyncedAt: summary.serverTime,
+        recentErrors: _state.recentErrors,
       ));
     } on AnnotationApiException catch (error) {
       if (_disposed) return;
@@ -279,24 +311,46 @@ class AnnotationSyncController extends ChangeNotifier {
       final phase = error.kind == AnnotationApiErrorKind.pluginUnavailable
           ? AnnotationSyncPhase.pluginUnavailable
           : AnnotationSyncPhase.error;
+      final message = annotationSyncErrorMessage(error);
       _syncGeneration++;
       _setState(AnnotationSyncUiState(
         phase: phase,
         pendingCount: _state.pendingCount,
         lastSyncedAt: _state.lastSyncedAt,
-        errorMessage: annotationSyncErrorMessage(error),
+        errorMessage: message,
+        errorCode: error.kind.name,
+        recentErrors: appendSyncError(
+          _state.recentErrors,
+          SyncErrorRecord(
+            source: SyncErrorSource.annotations,
+            code: error.kind.name,
+            message: message,
+            occurredAt: _clock(),
+          ),
+        ),
       ));
     } catch (_) {
       if (_disposed) return;
       await _refreshPendingAfterError(runtime, itemId);
       if (_disposed) return;
+      const message =
+          'No se pudo sincronizar. Las anotaciones siguen guardadas en local.';
       _syncGeneration++;
       _setState(AnnotationSyncUiState(
         phase: AnnotationSyncPhase.error,
         pendingCount: _state.pendingCount,
         lastSyncedAt: _state.lastSyncedAt,
-        errorMessage:
-            'No se pudo sincronizar. Las anotaciones siguen guardadas en local.',
+        errorMessage: message,
+        errorCode: 'unexpected',
+        recentErrors: appendSyncError(
+          _state.recentErrors,
+          SyncErrorRecord(
+            source: SyncErrorSource.annotations,
+            code: 'unexpected',
+            message: message,
+            occurredAt: _clock(),
+          ),
+        ),
       ));
     } finally {
       _syncInFlight = false;
@@ -328,19 +382,41 @@ class AnnotationSyncController extends ChangeNotifier {
   void _handleError(Object error) {
     _syncGeneration++;
     if (error is AnnotationApiException) {
+      final message = annotationSyncErrorMessage(error);
       _setState(AnnotationSyncUiState(
         phase: error.kind == AnnotationApiErrorKind.pluginUnavailable
             ? AnnotationSyncPhase.pluginUnavailable
             : AnnotationSyncPhase.error,
         pendingCount: _state.pendingCount,
         lastSyncedAt: _state.lastSyncedAt,
-        errorMessage: annotationSyncErrorMessage(error),
+        errorMessage: message,
+        errorCode: error.kind.name,
+        recentErrors: appendSyncError(
+          _state.recentErrors,
+          SyncErrorRecord(
+            source: SyncErrorSource.annotations,
+            code: error.kind.name,
+            message: message,
+            occurredAt: _clock(),
+          ),
+        ),
       ));
     } else {
+      const message =
+          'No se pudo sincronizar. Las anotaciones siguen guardadas en local.';
       _setState(_state.copyWith(
         phase: AnnotationSyncPhase.error,
-        errorMessage:
-            'No se pudo sincronizar. Las anotaciones siguen guardadas en local.',
+        errorMessage: message,
+        errorCode: 'unexpected',
+        recentErrors: appendSyncError(
+          _state.recentErrors,
+          SyncErrorRecord(
+            source: SyncErrorSource.annotations,
+            code: 'unexpected',
+            message: message,
+            occurredAt: _clock(),
+          ),
+        ),
       ));
     }
   }
