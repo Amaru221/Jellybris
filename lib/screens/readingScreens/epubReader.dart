@@ -21,6 +21,7 @@ import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/utils/epub_page_layout.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
@@ -63,6 +64,7 @@ class _EpubReaderState extends State<EpubReader> {
   _PendingEpubSelection? _pendingSelection;
   bool _annotationDialogOpen = false;
   bool _showAnnotationsPanel = false;
+  EpubPageLayout _pageLayout = EpubPageLayout.single;
   String? _lastJumpedAnnotationId;
   Entry? _entry;
   BookAnnotationRepository? _repository;
@@ -111,6 +113,8 @@ class _EpubReaderState extends State<EpubReader> {
 
       final prefs = await SharedPreferences.getInstance();
       final userId = prefs.getString('UserId') ?? '';
+      final pageLayout = parseEpubPageLayout(
+          prefs.getString(epubPageLayoutPreference));
       final repository = BookAnnotationRepository(isar);
       final annotations = await repository.listForBook(
         itemId: widget.comicId,
@@ -125,6 +129,7 @@ class _EpubReaderState extends State<EpubReader> {
         _entry = entry;
         _repository = repository;
         _userId = userId;
+        _pageLayout = pageLayout;
         _annotations = annotations;
         _epubBase64 = base64;
         _initialCfi = entry.epubCfi;
@@ -168,6 +173,7 @@ class _EpubReaderState extends State<EpubReader> {
       'epubBase64': _epubBase64,
       'cfi': _initialCfi,
       'theme': dark ? 'dark' : 'light',
+      'doublePage': _pageLayout == EpubPageLayout.doublePage,
       'annotations': _annotations
           .where((a) => !a.isDeleted && a.cfiStart.isNotEmpty)
           .map((a) => {
@@ -799,6 +805,22 @@ class _EpubReaderState extends State<EpubReader> {
     await windowManager.setFullScreen(!isFull);
   }
 
+  Future<void> _togglePageLayout() async {
+    final next = _pageLayout == EpubPageLayout.doublePage
+        ? EpubPageLayout.single
+        : EpubPageLayout.doublePage;
+    setState(() => _pageLayout = next);
+    unawaited(_callJs(
+        'window.JellybrisReader.setDoublePage(${next == EpubPageLayout.doublePage});'));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+          epubPageLayoutPreference, epubPageLayoutValue(next));
+    } catch (e) {
+      logger.w('Could not persist EPUB page layout: $e');
+    }
+  }
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
@@ -900,6 +922,17 @@ class _EpubReaderState extends State<EpubReader> {
                 tooltip: 'Pantalla completa (F11)',
                 icon: const Icon(Icons.fullscreen),
                 onPressed: _toggleFullscreen,
+              ),
+            if (isDesktopPlatform)
+              IconButton(
+                key: const Key('epubPageLayoutButton'),
+                tooltip: _pageLayout == EpubPageLayout.doublePage
+                    ? 'Vista de una p?gina'
+                    : 'Vista de doble p?gina',
+                icon: Icon(_pageLayout == EpubPageLayout.doublePage
+                    ? Icons.crop_portrait
+                    : Icons.import_contacts),
+                onPressed: _togglePageLayout,
               ),
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',

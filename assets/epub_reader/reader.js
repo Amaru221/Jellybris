@@ -439,6 +439,21 @@
     }
   }
 
+  function setDoublePage(enabled) {
+    var on = !!enabled;
+    document.body.classList.toggle('jb-spread-double', on);
+    if (!rendition) return;
+    try {
+      rendition.spread(on ? 'auto' : 'none', 600);
+      var viewer = document.getElementById('viewer');
+      if (viewer && viewer.clientWidth > 0 && viewer.clientHeight > 0) {
+        rendition.resize(viewer.clientWidth, viewer.clientHeight);
+      }
+    } catch (e) {
+      call('onError', { message: 'No se pudo cambiar la vista de p\u00e1ginas: ' + e });
+    }
+  }
+
   async function openReader() {
     try {
       await waitForBridge();
@@ -450,13 +465,17 @@
       document.getElementById('loading').style.display = 'none';
       applyTheme(payload.theme || 'light');
 
+      var doublePage = !!payload.doublePage;
+      document.body.classList.toggle('jb-spread-double', doublePage);
+
       book = ePub();
       await book.open(payload.epubBase64, 'base64');
 
       rendition = book.renderTo('viewer', {
         width: '100%',
         height: '100%',
-        spread: 'none',
+        spread: doublePage ? 'auto' : 'none',
+        minSpreadWidth: 600,
         flow: 'paginated',
         manager: 'default',
         allowScriptedContent: false
@@ -499,7 +518,8 @@
     addAnnotation: addAnnotation,
     removeAnnotation: removeAnnotation,
     clearSelection: clearSelection,
-    setTheme: applyTheme
+    setTheme: applyTheme,
+    setDoublePage: setDoublePage
   };
 
   window.addEventListener('keydown', onKeyDown);
