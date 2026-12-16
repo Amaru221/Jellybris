@@ -19,6 +19,8 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/services/reading_session_tracker.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
@@ -75,6 +77,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     _lastAnnotationSyncGeneration =
         AnnotationSyncController.instance.syncGeneration;
     AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
+    unawaited(ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
     _init();
   }
 
@@ -170,6 +173,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   @override
   void dispose() {
     AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
+    unawaited(ReadingSessionTracker.instance.endSession());
     _epubController?.dispose();
     super.dispose();
   }
@@ -189,6 +193,12 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
       }
       await isar.entrys.put(entry);
     });
+    unawaited(ReadingSyncController.instance.onProgressChanged(
+      itemId: widget.comicId,
+      percentage: entry.progress,
+      position: entry.epubCfi,
+      isFinished: entry.progress >= 100,
+    ));
   }
 
   Future<void> _goToSavedChapter(EpubController controller) async {

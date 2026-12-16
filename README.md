@@ -144,7 +144,7 @@ https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manife
 3. Guarda, refresca el catálogo de complementos y busca **Jellybris** (requiere **Jellyfin 12.x**).
 4. Instálalo y reinicia Jellyfin cuando lo solicite.
 
-La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs).
+La documentación detallada del plugin (API, almacenamiento, sesiones, estadísticas e instalación) está en [`Jellyfin.Plugin.Jellybris/docs`](https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/tree/main/docs). La integración offline-first en la app (DTOs, persistencia Isar, cola de pendientes, fusión de conflictos, sesiones desde lectores y pantalla de estadísticas) está en [`docs/plugin-reading-sync.md`](docs/plugin-reading-sync.md).
 
 ---
 

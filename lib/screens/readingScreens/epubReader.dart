@@ -21,6 +21,8 @@ import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/services/reading_session_tracker.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
@@ -101,6 +103,8 @@ class _EpubReaderState extends State<EpubReader> {
       _useFallback = true;
       _loading = false;
     } else {
+      unawaited(ReadingSessionTracker.instance
+          .startSession(itemId: widget.comicId));
       _load();
     }
   }
@@ -112,6 +116,7 @@ class _EpubReaderState extends State<EpubReader> {
     if (_pendingCfi.isNotEmpty) {
       unawaited(_saveProgress());
     }
+    unawaited(ReadingSessionTracker.instance.endSession());
     super.dispose();
   }
 
@@ -310,6 +315,13 @@ class _EpubReaderState extends State<EpubReader> {
     await isar.writeTxn(() async {
       await isar.entrys.put(entry);
     });
+    unawaited(ReadingSyncController.instance.onProgressChanged(
+      itemId: widget.comicId,
+      percentage: entry.progress,
+      position: entry.epubCfi,
+      isFinished: entry.progress >= 100,
+      chapterTitle: _chapterTitle,
+    ));
   }
 
   Future<void> _handleSelected(dynamic args) async {

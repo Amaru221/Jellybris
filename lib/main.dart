@@ -7,6 +7,7 @@ import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
@@ -129,7 +130,7 @@ Future<void> main() async {
   final Directory dataDir = await getAppDataDirectory();
   await dataDir.create(recursive: true);
   final isar = await Isar.open(
-      [EntrySchema, FolderSchema, LoginSchema, BookAnnotationSchema],
+      [EntrySchema, FolderSchema, LoginSchema, BookAnnotationSchema, ReadingProgressLocalSchema, ClientDataBlobLocalSchema],
       directory: dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
 

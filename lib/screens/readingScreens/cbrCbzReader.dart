@@ -18,6 +18,8 @@ import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/services/reading_session_tracker.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/annotation_rect_utils.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -98,6 +100,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     _lastAnnotationSyncGeneration =
         AnnotationSyncController.instance.syncGeneration;
     AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
+    unawaited(ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
     _load();
     _loadDirection();
   }
@@ -105,6 +108,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   @override
   void dispose() {
     AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
+    unawaited(ReadingSessionTracker.instance.endSession());
     _pageController?.dispose();
     _transformController.dispose();
     super.dispose();
@@ -262,6 +266,13 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       await isar.entrys.put(entry);
     });
     unawaited(updatePagenum(entry.id, entry.pageNum));
+    unawaited(ReadingSyncController.instance.onProgressChanged(
+      itemId: comicId,
+      percentage: entry.progress,
+      currentPage: index,
+      totalPages: _pages.length,
+      isFinished: entry.progress >= 100,
+    ));
   }
 
   void _onPageChanged(int index) {

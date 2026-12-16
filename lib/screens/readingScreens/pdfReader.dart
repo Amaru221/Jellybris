@@ -18,6 +18,8 @@ import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/services/reading_session_tracker.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/pdf_annotation_utils.dart';
@@ -93,6 +95,7 @@ class _PdfReaderState extends State<PdfReader> {
     _textSelectionParams = PdfTextSelectionParams(
       onTextSelectionChange: _onSelectionChanged,
     );
+    unawaited(ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
     _init();
   }
 
@@ -181,6 +184,7 @@ class _PdfReaderState extends State<PdfReader> {
   @override
   void dispose() {
     AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
+    unawaited(ReadingSessionTracker.instance.endSession());
     _searcher.removeListener(_onSearchChanged);
     _searcher.dispose();
     _searchController.dispose();
@@ -206,6 +210,13 @@ class _PdfReaderState extends State<PdfReader> {
       await isar.entrys.put(entry);
     });
     unawaited(updatePagenum(entry.id, entry.pageNum));
+    unawaited(ReadingSyncController.instance.onProgressChanged(
+      itemId: widget.comicId,
+      percentage: entry.progress,
+      currentPage: page,
+      totalPages: _totalPages,
+      isFinished: entry.progress >= 100,
+    ));
   }
 
   void _onPageChanged(int? pageNumber) {

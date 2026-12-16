@@ -1,0 +1,303 @@
+// Local-first Isar repository for reading progress and opaque client data blobs
+// (Etapa 6 / E6-T6). Writes are local and mark rows dirty so they can be
+// uploaded later by the reading sync engine.
+
+import 'dart:convert';
+
+import 'package:isar/isar.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/reading_sync_dto.dart';
+import 'package:jellybris/models/reading_sync_local.dart';
+import 'package:jellybris/services/reading_sync_merge.dart';
+
+class ReadingSyncRepository {
+  ReadingSyncRepository(
+    this._isar, {
+    DateTime Function()? clock,
+  }) : _clock = clock ?? (() => DateTime.now().toUtc());
+
+  final Isar _isar;
+  final DateTime Function() _clock;
+
+  String _key(String userId, String itemId) => '$userId|$itemId';
+
+  // -------------------------------------------------------------------------
+  // Reading progress
+  // -------------------------------------------------------------------------
+
+  Future<ReadingProgressDto?> getProgress(String userId, String itemId) async {
+    final local = await _isar.readingProgressLocals
+        .where()
+        .localKeyEqualTo(_key(userId, itemId))
+        .findFirst();
+    return local == null ? null : progressToDto(local);
+  }
+
+  Future<ReadingProgressLocal?> getProgressRecord(
+    String userId,
+    String itemId,
+  ) =>
+      _isar.readingProgressLocals
+          .where()
+          .localKeyEqualTo(_key(userId, itemId))
+          .findFirst();
+
+  Future<List<ReadingProgressLocal>> pendingProgress(
+    String userId, {
+    String? itemId,
+    int? limit,
+  }) async {
+    final pending = await _isar.readingProgressLocals
+        .filter()
+        .userIdEqualTo(userId)
+        .and()
+        .dirtyEqualTo(true)
+        .sortByUpdatedAt()
+        .findAll();
+    final filtered = itemId == null
+        ? pending
+        : pending.where((p) => p.itemId == itemId).toList();
+    if (limit != null && filtered.length > limit) {
+      return filtered.sublist(0, limit);
+    }
+    return filtered;
+  }
+
+  Future<int> pendingProgressCount(String userId, {String? itemId}) async =>
+      (await pendingProgress(userId, itemId: itemId)).length;
+
+  Future<ReadingProgressDto> saveLocalProgress({
+    required String userId,
+    required ReadingProgressDto progress,
+    String? deviceId,
+    DateTime? lastReadAt,
+    bool dirty = true,
+    bool conflict = false,
+  }) async {
+    final existing = await getProgressRecord(userId, progress.itemId);
+    final now = _clock();
+    final local = ReadingProgressLocal(
+      isarId: existing?.isarId ?? Isar.autoIncrement,
+      localKey: _key(userId, progress.itemId),
+      userId: userId,
+      itemId: progress.itemId,
+      percentage: progress.percentage.clamp(0.0, 100.0).toDouble(),
+      position: progress.position,
+      isFinished: progress.isFinished,
+      currentPage: progress.currentPage,
+      totalPages: progress.totalPages,
+      chapterIndex: progress.chapterIndex,
+      chapterTitle: progress.chapterTitle,
+      pageInChapter: progress.pageInChapter,
+      totalPagesInChapter: progress.totalPagesInChapter,
+      deviceId: deviceId ?? progress.deviceId,
+      lastReadAt:
+          (lastReadAt ?? progress.lastReadAt ?? existing?.lastReadAt)?.toUtc(),
+      updatedAt: progress.updatedAt.toUtc(),
+      revision: progress.revision,
+      dirty: dirty,
+      lastSyncedAt: dirty ? existing?.lastSyncedAt : now,
+      conflict: conflict,
+    );
+    await _isar.writeTxn(() => _isar.readingProgressLocals.put(local));
+    return progressToDto(local);
+  }
+
+  Future<ReadingProgressDto> markProgressSynced(
+    String userId,
+    ReadingProgressDto server,
+  ) async {
+    final saved = await saveLocalProgress(
+      userId: userId,
+      progress: server,
+      dirty: false,
+      conflict: false,
+    );
+    return saved;
+  }
+
+  /// Resolves a 409 progress conflict. Returns the merged DTO and persists it:
+  /// clean when it equals the server state, or dirty (for retry upload) when
+  /// local-only progress was preserved.
+  Future<ReadingProgressDto> resolveProgressConflict({
+    required String userId,
+    required ReadingProgressDto local,
+    required ReadingProgressDto server,
+  }) async {
+    final merged = mergeProgressConflict(local, server, _clock());
+    if (_sameProgressContent(merged, server)) {
+      final clean = await markProgressSynced(
+        userId,
+        server.copyWith(
+          lastReadAt: merged.lastReadAt,
+          clearLastReadAt: merged.lastReadAt == null,
+        ),
+      );
+      return clean;
+    }
+    return saveLocalProgress(
+      userId: userId,
+      progress: merged,
+      dirty: true,
+      conflict: true,
+    );
+  }
+
+  // -------------------------------------------------------------------------
+  // Client data blobs
+  // -------------------------------------------------------------------------
+
+  Future<ClientDataBlobDto?> getBlob(String userId, String itemId) async {
+    final local = await _isar.clientDataBlobLocals
+        .where()
+        .localKeyEqualTo(_key(userId, itemId))
+        .findFirst();
+    return local == null ? null : blobToDto(local);
+  }
+
+  Future<List<ClientDataBlobLocal>> pendingBlobs(
+    String userId, {
+    String? itemId,
+    int? limit,
+  }) async {
+    final pending = await _isar.clientDataBlobLocals
+        .filter()
+        .userIdEqualTo(userId)
+        .and()
+        .dirtyEqualTo(true)
+        .sortByUpdatedAt()
+        .findAll();
+    final filtered = itemId == null
+        ? pending
+        : pending.where((b) => b.itemId == itemId).toList();
+    if (limit != null && filtered.length > limit) {
+      return filtered.sublist(0, limit);
+    }
+    return filtered;
+  }
+
+  Future<int> pendingBlobCount(String userId, {String? itemId}) async =>
+      (await pendingBlobs(userId, itemId: itemId)).length;
+
+  Future<int> pendingCount(String userId, {String? itemId}) async =>
+      await pendingProgressCount(userId, itemId: itemId) +
+      await pendingBlobCount(userId, itemId: itemId);
+
+  Future<ClientDataBlobDto> saveLocalBlob({
+    required String userId,
+    required ClientDataBlobDto blob,
+    String? deviceId,
+    DateTime? updatedAt,
+    bool dirty = true,
+    bool conflict = false,
+  }) async {
+    final existing = await _isar.clientDataBlobLocals
+        .where()
+        .localKeyEqualTo(_key(userId, blob.itemId))
+        .findFirst();
+    final now = _clock();
+    final local = ClientDataBlobLocal(
+      isarId: existing?.isarId ?? Isar.autoIncrement,
+      localKey: _key(userId, blob.itemId),
+      userId: userId,
+      itemId: blob.itemId,
+      dataJson: jsonEncode(blob.data),
+      deviceId: deviceId ?? blob.deviceId,
+      updatedAt: (updatedAt ?? blob.updatedAt).toUtc(),
+      serverUpdatedAt: blob.serverUpdatedAt.toUtc(),
+      revision: blob.revision,
+      dirty: dirty,
+      lastSyncedAt: dirty ? existing?.lastSyncedAt : now,
+      conflict: conflict,
+    );
+    await _isar.writeTxn(() => _isar.clientDataBlobLocals.put(local));
+    return blobToDto(local);
+  }
+
+  Future<ClientDataBlobDto> markBlobSynced(
+    String userId,
+    ClientDataBlobDto server,
+  ) async {
+    return saveLocalBlob(
+      userId: userId,
+      blob: server,
+      dirty: false,
+      conflict: false,
+    );
+  }
+
+  Future<ClientDataBlobDto> resolveBlobConflict({
+    required String userId,
+    required ClientDataBlobDto local,
+    required ClientDataBlobDto server,
+  }) async {
+    final merged = mergeBlobConflict(local, server, _clock());
+    if (jsonEncode(merged.data) == jsonEncode(server.data)) {
+      return markBlobSynced(userId, server);
+    }
+    return saveLocalBlob(
+      userId: userId,
+      blob: merged,
+      dirty: true,
+      conflict: true,
+    );
+  }
+
+  /// Applies remote progress to the local library Entry so readers resume at
+  /// the synced position the next time the book opens.
+  Future<void> applyProgressToEntry(
+    String itemId,
+    ReadingProgressDto progress,
+  ) async {
+    final entry = await _isar.entrys.where().idEqualTo(itemId).findFirst();
+    if (entry == null) return;
+    entry.progress = progress.percentage.clamp(0.0, 100.0).toDouble();
+    if (progress.position.isNotEmpty) {
+      entry.epubCfi = progress.position;
+    }
+    if (progress.totalPages > 0 || progress.currentPage > 0) {
+      entry.pageNum = progress.currentPage;
+    }
+    await _isar.writeTxn(() => _isar.entrys.put(entry));
+  }
+
+  ReadingProgressDto progressToDto(ReadingProgressLocal local) =>
+      ReadingProgressDto(
+        userId: local.userId,
+        itemId: local.itemId,
+        percentage: local.percentage,
+        position: local.position,
+        isFinished: local.isFinished,
+        currentPage: local.currentPage,
+        totalPages: local.totalPages,
+        chapterIndex: local.chapterIndex,
+        chapterTitle: local.chapterTitle,
+        pageInChapter: local.pageInChapter,
+        totalPagesInChapter: local.totalPagesInChapter,
+        deviceId: local.deviceId,
+        lastReadAt: local.lastReadAt?.toUtc(),
+        updatedAt: local.updatedAt.toUtc(),
+        revision: local.revision,
+      );
+
+  ClientDataBlobDto blobToDto(ClientDataBlobLocal local) => ClientDataBlobDto(
+        userId: local.userId,
+        itemId: local.itemId,
+        data: jsonDecode(local.dataJson),
+        deviceId: local.deviceId,
+        updatedAt: local.updatedAt.toUtc(),
+        serverUpdatedAt: local.serverUpdatedAt.toUtc(),
+        revision: local.revision,
+      );
+
+  bool _sameProgressContent(ReadingProgressDto a, ReadingProgressDto b) =>
+      a.percentage == b.percentage &&
+      a.position == b.position &&
+      a.isFinished == b.isFinished &&
+      a.currentPage == b.currentPage &&
+      a.totalPages == b.totalPages &&
+      a.chapterIndex == b.chapterIndex &&
+      a.chapterTitle == b.chapterTitle &&
+      a.pageInChapter == b.pageInChapter &&
+      a.totalPagesInChapter == b.totalPagesInChapter;
+}

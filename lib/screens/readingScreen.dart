@@ -11,6 +11,7 @@ import 'package:jellybris/screens/readingScreens/cbrCbzReader.dart';
 import 'package:jellybris/screens/readingScreens/epubReader.dart';
 import 'package:jellybris/screens/readingScreens/pdfReader.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/variables.dart';
 
 class ReadingScreen extends StatefulWidget {
@@ -97,6 +98,17 @@ class _ReadingScreenState extends State<ReadingScreen> {
       );
       return;
     }
+
+    // Pull synced progress before opening the reader so another device's
+    // position can be resumed. Network/plugin errors keep local progress.
+    try {
+      await ReadingSyncController.instance
+          .onBookOpened(itemId: widget.comicId)
+          .timeout(const Duration(seconds: 3));
+    } catch (_) {
+      // Degraded/offline: continue with local Entry progress.
+    }
+    if (!mounted) return;
 
     final ext = _detectExtension(entry);
     logger.i('Opening "${entry.title}" with extension "$ext"');

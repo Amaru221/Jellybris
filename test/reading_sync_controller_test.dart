@@ -1,0 +1,416 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:isar/isar.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/reading_sync_dto.dart';
+import 'package:jellybris/models/reading_sync_local.dart';
+import 'package:jellybris/services/annotation_api.dart';
+import 'package:jellybris/services/reading_sync_api.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/reading_sync_engine.dart';
+import 'package:jellybris/services/reading_sync_repository.dart';
+import 'package:jellybris/services/reading_sync_service.dart';
+
+import 'test_bootstrap.dart';
+
+const _user = '11111111-1111-1111-1111-111111111111';
+const _item = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+
+class _FakeReadingSyncApi extends ReadingSyncApi {
+  _FakeReadingSyncApi()
+      : super(
+          session: const AnnotationApiSession(
+            serverUrl: 'http://fake-jellyfin',
+            accessToken: 'token',
+          ),
+        );
+
+  final Map<String, ReadingProgressDto> progress = {};
+  final Map<String, ClientDataBlobDto> blobs = {};
+  final List<String> calls = [];
+  bool unavailable = false;
+  DateTime now = DateTime.utc(2026, 12, 16, 10, 5);
+
+  void _check(String call) {
+    calls.add(call);
+    if (unavailable) {
+      throw const AnnotationApiException(
+        'plugin missing',
+        kind: AnnotationApiErrorKind.pluginUnavailable,
+        statusCode: 404,
+      );
+    }
+  }
+
+  ReadingProgressWriteResult _putProgress(ReadingProgressDto incoming) {
+    final existing = progress[incoming.itemId];
+    final incomingTime = incoming.lastReadAt ?? now;
+    if (existing != null &&
+        existing.lastReadAt != null &&
+        existing.lastReadAt!.isAfter(incomingTime)) {
+      return ReadingProgressWriteResult(progress: existing, conflict: true);
+    }
+    final saved = incoming.copyWith(
+      userId: _user,
+      updatedAt: now,
+      revision: (existing?.revision ?? 0) + 1,
+      lastReadAt: incomingTime,
+    );
+    progress[incoming.itemId] = saved;
+    return ReadingProgressWriteResult(progress: saved, conflict: false);
+  }
+
+  ClientDataBlobWriteResult _putBlob(ClientDataBlobDto incoming) {
+    final existing = blobs[incoming.itemId];
+    if (existing != null && existing.updatedAt.isAfter(incoming.updatedAt)) {
+      return ClientDataBlobWriteResult(blob: existing, conflict: true);
+    }
+    final saved = incoming.copyWith(
+      userId: _user,
+      serverUpdatedAt: now,
+      revision: (existing?.revision ?? 0) + 1,
+    );
+    blobs[incoming.itemId] = saved;
+    return ClientDataBlobWriteResult(blob: saved, conflict: false);
+  }
+
+  @override
+  Future<ReadingProgressDto?> getProgress(String itemId,
+      {dynamic cancelToken}) async {
+    _check('getProgress:$itemId');
+    return progress[itemId];
+  }
+
+  @override
+  Future<ClientDataBlobDto?> getBlob(String itemId,
+      {dynamic cancelToken}) async {
+    _check('getBlob:$itemId');
+    return blobs[itemId];
+  }
+
+  @override
+  Future<ReadingProgressWriteResult> putProgress(
+    ReadingProgressDto value, {
+    dynamic cancelToken,
+  }) async {
+    _check('putProgress:${value.itemId}');
+    return _putProgress(value);
+  }
+
+  @override
+  Future<ClientDataBlobWriteResult> putBlob(
+    ClientDataBlobDto value, {
+    dynamic cancelToken,
+  }) async {
+    _check('putBlob:${value.itemId}');
+    return _putBlob(value);
+  }
+
+  @override
+  Future<ReadingProgressBatchResponse> putProgressBatch(
+    List<ReadingProgressDto> changes, {
+    dynamic cancelToken,
+  }) async {
+    _check('putProgressBatch:${changes.length}');
+    var applied = 0;
+    var conflicts = 0;
+    final results = <ReadingProgressBatchResult>[];
+    for (final change in changes) {
+      final res = _putProgress(change);
+      if (res.conflict) {
+        conflicts++;
+      } else {
+        applied++;
+      }
+      results.add(ReadingProgressBatchResult(
+        itemId: change.itemId,
+        conflict: res.conflict,
+        progress: res.progress,
+      ));
+    }
+    return ReadingProgressBatchResponse(
+        applied: applied, conflicts: conflicts, results: results);
+  }
+
+  @override
+  Future<ClientDataBlobBatchResponse> putBlobBatch(
+    List<ClientDataBlobDto> changes, {
+    dynamic cancelToken,
+  }) async {
+    _check('putBlobBatch:${changes.length}');
+    var applied = 0;
+    var conflicts = 0;
+    final results = <ClientDataBlobBatchResult>[];
+    for (final change in changes) {
+      final res = _putBlob(change);
+      if (res.conflict) {
+        conflicts++;
+      } else {
+        applied++;
+      }
+      results.add(ClientDataBlobBatchResult(
+        itemId: change.itemId,
+        conflict: res.conflict,
+        blob: res.blob,
+      ));
+    }
+    return ClientDataBlobBatchResponse(
+        applied: applied, conflicts: conflicts, results: results);
+  }
+}
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  late Directory tempDir;
+  late Isar isar;
+  late DateTime now;
+  late ReadingSyncRepository repository;
+  late _FakeReadingSyncApi api;
+  late ReadingSyncRuntime runtime;
+  late StreamController<bool> connectivity;
+
+  setUpAll(() async {
+    await ensureIsarNativeLibrary();
+    tempDir =
+        await Directory.systemTemp.createTemp('jb_reading_sync_controller');
+    isar = await Isar.open(
+      [ReadingProgressLocalSchema, ClientDataBlobLocalSchema, EntrySchema],
+      directory: tempDir.path,
+    );
+  });
+
+  tearDownAll(() async {
+    await isar.close(deleteFromDisk: true);
+    if (await tempDir.exists()) await tempDir.delete(recursive: true);
+  });
+
+  setUp(() async {
+    await isar.writeTxn(() async {
+      await isar.readingProgressLocals.clear();
+      await isar.clientDataBlobLocals.clear();
+      await isar.entrys.clear();
+    });
+    now = DateTime.utc(2026, 12, 16, 12);
+    repository = ReadingSyncRepository(isar, clock: () => now);
+    api = _FakeReadingSyncApi();
+    final engine = ReadingSyncEngine(
+      api: api,
+      repository: repository,
+      clock: () => now,
+    );
+    final service = ReadingSyncService(
+      engine: engine,
+      delay: (_) async {},
+    );
+    runtime = ReadingSyncRuntime(
+      userId: _user,
+      deviceId: 'device-1',
+      service: service,
+      engine: engine,
+      repository: repository,
+    );
+    connectivity = StreamController<bool>.broadcast();
+  });
+
+  tearDown(() async {
+    await connectivity.close();
+  });
+
+  ReadingSyncController createController({bool hasRuntime = true}) =>
+      ReadingSyncController(
+        runtimeFactory: () async => hasRuntime ? runtime : null,
+        onlineStreamFactory: () => connectivity.stream,
+        clock: () => now,
+        localChangeDebounce: Duration.zero,
+      );
+
+  test('onLogin pushes pending progress and blobs to the plugin', () async {
+    await repository.saveLocalProgress(
+      userId: _user,
+      progress: ReadingProgressDto(
+        itemId: _item,
+        percentage: 42,
+        lastReadAt: DateTime.utc(2026, 12, 16, 11),
+        updatedAt: DateTime.utc(2026, 12, 16, 11),
+      ),
+    );
+    await repository.saveLocalBlob(
+      userId: _user,
+      blob: ClientDataBlobDto(
+        itemId: _item,
+        data: <String, dynamic>{'theme': 'sepia'},
+        updatedAt: DateTime.utc(2026, 12, 16, 11),
+        serverUpdatedAt: DateTime.utc(2026, 12, 16, 11),
+      ),
+    );
+    final controller = createController();
+    addTearDown(controller.dispose);
+
+    await controller.onLogin();
+
+    expect(controller.uiState.phase, ReadingSyncPhase.synced);
+    expect(controller.uiState.pendingCount, 0);
+    expect(controller.uiState.lastSyncedAt, isNotNull);
+    expect(controller.syncGeneration, 1);
+    expect(api.calls, containsAll(['putProgressBatch:1', 'putBlobBatch:1']));
+    expect(api.progress[_item]!.percentage, 42);
+    expect(await repository.pendingCount(_user), 0);
+  });
+
+  test('onProgressChanged and onBlobChanged persist locally and sync',
+      () async {
+    final controller = createController();
+    addTearDown(controller.dispose);
+
+    await controller.onProgressChanged(
+      itemId: _item,
+      percentage: 63.5,
+      position: 'epubcfi(/6/8!/4/2/1:0)',
+      currentPage: 12,
+      totalPages: 40,
+      chapterIndex: 2,
+      chapterTitle: 'Chapter 3',
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final localProgress = await repository.getProgress(_user, _item);
+    expect(localProgress!.percentage, 63.5);
+    expect(localProgress.position, 'epubcfi(/6/8!/4/2/1:0)');
+    expect(localProgress.currentPage, 12);
+    expect(localProgress.totalPages, 40);
+    expect(localProgress.chapterTitle, 'Chapter 3');
+    expect(localProgress.deviceId, 'device-1');
+    expect(localProgress.lastReadAt, now);
+    expect(api.progress[_item]!.percentage, 63.5);
+    expect(controller.uiState.phase, ReadingSyncPhase.synced);
+    expect(controller.uiState.pendingCount, 0);
+
+    await controller.onBlobChanged(
+      itemId: _item,
+      data: <String, dynamic>{
+        'theme': 'night',
+        'quotes': [1, 2]
+      },
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+
+    final localBlob = await repository.getBlob(_user, _item);
+    expect((localBlob!.data as Map)['theme'], 'night');
+    expect(api.blobs[_item] != null, isTrue);
+    expect((api.blobs[_item]!.data as Map)['quotes'], [1, 2]);
+    expect(await repository.pendingCount(_user), 0);
+  });
+
+  test('onBookOpened pulls remote progress and applies to Entry', () async {
+    api.progress[_item] = ReadingProgressDto(
+      userId: _user,
+      itemId: _item,
+      percentage: 55,
+      position: 'remote-cfi',
+      currentPage: 11,
+      totalPages: 20,
+      lastReadAt: DateTime.utc(2026, 12, 16, 10),
+      updatedAt: DateTime.utc(2026, 12, 16, 10),
+      revision: 3,
+    );
+    await isar.writeTxn(() => isar.entrys.put(Entry(
+          id: _item,
+          title: 'Book',
+          description: '',
+          imagePath: '',
+          releaseDate: '',
+          path: '',
+          url: '',
+          tags: const [],
+          rating: 0,
+          downloaded: true,
+          folderPath: '',
+          filePath: '',
+        )));
+    final controller = createController();
+    addTearDown(controller.dispose);
+
+    await controller.onBookOpened(itemId: _item);
+
+    expect(controller.activeItemId, _item);
+    expect(controller.uiState.phase, ReadingSyncPhase.synced);
+    final entry = await isar.entrys.where().idEqualTo(_item).findFirst();
+    expect(entry!.progress, 55);
+    expect(entry.epubCfi, 'remote-cfi');
+    expect(entry.pageNum, 11);
+    expect((await repository.getProgress(_user, _item))!.revision, 3);
+  });
+
+  test('missing plugin enters degraded mode and retry recovers', () async {
+    await repository.saveLocalProgress(
+      userId: _user,
+      progress: ReadingProgressDto(
+        itemId: _item,
+        percentage: 20,
+        lastReadAt: now,
+        updatedAt: now,
+      ),
+    );
+    api.unavailable = true;
+    final controller = createController();
+    addTearDown(controller.dispose);
+
+    await controller.onBookOpened(itemId: _item);
+
+    expect(controller.uiState.phase, ReadingSyncPhase.pluginUnavailable);
+    expect(controller.uiState.isDegraded, isTrue);
+    expect(controller.uiState.isPluginUnavailable, isTrue);
+    expect(controller.uiState.errorMessage, contains('plugin Jellybris'));
+    expect(controller.uiState.pendingCount, 1);
+    expect(await repository.pendingProgressCount(_user), 1);
+
+    api.unavailable = false;
+    await controller.retry();
+    expect(controller.uiState.phase, ReadingSyncPhase.synced);
+    expect(controller.uiState.errorMessage, isNull);
+    expect(controller.uiState.pendingCount, 0);
+    expect(api.progress[_item]!.percentage, 20);
+  });
+
+  test('without Jellyfin session hooks degrade safely', () async {
+    final controller = createController(hasRuntime: false);
+    addTearDown(controller.dispose);
+
+    await controller.onLogin();
+    expect(controller.uiState.phase, ReadingSyncPhase.error);
+    expect(controller.uiState.errorMessage, contains('sesión'));
+
+    await controller.onProgressChanged(itemId: _item, percentage: 10);
+    expect(await repository.pendingCount(_user), 0);
+  });
+
+  test('connectivity recovery syncs pending changes when back online',
+      () async {
+    await repository.saveLocalProgress(
+      userId: _user,
+      progress: ReadingProgressDto(
+        itemId: _item,
+        percentage: 33,
+        lastReadAt: now,
+        updatedAt: now,
+      ),
+    );
+    final controller = createController();
+    addTearDown(controller.dispose);
+    await controller.startConnectivityRecovery();
+
+    connectivity.add(false);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(api.calls, isEmpty);
+
+    connectivity.add(true);
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+
+    expect(api.calls, contains('putProgressBatch:1'));
+    expect(controller.uiState.phase, ReadingSyncPhase.synced);
+    expect(controller.uiState.pendingCount, 0);
+    expect(api.progress[_item]!.percentage, 33);
+  });
+}

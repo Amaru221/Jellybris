@@ -9,6 +9,8 @@ import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/services/reading_session_tracker.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
@@ -46,6 +48,8 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   void initState() {
     super.initState();
     _listen();
+    unawaited(
+        ReadingSessionTracker.instance.startSession(itemId: widget.audioBookId));
     _load();
     _saveTimer = Timer.periodic(
       const Duration(seconds: 10),
@@ -127,6 +131,12 @@ class _AudioBookReaderState extends State<AudioBookReader> {
     await isar.writeTxn(() async {
       await isar.entrys.put(entry);
     });
+    unawaited(ReadingSyncController.instance.onProgressChanged(
+      itemId: widget.audioBookId,
+      percentage: entry.progress,
+      position: '${entry.pageNum}',
+      isFinished: entry.progress >= 100,
+    ));
   }
 
   Future<void> _togglePlay() async {
@@ -190,6 +200,7 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   @override
   void dispose() {
     _saveTimer?.cancel();
+    unawaited(ReadingSessionTracker.instance.endSession());
     for (final sub in _subscriptions) {
       sub.cancel();
     }

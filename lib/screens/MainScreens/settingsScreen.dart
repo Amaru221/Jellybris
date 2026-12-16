@@ -15,6 +15,8 @@ import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
+import 'package:jellybris/screens/reading_statistics_screen.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
@@ -204,6 +206,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: const EdgeInsets.all(24),
                   children: [
                     _accountCard(theme),
+                    const SizedBox(height: 16),
+                    _readingSyncCard(theme),
                     const SizedBox(height: 24),
                     _sectionTitle('Appearance', theme),
                     Card(
@@ -629,6 +633,52 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ));
     }
     return items;
+  }
+
+  Widget _readingSyncCard(ThemeData theme) {
+    return AnimatedBuilder(
+      animation: ReadingSyncController.instance,
+      builder: (context, _) {
+        final state = ReadingSyncController.instance.uiState;
+        final String subtitle;
+        if (state.isPluginUnavailable) {
+          subtitle =
+              'Plugin Jellybris no disponible. El progreso se guarda en local.';
+        } else if (state.pendingCount > 0) {
+          subtitle =
+              '${state.pendingCount} cambios pendientes de sincronizar.';
+        } else if (state.phase == ReadingSyncPhase.synced) {
+          subtitle = 'Progreso sincronizado con Jellyfin.';
+        } else {
+          subtitle =
+              'Sincroniza tu progreso entre dispositivos y consulta tus estadísticas de lectura.';
+        }
+        return Card(
+          child: ListTile(
+            key: const Key('readingStatisticsEntry'),
+            leading: Icon(
+              state.isPluginUnavailable
+                  ? Icons.cloud_off_outlined
+                  : Icons.sync_rounded,
+              color: state.isPluginUnavailable
+                  ? Colors.orange.shade800
+                  : theme.colorScheme.primary,
+            ),
+            title: const Text(
+              'Progreso y estadísticas de lectura',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(subtitle),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => const ReadingStatisticsScreen(),
+              ),
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _accountCard(ThemeData theme) {
