@@ -3,6 +3,8 @@
 // mode when the plugin is unavailable, and the user's aggregated stats.
 
 import 'package:flutter/material.dart';
+import 'package:isar/isar.dart';
+import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
@@ -10,11 +12,13 @@ import 'package:jellybris/widgets/reading_sync_status_banner.dart';
 
 class ReadingStatisticsScreen extends StatefulWidget {
   final Future<ReadingStatisticsDto> Function()? statisticsLoader;
+  final Future<Map<String, String>> Function()? bookTitlesLoader;
   final ReadingSyncController? controller;
 
   const ReadingStatisticsScreen({
     super.key,
     this.statisticsLoader,
+    this.bookTitlesLoader,
     this.controller,
   });
 
@@ -23,8 +27,18 @@ class ReadingStatisticsScreen extends StatefulWidget {
       _ReadingStatisticsScreenState();
 }
 
+class _ReadingStatisticsData {
+  final ReadingStatisticsDto stats;
+  final Map<String, String> bookTitles;
+
+  const _ReadingStatisticsData({
+    required this.stats,
+    required this.bookTitles,
+  });
+}
+
 class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
-  late Future<ReadingStatisticsDto> _future;
+  late Future<_ReadingStatisticsData> _future;
 
   ReadingSyncController get _controller =>
       widget.controller ?? ReadingSyncController.instance;
@@ -35,10 +49,29 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
     _future = _createFuture();
   }
 
-  Future<ReadingStatisticsDto> _createFuture() {
+  Future<_ReadingStatisticsData> _createFuture() async {
     final loader =
         widget.statisticsLoader ?? () => _controller.fetchStatistics();
-    return loader();
+    final stats = await loader();
+    Map<String, String> titles = const {};
+    try {
+      final titleLoader = widget.bookTitlesLoader ?? _loadLocalBookTitles;
+      titles = await titleLoader();
+    } catch (_) {
+      titles = const {};
+    }
+    return _ReadingStatisticsData(stats: stats, bookTitles: titles);
+  }
+
+  Future<Map<String, String>> _loadLocalBookTitles() async {
+    final isar = Isar.getInstance();
+    if (isar == null) return const {};
+    final entries = await isar.entrys.where().findAll();
+    return {
+      for (final Entry entry in entries)
+        if (entry.id.isNotEmpty && entry.title.trim().isNotEmpty)
+          entry.id: entry.title.trim(),
+    };
   }
 
   void _load() {
@@ -71,7 +104,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
             padding: const EdgeInsets.all(16),
             children: [
               ReadingSyncStatusBanner(controller: _controller),
-              FutureBuilder<ReadingStatisticsDto>(
+              FutureBuilder<_ReadingStatisticsData>(
                 future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
@@ -83,8 +116,17 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                   if (snapshot.hasError) {
                     return _errorCard(context, theme, snapshot.error);
                   }
-                  final stats = snapshot.data ?? const ReadingStatisticsDto();
-                  return _statsContent(context, theme, stats);
+                  final data = snapshot.data ??
+                      const _ReadingStatisticsData(
+                        stats: ReadingStatisticsDto(),
+                        bookTitles: {},
+                      );
+                  return _statsContent(
+                    context,
+                    theme,
+                    data.stats,
+                    data.bookTitles,
+                  );
                 },
               ),
             ],
@@ -153,6 +195,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
     BuildContext context,
     ThemeData theme,
     ReadingStatisticsDto stats,
+    Map<String, String> bookTitles,
   ) {
     final cards = [
       _StatCard(
@@ -291,24 +334,27 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                         index < stats.timePerBook.length;
                         index++) ...[
                       if (index > 0) const Divider(height: 1),
-                      ListTile(
-                        dense: true,
-                        leading: const Icon(Icons.book_outlined),
-                        title: Text(
-                          stats.timePerBook[index].itemId,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        subtitle: Text(
-                          '${stats.timePerBook[index].sessions} sesiones',
-                        ),
-                        trailing: Text(
-                          formatReadingDuration(
-                            stats.timePerBook[index].readingSeconds,
+                      Builder(builder: (context) {
+                        final book = stats.timePerBook[index];
+                        final title = bookTitles[book.itemId] ??
+                            _fallbackBookTitle(book.itemId);
+                        final sessionsLabel =
+                            book.sessions == 1 ? '1 sesión' : '${book.sessions} sesiones';
+                        return ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.book_outlined),
+                          title: Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
                           ),
-                          style: const TextStyle(fontWeight: FontWeight.w700),
-                        ),
-                      ),
+                          subtitle: Text(sessionsLabel),
+                          trailing: Text(
+                            formatReadingDuration(book.readingSeconds),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        );
+                      }),
                     ],
                   ],
                 ),
@@ -397,6 +443,13 @@ class _StatCard {
     required this.label,
     required this.value,
   });
+}
+
+String _fallbackBookTitle(String itemId) {
+  final trimmed = itemId.trim();
+  if (trimmed.isEmpty) return 'Libro desconocido';
+  final short = trimmed.length > 8 ? trimmed.substring(0, 8) : trimmed;
+  return 'Libro $short';
 }
 
 String formatReadingDuration(num seconds) {

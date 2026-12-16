@@ -46,6 +46,10 @@ void main() {
       home: ReadingStatisticsScreen(
         controller: controller,
         statisticsLoader: () async => _stats(),
+        bookTitlesLoader: () async => {
+          _item: 'La bailarina cuantica',
+          'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb': 'Cuento corto',
+        },
       ),
     ));
     await tester.pumpAndSettle();
@@ -66,9 +70,12 @@ void main() {
     expect(find.text('5 días'), findsOneWidget);
     expect(find.byKey(const Key('readingStatsLast30Days')), findsOneWidget);
     expect(find.byKey(const Key('readingStatsTimePerBook')), findsOneWidget);
-    expect(find.text(_item), findsOneWidget);
+    expect(find.text('La bailarina cuantica'), findsOneWidget);
+    expect(find.text('Cuento corto'), findsOneWidget);
+    expect(find.text(_item), findsNothing);
     expect(find.text('1 h'), findsOneWidget);
     expect(find.text('3 sesiones'), findsOneWidget);
+    expect(find.text('1 sesión'), findsOneWidget);
   });
 
   testWidgets('shows degraded plugin-unavailable state and retries',
