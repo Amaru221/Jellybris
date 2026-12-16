@@ -18,6 +18,7 @@ import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
@@ -154,9 +155,11 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
 
   Future<void> _loadDirection() async {
     final prefs = await SharedPreferences.getInstance();
+    final readerSettings = await ReaderSettingsController.instance
+        .resolveSettingsForBook(prefs, comicId);
     if (!mounted) return;
     setState(() {
-      _direction = (prefs.getString('readingDirection') ?? 'ltr').toLowerCase();
+      _direction = readerSettings.readingDirection.toLowerCase();
     });
   }
 

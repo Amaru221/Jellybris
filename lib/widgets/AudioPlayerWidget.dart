@@ -1,4 +1,4 @@
-﻿// Compact read-along audio player used inside the PDF, EPUB and comic readers.
+// Compact read-along audio player used inside the PDF, EPUB and comic readers.
 
 import 'dart:async';
 
@@ -6,7 +6,10 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/reader_settings.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/variables.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class AudioPlayerWidget extends StatefulWidget {
   final String audioPath;
@@ -52,7 +55,8 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       if (!mounted) return;
       setState(() => _position = position);
     }));
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _savePosition());
+    _timer =
+        Timer.periodic(const Duration(seconds: 10), (_) => _savePosition());
     _prepare(widget.audioPath);
   }
 
@@ -81,6 +85,17 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       _audioId = entry?.id ?? '';
       final savedSeconds = entry?.pageNum ?? 0;
       await _player.setSource(DeviceFileSource(path));
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final settings = _audioId.isEmpty
+            ? ReaderSettings.fromPreferences(prefs)
+            : await ReaderSettingsController.instance
+                .resolveSettingsForBook(prefs, _audioId);
+        _speed = settings.audioPlaybackSpeed;
+        await _player.setPlaybackRate(_speed);
+      } catch (_) {
+        // Keep the default playback speed if settings cannot be read.
+      }
       final duration = await _player.getDuration() ?? Duration.zero;
       var position = Duration(seconds: savedSeconds);
       if (position > duration && duration > Duration.zero) position = duration;
@@ -200,6 +215,14 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                 onSelected: (speed) async {
                   setState(() => _speed = speed);
                   await _player.setPlaybackRate(speed);
+                  try {
+                    final prefs = await SharedPreferences.getInstance();
+                    await prefs.setDouble(audioPlaybackSpeedPreference, speed);
+                    await ReaderSettingsController.instance
+                        .markLocalSettingsChanged(prefs);
+                  } catch (_) {
+                    // The player speed still applies for this session.
+                  }
                 },
                 itemBuilder: (context) => [
                   for (final speed in const [0.75, 1.0, 1.25, 1.5, 1.75, 2.0])

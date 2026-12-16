@@ -1,4 +1,4 @@
-﻿// Audiobook player with resume, ±30 s skipping, playback speed and keyboard
+// Audiobook player with resume, ±30 s skipping, playback speed and keyboard
 // shortcuts (Space = play/pause, ←/→ = seek).
 
 import 'dart:async';
@@ -9,12 +9,15 @@ import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/reader_settings.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
 
 class AudioBookReader extends StatefulWidget {
@@ -48,8 +51,8 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   void initState() {
     super.initState();
     _listen();
-    unawaited(
-        ReadingSessionTracker.instance.startSession(itemId: widget.audioBookId));
+    unawaited(ReadingSessionTracker.instance
+        .startSession(itemId: widget.audioBookId));
     _load();
     _saveTimer = Timer.periodic(
       const Duration(seconds: 10),
@@ -92,6 +95,15 @@ class _AudioBookReaderState extends State<AudioBookReader> {
       final path = entry.filePath;
       if (path.isEmpty) throw 'The audio file path is missing.';
       await _player.setSource(DeviceFileSource(path));
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        final settings = await ReaderSettingsController.instance
+            .resolveSettingsForBook(prefs, widget.audioBookId);
+        _playbackSpeed = settings.audioPlaybackSpeed;
+        await _player.setPlaybackRate(_playbackSpeed);
+      } catch (_) {
+        // Keep the default playback speed if settings cannot be read.
+      }
       final duration = await _player.getDuration() ?? Duration.zero;
       Duration saved = Duration(milliseconds: entry.pageNum);
       if (saved > duration && duration > Duration.zero) saved = duration;
@@ -125,7 +137,8 @@ class _AudioBookReaderState extends State<AudioBookReader> {
     if (entry == null) return;
     entry.pageNum = _position.inMilliseconds;
     if (_duration.inMilliseconds > 0) {
-      entry.progress = (_position.inMilliseconds / _duration.inMilliseconds) * 100;
+      entry.progress =
+          (_position.inMilliseconds / _duration.inMilliseconds) * 100;
     }
     if (finished) entry.progress = 100;
     await isar.writeTxn(() async {
@@ -171,6 +184,13 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   Future<void> _setSpeed(double speed) async {
     setState(() => _playbackSpeed = speed);
     await _player.setPlaybackRate(speed);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(audioPlaybackSpeedPreference, speed);
+      await ReaderSettingsController.instance.markLocalSettingsChanged(prefs);
+    } catch (_) {
+      // The player speed still applies for this session.
+    }
   }
 
   Future<void> _toggleFullscreen() async {
@@ -312,7 +332,8 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                               onChangeEnd: _seekTo,
                             ),
                             Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 8),
+                              padding:
+                                  const EdgeInsets.symmetric(horizontal: 8),
                               child: Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,

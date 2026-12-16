@@ -17,10 +17,12 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/reader_settings.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
@@ -175,13 +177,12 @@ class _EpubReaderState extends State<EpubReader> {
 
       final prefs = await SharedPreferences.getInstance();
       final userId = prefs.getString('UserId') ?? '';
-      final pageLayout =
-          parseEpubPageLayout(prefs.getString(epubPageLayoutPreference));
-      final fontOption =
-          epubFontOptionById(prefs.getString(epubFontPreference));
-      final fontScale = clampEpubFontScale(
-          prefs.getInt(epubFontScalePreference) ?? epubDefaultFontScale);
-      final readerColors = loadEpubReaderColors(prefs);
+      final readerSettings = await ReaderSettingsController.instance
+          .resolveSettingsForBook(prefs, widget.comicId);
+      final pageLayout = parseEpubPageLayout(readerSettings.epubPageLayout);
+      final fontOption = epubFontOptionById(readerSettings.epubFontFamily);
+      final fontScale = clampEpubFontScale(readerSettings.epubFontScale);
+      final readerColors = readerSettings.readerColors;
       final repository = BookAnnotationRepository(isar);
       final annotations = await repository.listForBook(
         itemId: widget.comicId,
@@ -893,6 +894,7 @@ class _EpubReaderState extends State<EpubReader> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
           epubPageLayoutPreference, epubPageLayoutValue(next));
+      await ReaderSettingsController.instance.markLocalSettingsChanged(prefs);
     } catch (e) {
       logger.w('Could not persist EPUB page layout: $e');
     }
@@ -906,6 +908,7 @@ class _EpubReaderState extends State<EpubReader> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(epubFontPreference, option.id);
+      await ReaderSettingsController.instance.markLocalSettingsChanged(prefs);
     } catch (e) {
       logger.w('Could not persist EPUB font: $e');
     }
@@ -919,6 +922,7 @@ class _EpubReaderState extends State<EpubReader> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setInt(epubFontScalePreference, next);
+      await ReaderSettingsController.instance.markLocalSettingsChanged(prefs);
     } catch (e) {
       logger.w('Could not persist EPUB font scale: $e');
     }
@@ -931,6 +935,7 @@ class _EpubReaderState extends State<EpubReader> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await saveEpubReaderColors(prefs, colors);
+      await ReaderSettingsController.instance.markLocalSettingsChanged(prefs);
     } catch (e) {
       logger.w('Could not persist EPUB colors: $e');
     }

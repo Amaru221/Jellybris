@@ -9,6 +9,7 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/sync_diagnostics_service.dart';
@@ -134,6 +135,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
         await Future.wait([
           _annotationController.syncNow(),
           _readingController.syncNow(),
+          ReaderSettingsController.instance.syncNow(),
         ]);
       }
     } catch (_) {

@@ -18,6 +18,7 @@ import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
@@ -143,7 +144,9 @@ class _PdfReaderState extends State<PdfReader> {
   Future<void> _init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      _direction = (prefs.getString('readingDirection') ?? 'ltr').toLowerCase();
+      final readerSettings = await ReaderSettingsController.instance
+          .resolveSettingsForBook(prefs, widget.comicId);
+      _direction = readerSettings.readingDirection.toLowerCase();
       _userId = prefs.getString('UserId') ?? '';
       if (_isVertical) {
         _layoutStrategy = const SequentialPagesLayout(fitMode: PdfFitMode.fit);

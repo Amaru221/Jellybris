@@ -9,6 +9,7 @@ import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/variables.dart';
 
@@ -78,6 +79,7 @@ class _LoginScreenState extends State<LoginScreen> {
     if (value == 'true') {
       unawaited(AnnotationSyncController.instance.onLogin());
       unawaited(ReadingSyncController.instance.onLogin());
+      unawaited(ReaderSettingsController.instance.onLogin());
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (context) => HomeScreen()),
         (route) => false,
@@ -164,7 +166,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   labelText: loc?.pageLoginPassword ?? 'Password',
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    tooltip: _passwordVisible ? 'Hide password' : 'Show password',
+                    tooltip:
+                        _passwordVisible ? 'Hide password' : 'Show password',
                     icon: Icon(_passwordVisible
                         ? Icons.visibility
                         : Icons.visibility_off),

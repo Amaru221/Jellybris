@@ -19,6 +19,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
@@ -140,8 +141,10 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
       try {
         final prefs = await SharedPreferences.getInstance();
         userId = prefs.getString('UserId') ?? '';
-        fontOption = epubFontOptionById(prefs.getString(epubFontPreference));
-        readerColors = loadEpubReaderColors(prefs);
+        final readerSettings = await ReaderSettingsController.instance
+            .resolveSettingsForBook(prefs, widget.comicId);
+        fontOption = epubFontOptionById(readerSettings.epubFontFamily);
+        readerColors = readerSettings.readerColors;
       } catch (e) {
         logger.w('Could not read preferences in legacy EPUB reader: $e');
       }
@@ -239,6 +242,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(epubFontPreference, option.id);
+      await ReaderSettingsController.instance.markLocalSettingsChanged(prefs);
     } catch (e) {
       logger.w('Could not persist EPUB font: $e');
     }
@@ -249,6 +253,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await saveEpubReaderColors(prefs, colors);
+      await ReaderSettingsController.instance.markLocalSettingsChanged(prefs);
     } catch (e) {
       logger.w('Could not persist EPUB colors: $e');
     }

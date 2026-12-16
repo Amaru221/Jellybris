@@ -21,6 +21,7 @@ import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/screens/annotations_search_screen.dart';
 import 'package:jellybris/screens/reading_statistics_screen.dart';
 import 'package:jellybris/screens/sync_diagnostics_screen.dart';
+import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -227,6 +228,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 12),
                     _syncDiagnosticsCard(theme),
                     const SizedBox(height: 12),
+                    _readerSettingsSyncCard(theme),
+                    const SizedBox(height: 12),
                     _annotationConflictsCard(theme),
                     const SizedBox(height: 12),
                     _annotationSearchCard(theme),
@@ -306,6 +309,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                 if (value == null) return;
                                 prefs!.setString('readingDirection', value);
                                 setState(() {});
+                                unawaited(ReaderSettingsController.instance
+                                    .markLocalSettingsChanged(prefs));
                               },
                             ),
                           ),
@@ -862,6 +867,101 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _readerSettingsSyncCard(ThemeData theme) {
+    return AnimatedBuilder(
+      animation: ReaderSettingsController.instance,
+      builder: (context, _) {
+        final controller = ReaderSettingsController.instance;
+        final state = controller.uiState;
+        final compact = MediaQuery.sizeOf(context).width < 420;
+        String subtitle;
+        if (state.isPluginUnavailable) {
+          subtitle =
+              'Plugin no disponible. Los ajustes del lector se guardan en local.';
+        } else if (state.phase == ReaderSettingsSyncPhase.synced) {
+          subtitle =
+              'Fuente, colores, vista, dirección y velocidad sincronizados.';
+        } else if (state.errorMessage != null) {
+          subtitle = state.errorMessage!;
+        } else {
+          subtitle =
+              'Sincroniza fuente y tamaño, colores, vista de página, dirección de lectura y velocidad de audio.';
+        }
+        return Card(
+          key: const Key('readerSettingsSyncCard'),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Icon(
+                      state.isPluginUnavailable
+                          ? Icons.cloud_off_outlined
+                          : Icons.tune_rounded,
+                      color: state.isPluginUnavailable
+                          ? Colors.orange.shade800
+                          : theme.colorScheme.primary,
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Ajustes del lector',
+                            softWrap: true,
+                            style: TextStyle(
+                              fontSize: compact ? 14 : 15,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            softWrap: true,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                              fontSize: compact ? 12 : null,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: OutlinedButton.icon(
+                    key: const Key('readerSettingsSyncNow'),
+                    onPressed: state.isSyncing
+                        ? null
+                        : () => unawaited(controller.syncNow()),
+                    icon: state.isSyncing
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.sync_rounded, size: 18),
+                    label: Text(
+                      state.isSyncing
+                          ? 'Sincronizando…'
+                          : 'Sincronizar ajustes',
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
