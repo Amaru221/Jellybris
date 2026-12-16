@@ -7,6 +7,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
 import 'package:path/path.dart' as p;
@@ -79,7 +80,7 @@ void main() {
     final epubFile = File(p.join(tempDir.path, 'format.epub'));
     await epubFile.writeAsBytes(_buildTestEpub(imageBytes), flush: true);
 
-    isar = await Isar.open([EntrySchema], directory: tempDir.path);
+    isar = await Isar.open([EntrySchema, BookAnnotationSchema], directory: tempDir.path);
     final entry = Entry(
       id: 'format-test',
       title: 'Format Test',

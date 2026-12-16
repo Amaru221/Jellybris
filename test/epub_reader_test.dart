@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/readingScreens/legacyEpubReader.dart';
 import 'package:path/path.dart' as p;
@@ -19,7 +20,7 @@ void main() {
   setUpAll(() async {
     await ensureIsarNativeLibrary();
     tempDir = await Directory.systemTemp.createTemp('jb_epub_test');
-    isar = await Isar.open([EntrySchema], directory: tempDir.path);
+    isar = await Isar.open([EntrySchema, BookAnnotationSchema], directory: tempDir.path);
     final epub = File(p.join('test', 'fixtures', 'sample.epub'));
     final entry = Entry(
       id: 'epub-test',
