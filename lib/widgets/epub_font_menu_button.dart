@@ -6,11 +6,13 @@ import 'package:jellybris/utils/epub_font_options.dart';
 class EpubFontMenuButton extends StatelessWidget {
   final EpubFontOption selected;
   final ValueChanged<EpubFontOption> onSelected;
+  final bool compact;
 
   const EpubFontMenuButton({
     super.key,
     required this.selected,
     required this.onSelected,
+    this.compact = false,
   });
 
   @override
@@ -19,6 +21,8 @@ class EpubFontMenuButton extends StatelessWidget {
       key: const Key('epubFontMenuButton'),
       tooltip: 'Fuente',
       icon: const Icon(Icons.text_fields),
+      padding: compact ? EdgeInsets.zero : const EdgeInsets.all(8),
+      iconSize: compact ? 22 : 24,
       initialValue: selected.id,
       onSelected: (id) => onSelected(epubFontOptionById(id)),
       itemBuilder: (context) => [

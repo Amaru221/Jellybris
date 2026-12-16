@@ -30,7 +30,18 @@ class EpubFontOption {
 }
 
 const String epubFontPreference = 'epubFontFamily';
+const String epubFontScalePreference = 'epubFontScale';
 const String epubDefaultFontId = 'book';
+const int epubDefaultFontScale = 100;
+const int epubMinFontScale = 70;
+const int epubMaxFontScale = 200;
+const int epubFontScaleStep = 10;
+
+int clampEpubFontScale(int value) =>
+    value.clamp(epubMinFontScale, epubMaxFontScale).toInt();
+
+int nextEpubFontScale(int current, int delta) =>
+    clampEpubFontScale(current + delta);
 
 const List<EpubFontOption> epubFontOptions = [
   EpubFontOption(

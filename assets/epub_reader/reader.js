@@ -16,6 +16,7 @@
   var tocList = [];
   var annotationCfi = new Map();
   var fontStack = '';
+  var fontScale = 100;
   var appTheme = 'light';
   var readingBackground = null;
   var readingTextColor = null;
@@ -237,6 +238,45 @@
     });
   }
 
+  function applyFontScaleToDocument(doc) {
+    if (!doc) return;
+    var existing = doc.querySelector('style[data-jellybris="size"]');
+    if (!fontScale || fontScale === 100) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (!existing) {
+      existing = doc.createElement('style');
+      existing.setAttribute('data-jellybris', 'size');
+      (doc.head || doc.documentElement).appendChild(existing);
+    }
+    existing.textContent =
+      'html { font-size: ' + fontScale + '% !important; }';
+  }
+
+  function applyFontScaleToAllContents() {
+    if (!rendition) return;
+    rendition.getContents().forEach(function (contents) {
+      applyFontScaleToDocument(contents.document);
+    });
+  }
+
+  function setFontScale(scale) {
+    var value = Number(scale);
+    if (!isFinite(value) || value <= 0) value = 100;
+    fontScale = Math.max(50, Math.min(250, value));
+    applyFontScaleToAllContents();
+    if (!rendition) return;
+    try {
+      var viewer = document.getElementById('viewer');
+      if (viewer && viewer.clientWidth > 0 && viewer.clientHeight > 0) {
+        rendition.resize(viewer.clientWidth, viewer.clientHeight);
+      }
+    } catch (e) {
+      call('onError', { message: 'No se pudo cambiar el tamaño de texto: ' + e });
+    }
+  }
+
   function isDarkArgb(value) {
     var n = Number(value) >>> 0;
     var r = (n >> 16) & 255;
@@ -377,14 +417,68 @@
     applyReadingColorsToAllContents();
   }
 
+  function attachSwipePaging(doc, win) {
+    if (!doc || doc.__jellybrisSwipeAttached) return;
+    doc.__jellybrisSwipeAttached = true;
+    var startX = 0;
+    var startY = 0;
+    var startTime = 0;
+    var tracking = false;
+
+    doc.addEventListener('touchstart', function (event) {
+      if (!event.touches || event.touches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      var touch = event.touches[0];
+      startX = touch.clientX;
+      startY = touch.clientY;
+      startTime = Date.now();
+      tracking = true;
+    }, { passive: true });
+
+    doc.addEventListener('touchcancel', function () {
+      tracking = false;
+    }, { passive: true });
+
+    doc.addEventListener('touchend', function (event) {
+      if (!tracking || !event.changedTouches || event.changedTouches.length !== 1) {
+        tracking = false;
+        return;
+      }
+      tracking = false;
+      var touch = event.changedTouches[0];
+      var dx = touch.clientX - startX;
+      var dy = touch.clientY - startY;
+      var duration = Date.now() - startTime;
+      if (duration > 800) return;
+      if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.25) return;
+      try {
+        var selection = win && win.getSelection ? win.getSelection() : null;
+        if (selection && !selection.isCollapsed && selection.toString().trim().length > 0) {
+          return;
+        }
+      } catch (e) {
+        console.warn('Swipe selection check error: ' + e);
+      }
+      if (dx < 0) {
+        next();
+      } else {
+        prev();
+      }
+    }, { passive: true });
+  }
+
   function setupContentHooks() {
     rendition.hooks.content.register(function (contents) {
       var doc = contents.document;
       protectDashesInDocument(doc);
       installBaseStyles(doc);
       applyUserFontToDocument(doc);
+      applyFontScaleToDocument(doc);
       applyReadingColorsToDocument(doc);
       centerStandaloneImages(doc);
+      attachSwipePaging(doc, contents.window);
       doc.addEventListener('copy', function (event) {
         try {
           var selection = contents.window.getSelection();
@@ -439,7 +533,18 @@
       if (!location || !location.start) return;
       var cfi = location.start.cfi || '';
       if (!cfi) return;
-      var pct = typeof location.start.percentage === 'number' ? location.start.percentage : 0;
+      var pct = typeof location.start.percentage === 'number'
+        ? location.start.percentage
+        : 0;
+      if ((!pct || pct <= 0) && book && book.locations &&
+          book.locations.length && book.locations.length() > 0) {
+        try {
+          var computed = book.locations.percentageFromCfi(cfi);
+          if (typeof computed === 'number' && isFinite(computed)) pct = computed;
+        } catch (e) {
+          console.warn('Could not compute EPUB percentage: ' + e);
+        }
+      }
       call('onRelocated', {
         cfi: cfi,
         percentage: pct,
@@ -576,9 +681,16 @@
       var doublePage = !!payload.doublePage;
       document.body.classList.toggle('jb-spread-double', doublePage);
       fontStack = payload.fontFamily ? String(payload.fontFamily) : '';
+      fontScale = payload.fontScale ? Number(payload.fontScale) : 100;
+      if (!isFinite(fontScale) || fontScale <= 0) fontScale = 100;
 
       book = ePub();
       await book.open(payload.epubBase64, 'base64');
+      try {
+        await book.locations.generate(1600);
+      } catch (e) {
+        console.warn('Could not generate EPUB locations: ' + e);
+      }
 
       rendition = book.renderTo('viewer', {
         width: '100%',
@@ -613,6 +725,7 @@
       }
       applyTheme(payload.theme || 'light');
       applyReadingColorsToAllContents();
+      applyFontScaleToAllContents();
       call('onReady', {});
     } catch (e) {
       var loading = document.getElementById('loading');
@@ -631,10 +744,12 @@
     setTheme: applyTheme,
     setDoublePage: setDoublePage,
     setFontFamily: setFontFamily,
+    setFontScale: setFontScale,
     setReadingColors: setReadingColors
   };
 
   window.addEventListener('keydown', onKeyDown);
+  attachSwipePaging(document, window);
   if (document.readyState === 'complete' || document.readyState === 'interactive') {
     openReader();
   } else {

@@ -5,11 +5,13 @@ import 'package:jellybris/utils/epub_reader_colors.dart';
 class EpubColorsButton extends StatelessWidget {
   final EpubReaderColors current;
   final ValueChanged<EpubReaderColors> onSelected;
+  final bool compact;
 
   const EpubColorsButton({
     super.key,
     required this.current,
     required this.onSelected,
+    this.compact = false,
   });
 
   @override
@@ -18,6 +20,11 @@ class EpubColorsButton extends StatelessWidget {
       key: const Key('epubColorsButton'),
       tooltip: 'Colores de lectura',
       icon: const Icon(Icons.palette_outlined),
+      iconSize: compact ? 22 : null,
+      padding: compact ? EdgeInsets.zero : null,
+      constraints: compact
+          ? const BoxConstraints(minWidth: 40, minHeight: 44)
+          : null,
       onPressed: () async {
         final result = await showEpubReaderColorsDialog(
           context,

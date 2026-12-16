@@ -773,11 +773,6 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
               onPressed: _toggleAnnotationsPanel,
             ),
             IconButton(
-              tooltip: 'Atajos de teclado (?)',
-              icon: const Icon(Icons.keyboard_outlined),
-              onPressed: _showShortcutsHelp,
-            ),
-            IconButton(
               tooltip: 'Table of contents',
               icon: const Icon(Icons.toc_rounded),
               onPressed: () => _scaffoldKey.currentState?.openDrawer(),

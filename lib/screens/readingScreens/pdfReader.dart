@@ -1427,11 +1427,6 @@ class _PdfReaderState extends State<PdfReader> {
                 onPressed: _toggleFullscreen,
               ),
             IconButton(
-              tooltip: 'Atajos de teclado (?)',
-              icon: const Icon(Icons.keyboard_outlined),
-              onPressed: _showShortcutsHelp,
-            ),
-            IconButton(
               tooltip: 'Read-along audio',
               icon: Icon(
                   _audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),

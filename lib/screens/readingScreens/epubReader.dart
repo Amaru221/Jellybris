@@ -74,6 +74,7 @@ class _EpubReaderState extends State<EpubReader> {
   bool _showAnnotationsPanel = false;
   EpubPageLayout _pageLayout = EpubPageLayout.single;
   EpubFontOption _fontOption = epubFontOptions.first;
+  int _fontScale = epubDefaultFontScale;
   EpubReaderColors _readerColors = const EpubReaderColors.followApp();
   String? _lastJumpedAnnotationId;
   Entry? _entry;
@@ -167,6 +168,8 @@ class _EpubReaderState extends State<EpubReader> {
           prefs.getString(epubPageLayoutPreference));
       final fontOption =
           epubFontOptionById(prefs.getString(epubFontPreference));
+      final fontScale = clampEpubFontScale(
+          prefs.getInt(epubFontScalePreference) ?? epubDefaultFontScale);
       final readerColors = loadEpubReaderColors(prefs);
       final repository = BookAnnotationRepository(isar);
       final annotations = await repository.listForBook(
@@ -184,6 +187,7 @@ class _EpubReaderState extends State<EpubReader> {
         _userId = userId;
         _pageLayout = pageLayout;
         _fontOption = fontOption;
+        _fontScale = fontScale;
         _readerColors = readerColors;
         _annotations = annotations;
         _epubBase64 = base64;
@@ -231,6 +235,7 @@ class _EpubReaderState extends State<EpubReader> {
       'theme': dark ? 'dark' : 'light',
       'doublePage': _pageLayout == EpubPageLayout.doublePage,
       'fontFamily': _fontOption.cssStack,
+      'fontScale': _fontScale,
       'backgroundColor': _readerColors.background,
       'textColor': _readerColors.foreground,
       'annotations': _annotations
@@ -894,6 +899,19 @@ class _EpubReaderState extends State<EpubReader> {
     }
   }
 
+  Future<void> _changeFontScale(int delta) async {
+    final next = nextEpubFontScale(_fontScale, delta);
+    if (next == _fontScale) return;
+    setState(() => _fontScale = next);
+    unawaited(_callJs('window.JellybrisReader.setFontScale($next);'));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setInt(epubFontScalePreference, next);
+    } catch (e) {
+      logger.w('Could not persist EPUB font scale: $e');
+    }
+  }
+
   Future<void> _setReaderColors(EpubReaderColors colors) async {
     setState(() => _readerColors = colors);
     unawaited(_callJs(
@@ -974,6 +992,10 @@ class _EpubReaderState extends State<EpubReader> {
     }
 
     final loc = AppLocalizations.of(context);
+    final compactLayout = useEpubBottomNavigation(
+      isDesktop: isDesktopPlatform,
+      width: MediaQuery.sizeOf(context).width,
+    );
     return Focus(
       autofocus: true,
       onKeyEvent: _handleKey,
@@ -995,55 +1017,172 @@ class _EpubReaderState extends State<EpubReader> {
               icon: const Icon(Icons.toc_rounded),
               onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
             ),
-            if (isDesktopPlatform)
-              IconButton(
-                tooltip: 'Pantalla completa (F11)',
-                icon: const Icon(Icons.fullscreen),
-                onPressed: _toggleFullscreen,
+            if (!compactLayout) ...[
+              if (isDesktopPlatform)
+                IconButton(
+                  tooltip: 'Pantalla completa (F11)',
+                  icon: const Icon(Icons.fullscreen),
+                  onPressed: _toggleFullscreen,
+                ),
+              if (isDesktopPlatform)
+                IconButton(
+                  key: const Key('epubPageLayoutButton'),
+                  tooltip: _pageLayout == EpubPageLayout.doublePage
+                      ? 'Vista de una página'
+                      : 'Vista de doble página',
+                  icon: Icon(_pageLayout == EpubPageLayout.doublePage
+                      ? Icons.crop_portrait
+                      : Icons.import_contacts),
+                  onPressed: _togglePageLayout,
+                ),
+              EpubFontMenuButton(
+                selected: _fontOption,
+                onSelected: (option) => unawaited(_setFontOption(option)),
               ),
-            if (isDesktopPlatform)
               IconButton(
-                key: const Key('epubPageLayoutButton'),
-                tooltip: _pageLayout == EpubPageLayout.doublePage
-                    ? 'Vista de una p?gina'
-                    : 'Vista de doble p?gina',
-                icon: Icon(_pageLayout == EpubPageLayout.doublePage
-                    ? Icons.crop_portrait
-                    : Icons.import_contacts),
-                onPressed: _togglePageLayout,
+                key: const Key('epubFontDecreaseButton'),
+                tooltip: 'Reducir tamaño de texto (${_fontScale}%)',
+                icon: const Icon(Icons.text_decrease),
+                onPressed: _fontScale > epubMinFontScale
+                    ? () => unawaited(_changeFontScale(-epubFontScaleStep))
+                    : null,
               ),
-            EpubFontMenuButton(
-              selected: _fontOption,
-              onSelected: (option) => unawaited(_setFontOption(option)),
-            ),
-            EpubColorsButton(
-              current: _readerColors,
-              onSelected: (colors) => unawaited(_setReaderColors(colors)),
-            ),
-            IconButton(
-              tooltip: 'Anotaciones (${_annotations.length})',
-              icon: const Icon(Icons.bookmarks_outlined),
-              color: _showAnnotationsPanel &&
-                      isWideAnnotationsLayout(context)
-                  ? Theme.of(context).colorScheme.primary
-                  : null,
-              onPressed: _toggleAnnotationsPanel,
-            ),
-            IconButton(
-              tooltip: 'Atajos de teclado (?)',
-              icon: const Icon(Icons.keyboard_outlined),
-              onPressed: _showShortcutsHelp,
-            ),
-            IconButton(
-              tooltip: 'Audio de acompañamiento',
-              icon: Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
-              onPressed: _onAudioPickerPressed,
-            ),
-            const SizedBox(width: 6),
+              IconButton(
+                key: const Key('epubFontIncreaseButton'),
+                tooltip: 'Aumentar tamaño de texto (${_fontScale}%)',
+                icon: const Icon(Icons.text_increase),
+                onPressed: _fontScale < epubMaxFontScale
+                    ? () => unawaited(_changeFontScale(epubFontScaleStep))
+                    : null,
+              ),
+              EpubColorsButton(
+                current: _readerColors,
+                onSelected: (colors) => unawaited(_setReaderColors(colors)),
+              ),
+              IconButton(
+                tooltip: 'Anotaciones (${_annotations.length})',
+                icon: const Icon(Icons.bookmarks_outlined),
+                color: _showAnnotationsPanel &&
+                        isWideAnnotationsLayout(context)
+                    ? Theme.of(context).colorScheme.primary
+                    : null,
+                onPressed: _toggleAnnotationsPanel,
+              ),
+              IconButton(
+                tooltip: 'Audio de acompañamiento',
+                icon: Icon(
+                    _audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
+                onPressed: _onAudioPickerPressed,
+              ),
+              const SizedBox(width: 6),
+            ],
           ],
         ),
         endDrawer: _buildTocDrawer(context),
+        bottomNavigationBar:
+            compactLayout ? _buildMobileBottomBar(context) : null,
         body: _buildBody(context, loc),
+      ),
+    );
+  }
+
+  Widget _buildMobileBottomBar(BuildContext context) {
+    final theme = Theme.of(context);
+    Widget compactIcon({
+      Key? key,
+      required String tooltip,
+      required IconData icon,
+      Color? color,
+      required VoidCallback? onPressed,
+    }) {
+      return IconButton(
+        key: key,
+        tooltip: tooltip,
+        icon: Icon(icon),
+        color: color,
+        iconSize: 22,
+        padding: EdgeInsets.zero,
+        visualDensity: VisualDensity.compact,
+        constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+        onPressed: onPressed,
+      );
+    }
+
+    Widget item(Widget child) => Expanded(child: Center(child: child));
+
+    return Material(
+      color: theme.colorScheme.surface,
+      elevation: 8,
+      child: SafeArea(
+        top: false,
+        child: SizedBox(
+          height: 52,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 620),
+              child: Row(
+                children: [
+                  item(compactIcon(
+                    key: const Key('epubFontDecreaseButton'),
+                    tooltip: 'Reducir tamaño de texto (${_fontScale}%)',
+                    icon: Icons.text_decrease,
+                    onPressed: _fontScale > epubMinFontScale
+                        ? () => unawaited(_changeFontScale(-epubFontScaleStep))
+                        : null,
+                  )),
+                  item(compactIcon(
+                    key: const Key('epubFontIncreaseButton'),
+                    tooltip: 'Aumentar tamaño de texto (${_fontScale}%)',
+                    icon: Icons.text_increase,
+                    onPressed: _fontScale < epubMaxFontScale
+                        ? () => unawaited(_changeFontScale(epubFontScaleStep))
+                        : null,
+                  )),
+                  item(compactIcon(
+                    key: const Key('epubPreviousPageButton'),
+                    tooltip: 'Página anterior',
+                    icon: Icons.chevron_left,
+                    onPressed: () =>
+                        unawaited(_callJs('window.JellybrisReader.prev();')),
+                  )),
+                  item(compactIcon(
+                    key: const Key('epubNextPageButton'),
+                    tooltip: 'Página siguiente',
+                    icon: Icons.chevron_right,
+                    onPressed: () =>
+                        unawaited(_callJs('window.JellybrisReader.next();')),
+                  )),
+                  item(EpubFontMenuButton(
+                    compact: true,
+                    selected: _fontOption,
+                    onSelected: (option) => unawaited(_setFontOption(option)),
+                  )),
+                  item(EpubColorsButton(
+                    compact: true,
+                    current: _readerColors,
+                    onSelected: (colors) => unawaited(_setReaderColors(colors)),
+                  )),
+                  item(compactIcon(
+                    tooltip: 'Anotaciones (${_annotations.length})',
+                    icon: Icons.bookmarks_outlined,
+                    color: _showAnnotationsPanel &&
+                            isWideAnnotationsLayout(context)
+                        ? theme.colorScheme.primary
+                        : null,
+                    onPressed: _toggleAnnotationsPanel,
+                  )),
+                  item(compactIcon(
+                    tooltip: 'Audio de acompañamiento',
+                    icon: _audioPath.isEmpty
+                        ? Icons.audiotrack
+                        : Icons.queue_music,
+                    onPressed: _onAudioPickerPressed,
+                  )),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -1139,8 +1278,6 @@ class _EpubReaderState extends State<EpubReader> {
               supportZoom: false,
               verticalScrollBarEnabled: false,
               horizontalScrollBarEnabled: false,
-              disableVerticalScroll: true,
-              disableHorizontalScroll: true,
             ),
             onWebViewCreated: (controller) {
               _webViewController = controller;
