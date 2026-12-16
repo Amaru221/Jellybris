@@ -16,6 +16,9 @@
   var tocList = [];
   var annotationCfi = new Map();
   var fontStack = '';
+  var appTheme = 'light';
+  var readingBackground = null;
+  var readingTextColor = null;
 
   // UAX #14 lets em dashes break on both sides (class B). Spanish dialogue
   // uses "—" as a quotation dash, so engines may leave the dash at the end of
@@ -234,6 +237,72 @@
     });
   }
 
+  function isDarkArgb(value) {
+    var n = Number(value) >>> 0;
+    var r = (n >> 16) & 255;
+    var g = (n >> 8) & 255;
+    var b = n & 255;
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.5;
+  }
+
+  function applyReadingColorsToDocument(doc) {
+    if (!doc) return;
+    var existing = doc.querySelector('style[data-jellybris="colors"]');
+    var custom = readingBackground !== null && readingTextColor !== null;
+    if (!custom) {
+      if (existing && existing.parentNode) existing.parentNode.removeChild(existing);
+      return;
+    }
+    if (!existing) {
+      existing = doc.createElement('style');
+      existing.setAttribute('data-jellybris', 'colors');
+      (doc.head || doc.documentElement).appendChild(existing);
+    }
+    var background = argbToHex(readingBackground);
+    var foreground = argbToHex(readingTextColor);
+    var link = isDarkArgb(readingBackground) ? '#7cc4ff' : '#0b5cad';
+    existing.textContent =
+      'html, body { background-color: ' + background + ' !important; color: ' + foreground + ' !important; }\n' +
+      'html body *:not(code):not(pre):not(kbd):not(samp) { color: ' + foreground + ' !important; }\n' +
+      'html body a, html body a * { color: ' + link + ' !important; text-decoration-color: ' + link + ' !important; }';
+  }
+
+  function updateOuterReadingColors() {
+    var dark = readingBackground !== null && readingTextColor !== null
+      ? isDarkArgb(readingBackground)
+      : appTheme === 'dark';
+    document.body.classList.toggle('dark', dark);
+    if (readingBackground !== null && readingTextColor !== null) {
+      var background = argbToHex(readingBackground);
+      var foreground = argbToHex(readingTextColor);
+      document.documentElement.style.setProperty('background-color', background, 'important');
+      document.body.style.setProperty('background-color', background, 'important');
+      document.body.style.setProperty('color', foreground, 'important');
+    } else {
+      document.documentElement.style.removeProperty('background-color');
+      document.body.style.removeProperty('background-color');
+      document.body.style.removeProperty('color');
+    }
+  }
+
+  function applyReadingColorsToAllContents() {
+    if (!rendition) return;
+    rendition.getContents().forEach(function (contents) {
+      applyReadingColorsToDocument(contents.document);
+    });
+  }
+
+  function setReadingColors(background, textColor) {
+    readingBackground = background === null || background === undefined
+      ? null
+      : Number(background) >>> 0;
+    readingTextColor = textColor === null || textColor === undefined
+      ? null
+      : Number(textColor) >>> 0;
+    updateOuterReadingColors();
+    applyReadingColorsToAllContents();
+  }
+
   function hasBridge() {
     return !!(window.flutter_inappwebview && window.flutter_inappwebview.callHandler);
   }
@@ -294,9 +363,10 @@
   }
 
   function applyTheme(theme) {
-    var dark = theme === 'dark';
-    document.body.classList.toggle('dark', dark);
+    appTheme = theme === 'dark' ? 'dark' : 'light';
+    updateOuterReadingColors();
     if (!rendition) return;
+    var dark = appTheme === 'dark';
     try {
       rendition.themes.override('color', dark ? '#e8e8e8' : '#1a1a1a');
       rendition.themes.override('background', dark ? '#12141a' : '#ffffff');
@@ -304,6 +374,7 @@
     } catch (e) {
       console.warn('Theme error: ' + e);
     }
+    applyReadingColorsToAllContents();
   }
 
   function setupContentHooks() {
@@ -312,6 +383,7 @@
       protectDashesInDocument(doc);
       installBaseStyles(doc);
       applyUserFontToDocument(doc);
+      applyReadingColorsToDocument(doc);
       centerStandaloneImages(doc);
       doc.addEventListener('copy', function (event) {
         try {
@@ -490,7 +562,16 @@
       }
 
       document.getElementById('loading').style.display = 'none';
-      applyTheme(payload.theme || 'light');
+      appTheme = payload.theme === 'dark' ? 'dark' : 'light';
+      readingBackground = payload.backgroundColor === null ||
+          payload.backgroundColor === undefined
+        ? null
+        : Number(payload.backgroundColor) >>> 0;
+      readingTextColor = payload.textColor === null ||
+          payload.textColor === undefined
+        ? null
+        : Number(payload.textColor) >>> 0;
+      applyTheme(appTheme);
 
       var doublePage = !!payload.doublePage;
       document.body.classList.toggle('jb-spread-double', doublePage);
@@ -531,6 +612,7 @@
         await rendition.display();
       }
       applyTheme(payload.theme || 'light');
+      applyReadingColorsToAllContents();
       call('onReady', {});
     } catch (e) {
       var loading = document.getElementById('loading');
@@ -548,7 +630,8 @@
     clearSelection: clearSelection,
     setTheme: applyTheme,
     setDoublePage: setDoublePage,
-    setFontFamily: setFontFamily
+    setFontFamily: setFontFamily,
+    setReadingColors: setReadingColors
   };
 
   window.addEventListener('keydown', onKeyDown);

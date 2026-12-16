@@ -24,6 +24,7 @@ import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
 import 'package:jellybris/utils/epub_page_layout.dart';
+import 'package:jellybris/utils/epub_reader_colors.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
@@ -31,6 +32,7 @@ import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/epub_font_menu_button.dart';
+import 'package:jellybris/widgets/epub_reading_colors_dialog.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -71,6 +73,7 @@ class _EpubReaderState extends State<EpubReader> {
   bool _showAnnotationsPanel = false;
   EpubPageLayout _pageLayout = EpubPageLayout.single;
   EpubFontOption _fontOption = epubFontOptions.first;
+  EpubReaderColors _readerColors = const EpubReaderColors.followApp();
   String? _lastJumpedAnnotationId;
   Entry? _entry;
   BookAnnotationRepository? _repository;
@@ -163,6 +166,7 @@ class _EpubReaderState extends State<EpubReader> {
           prefs.getString(epubPageLayoutPreference));
       final fontOption =
           epubFontOptionById(prefs.getString(epubFontPreference));
+      final readerColors = loadEpubReaderColors(prefs);
       final repository = BookAnnotationRepository(isar);
       final annotations = await repository.listForBook(
         itemId: widget.comicId,
@@ -179,6 +183,7 @@ class _EpubReaderState extends State<EpubReader> {
         _userId = userId;
         _pageLayout = pageLayout;
         _fontOption = fontOption;
+        _readerColors = readerColors;
         _annotations = annotations;
         _epubBase64 = base64;
         _initialCfi = entry.epubCfi;
@@ -225,6 +230,8 @@ class _EpubReaderState extends State<EpubReader> {
       'theme': dark ? 'dark' : 'light',
       'doublePage': _pageLayout == EpubPageLayout.doublePage,
       'fontFamily': _fontOption.cssStack,
+      'backgroundColor': _readerColors.background,
+      'textColor': _readerColors.foreground,
       'annotations': _annotations
           .where((a) => !a.isDeleted && a.cfiStart.isNotEmpty)
           .map((a) => {
@@ -890,6 +897,18 @@ class _EpubReaderState extends State<EpubReader> {
     }
   }
 
+  Future<void> _setReaderColors(EpubReaderColors colors) async {
+    setState(() => _readerColors = colors);
+    unawaited(_callJs(
+        'window.JellybrisReader.setReadingColors(${jsonEncode(colors.background)}, ${jsonEncode(colors.foreground)});'));
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await saveEpubReaderColors(prefs, colors);
+    } catch (e) {
+      logger.w('Could not persist EPUB colors: $e');
+    }
+  }
+
   KeyEventResult _handleKey(FocusNode node, KeyEvent event) {
     if (event is! KeyDownEvent) return KeyEventResult.ignored;
     final key = event.logicalKey;
@@ -999,6 +1018,10 @@ class _EpubReaderState extends State<EpubReader> {
             EpubFontMenuButton(
               selected: _fontOption,
               onSelected: (option) => unawaited(_setFontOption(option)),
+            ),
+            EpubColorsButton(
+              current: _readerColors,
+              onSelected: (colors) => unawaited(_setReaderColors(colors)),
             ),
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',

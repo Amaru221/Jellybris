@@ -21,6 +21,7 @@ import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
+import 'package:jellybris/utils/epub_reader_colors.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
 import 'package:jellybris/utils/reading_progress.dart';
 import 'package:jellybris/variables.dart';
@@ -29,6 +30,7 @@ import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/epub_font_menu_button.dart';
+import 'package:jellybris/widgets/epub_reading_colors_dialog.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:jellybook_epub_view/jellybook_epub_view.dart';
@@ -59,6 +61,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   bool _annotationDialogOpen = false;
   bool _showAnnotationsPanel = false;
   EpubFontOption _fontOption = epubFontOptions.first;
+  EpubReaderColors _readerColors = const EpubReaderColors.followApp();
   double _progress = 0;
   String? _lastJumpedAnnotationId;
   BookAnnotationRepository? _repository;
@@ -121,10 +124,12 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
       }
       var userId = '';
       var fontOption = epubFontOptions.first;
+      var readerColors = const EpubReaderColors.followApp();
       try {
         final prefs = await SharedPreferences.getInstance();
         userId = prefs.getString('UserId') ?? '';
         fontOption = epubFontOptionById(prefs.getString(epubFontPreference));
+        readerColors = loadEpubReaderColors(prefs);
       } catch (e) {
         logger.w('Could not read preferences in legacy EPUB reader: $e');
       }
@@ -146,6 +151,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
         _repository = repository;
         _userId = userId;
         _fontOption = fontOption;
+        _readerColors = readerColors;
         _annotations = annotations;
         _chapterLabel = widget.title;
         _loading = false;
@@ -207,6 +213,16 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
       await prefs.setString(epubFontPreference, option.id);
     } catch (e) {
       logger.w('Could not persist EPUB font: $e');
+    }
+  }
+
+  Future<void> _setReaderColors(EpubReaderColors colors) async {
+    setState(() => _readerColors = colors);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await saveEpubReaderColors(prefs, colors);
+    } catch (e) {
+      logger.w('Could not persist EPUB colors: $e');
     }
   }
 
@@ -703,6 +719,11 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             _currentCfi.isNotEmpty &&
             a.cfiStart == _currentCfi)
         .toList();
+    final appIsDark = Theme.of(context).brightness == Brightness.dark;
+    final readerBackground =
+        Color(_readerColors.effectiveBackground(appIsDark));
+    final readerForeground =
+        Color(_readerColors.effectiveForeground(appIsDark));
 
     return Focus(
       autofocus: true,
@@ -740,6 +761,10 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             EpubFontMenuButton(
               selected: _fontOption,
               onSelected: (option) => unawaited(_setFontOption(option)),
+            ),
+            EpubColorsButton(
+              current: _readerColors,
+              onSelected: (colors) => unawaited(_setReaderColors(colors)),
             ),
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',
@@ -798,7 +823,9 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             ),
           ),
         ),
-        body: Row(
+        body: ColoredBox(
+          color: readerBackground,
+          child: Row(
           children: [
             Expanded(
               child: Stack(
@@ -835,6 +862,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                               textStyle: TextStyle(
                                 height: 1.25,
                                 fontSize: 16,
+                                color: readerForeground,
                                 fontFamily: _fontOption.previewFamily,
                                 fontFamilyFallback: _fontOption.isBookDefault
                                     ? null
@@ -895,6 +923,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
               SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
             ],
           ],
+          ),
         ),
       ),
     );
