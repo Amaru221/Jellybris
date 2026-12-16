@@ -8,3 +8,7 @@ Makefile linguist-language=none
 CMakeLists.txt linguist-language=none
 *.cpp linguist-language=none
 *.rb linguist-language=none
+
+# Keep shell scripts and Linux desktop entry as LF on every platform
+*.sh text eol=lf
+*.desktop text eol=lf

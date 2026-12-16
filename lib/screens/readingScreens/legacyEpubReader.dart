@@ -148,9 +148,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   }
 
   Future<void> _onAudioPickerPressed() async {
-    final result = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (context) => AudioPicker()),
-    );
+    final result = await showAudioPicker(context);
     if (result != null && mounted) setState(() => _audioPath = result);
   }
 
@@ -750,7 +748,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                 Expanded(
                   child: Center(
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(maxWidth: 980),
+                      constraints: const BoxConstraints(maxWidth: 800),
                       child: SelectionArea(
                         onSelectionChanged: _onSelectionChanged,
                         child: EpubView(

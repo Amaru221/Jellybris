@@ -21,7 +21,6 @@ import 'package:package_info_plus/package_info_plus.dart' as p_info;
 import 'package:tentacle/tentacle.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:built_collection/built_collection.dart';
-import 'package:flutter/cupertino.dart';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
 import 'package:path/path.dart' as p;
@@ -350,91 +349,217 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   Widget _buildMarkdownToolbar() {
+    Widget tool(IconData icon, String tooltip, VoidCallback onPressed) {
+      return IconButton(
+        icon: Icon(icon),
+        tooltip: tooltip,
+        onPressed: onPressed,
+      );
+    }
+
     return Container(
-      // set the size of the container to be the same as the buttons
-      height: 40,
+      width: double.infinity,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(50),
+        borderRadius: BorderRadius.circular(24),
         color: Colors.purple.withOpacity(0.2),
-        // color: Theme.of(context).primaryColor.withOpacity(0.2),
       ),
-      // Adjust the style accordingly
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+      child: Wrap(
+        alignment: WrapAlignment.spaceEvenly,
         children: <Widget>[
-          // Bold button
-          IconButton(
-            icon: Icon(Icons.format_bold),
-            onPressed: () => _insertText('**', '**'),
-          ),
-          // Italic button
-          IconButton(
-            icon: Icon(Icons.format_italic),
-            onPressed: () => _insertText('_', '_'),
-          ),
-          // Link button
-          IconButton(
-            icon: Icon(Icons.link),
-            onPressed: () => _insertText('[', '](url)'),
-          ),
-          // H1 button
-          IconButton(
-            icon: Icon(Icons.looks_one),
-            onPressed: () => _insertText('# ', ''),
-          ),
-          // List button
-          IconButton(
-            icon: Icon(Icons.list),
-            onPressed: () => _insertText('\n- ', ''),
-          ),
-          // Code button
-          IconButton(
-            icon: Icon(Icons.code),
-            onPressed: () => _insertText('`', '`'),
-          ),
-          // Add more buttons for italic, code blocks, etc.
+          tool(Icons.format_bold, 'Bold', () => _insertText('**', '**')),
+          tool(Icons.format_italic, 'Italic', () => _insertText('_', '_')),
+          tool(Icons.link, 'Link', () => _insertText('[', '](url)')),
+          tool(Icons.looks_one, 'Heading', () => _insertText('# ', '')),
+          tool(Icons.list, 'List', () => _insertText('\n- ', '')),
+          tool(Icons.code, 'Code', () => _insertText('`', '`')),
         ],
       ),
     );
   }
 
-  void _showDatePicker(BuildContext context) {
-    // try to parse it into a date time
-    // if it fails, then use the current date time
-    DateTime dateTime;
+  DateTime _initialReleaseDate() {
     try {
-      dateTime = DateTime.parse(entry.releaseDate);
+      return DateTime.parse(entry.releaseDate);
     } catch (e, s) {
       Sentry.captureException(e, stackTrace: s);
       try {
-        dateTime = DateTime.parse(
-          entry.releaseDate.replaceAll(' ', '-'),
-        );
+        return DateTime.parse(entry.releaseDate.replaceAll(' ', '-'));
       } catch (e, s) {
         Sentry.captureException(e, stackTrace: s);
-        dateTime = DateTime.now();
+        return DateTime.now();
       }
     }
-    showModalBottomSheet(
+  }
+
+  Future<void> _showDatePicker(BuildContext context) async {
+    final initial = _initialReleaseDate();
+    final now = DateTime.now();
+    final firstDate = DateTime(1800);
+    final lastDate = DateTime(now.year + 50, 12, 31);
+    final safeInitial = initial.isBefore(firstDate)
+        ? firstDate
+        : (initial.isAfter(lastDate) ? lastDate : initial);
+    final result = await showDatePicker(
       context: context,
-      builder: (BuildContext builder) {
-        return Container(
-          height: MediaQuery.of(context).copyWith().size.height / 3,
-          child: CupertinoDatePicker(
-            mode: CupertinoDatePickerMode.date,
-            initialDateTime: dateTime,
-            onDateTimeChanged: (DateTime newDate) {
-              setState(() {
-                // entry.releaseDate = newDate.toString();
-                // only the month, day, and year
-                entry.releaseDate = DateFormat('dd MM yyyy').format(newDate);
+      initialDate: safeInitial,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: 'Release Date',
+      builder: (context, child) => KeyedSubtree(
+        key: const Key('editReleaseDateDialog'),
+        child: child ?? const SizedBox.shrink(),
+      ),
+    );
+    if (result == null || !mounted) return;
+    setState(() {
+      entry.releaseDate = DateFormat('dd MM yyyy').format(result);
+      changed = true;
+    });
+  }
+
+  Widget _buildCover(double width, {required bool editable}) {
+    final cover = RoundedImageWithShadow(
+      imageUrl: _tempImagePath,
+      radius: 15,
+      ratio: 0.75,
+      size: Size(width, width * 1.5),
+    );
+    if (!editable) return cover;
+    return Stack(
+      children: [
+        cover,
+        Positioned.fill(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(15),
+              onTap: () {
                 changed = true;
-              });
-            },
+                _pickImage();
+              },
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.grey.withOpacity(0.5),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: const Center(
+                  child: Icon(
+                    Icons.camera_alt,
+                    color: Colors.white,
+                    size: 42,
+                  ),
+                ),
+              ),
+            ),
           ),
-        );
+        ),
+      ],
+    );
+  }
+
+  Widget _buildRatingRow({required bool interactive}) {
+    final rating = CustomRating(
+      max: 5,
+      score: entry.rating / 2,
+      star: Star(
+        fillColor: Color.lerp(
+          Colors.red,
+          Colors.yellow,
+          (entry.rating / 10).clamp(0.0, 1.0),
+        )!,
+        emptyColor: Colors.grey.withOpacity(0.5),
+      ),
+      onRating: (double score) {
+        entry.rating = score * 2;
+        setState(() {});
+        if (interactive) changed = true;
       },
+    );
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        const Text('Rating: ', style: TextStyle(fontSize: 18)),
+        if (interactive) rating else IgnorePointer(child: rating),
+      ],
+    );
+  }
+
+  Widget _buildFields(
+    BuildContext context, {
+    required bool wide,
+    required bool compact,
+  }) {
+    final titleStyle = TextStyle(fontSize: compact ? 18 : 20);
+    final dateButton = TextButton(
+      key: const Key('editReleaseDateButton'),
+      onPressed: editMode ? () => _showDatePicker(context) : null,
+      child: Text(entry.releaseDate),
+    );
+    final dateRow = Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 4,
+      children: [
+        Text('Release Date:', style: TextStyle(fontSize: compact ? 18 : 20)),
+        if (editMode) dateButton else Text(entry.releaseDate),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (editMode)
+          TextField(
+            key: const Key('editTitleField'),
+            style: titleStyle,
+            controller: _titleController,
+            focusNode: _titleFocusNode,
+            decoration: const InputDecoration(
+              labelText: 'Title',
+              border: OutlineInputBorder(),
+            ),
+            onChanged: (value) {
+              entry.title = value;
+              changed = true;
+            },
+          )
+        else
+          AutoSizeText(
+            entry.title,
+            maxLines: 3,
+            style: TextStyle(fontWeight: FontWeight.bold, fontSize: compact ? 24 : 30),
+          ),
+        const SizedBox(height: 12),
+        dateRow,
+        const SizedBox(height: 8),
+        _buildRatingRow(interactive: editMode),
+      ],
+    );
+  }
+
+  Widget _buildTagsPreview() {
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      children: [
+        for (final tag in tags) Chip(label: Text(tag)),
+      ],
+    );
+  }
+
+  Widget _buildDescriptionPreview() {
+    return MarkdownBody(
+      data: fixRichText(_descriptionController.text),
+      extensionSet: md.ExtensionSet(
+        md.ExtensionSet.gitHubFlavored.blockSyntaxes,
+        <md.InlineSyntax>[
+          md.EmojiSyntax(),
+          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes
+        ],
+      ),
     );
   }
 
@@ -449,13 +574,11 @@ class _EditScreenState extends State<EditScreen> {
             Navigator.pop(context, entry);
           },
         ),
-        // trailing button to toggle edit mode
+        title: Text(editMode ? 'Edit' : 'Preview'),
         actions: [
           IconButton(
-            // if edit mode is true, show a preview button, else show an edit button
-            icon: Icon(
-              editMode ? Icons.visibility : Icons.edit,
-            ),
+            tooltip: editMode ? 'Preview' : 'Edit',
+            icon: Icon(editMode ? Icons.visibility : Icons.edit),
             onPressed: () {
               setState(() {
                 editMode = !editMode;
@@ -464,466 +587,167 @@ class _EditScreenState extends State<EditScreen> {
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: !editMode
-            ? Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 0, 16, 0),
-                          child: RoundedImageWithShadow(
-                            imageUrl: _tempImagePath,
-                            radius: 15,
-                            ratio: 0.75,
-                            size: Size(MediaQuery.of(context).size.width * 0.3,
-                                MediaQuery.of(context).size.width * 0.3 * 1.5),
-                          ),
-                        ),
-                        Column(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final wide = width >= 720;
+          final horizontalPadding = width < 480 ? 12.0 : 20.0;
+          final coverWidth = wide
+              ? (width * 0.22).clamp(150.0, 240.0)
+              : (width * 0.42).clamp(120.0, 180.0);
+
+          return SingleChildScrollView(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1100),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: horizontalPadding,
+                    vertical: 16,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (wide)
+                        Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Row(
-                              children: [
-                                SizedBox(
-                                  width:
-                                      MediaQuery.of(context).size.width * 0.5,
-                                  // child: TextField(
-                                  //   style: const TextStyle(
-                                  //     fontSize: 20,
-                                  //   ),
-                                  //   controller: _titleController,
-                                  //   focusNode: _titleFocusNode,
-                                  //   onChanged: (value) {
-                                  //     entry.title = value;
-                                  //   },
-                                  //   decoration: InputDecoration(
-                                  //     hintText: 'Enter Title Here',
-                                  //     border: InputBorder.none,
-                                  //   ),
-                                  // ),
-                                  child: AutoSizeText(
-                                    entry.title,
-                                    maxLines: 2,
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 30,
-                                    ),
-                                    // textAlign: TextAlign.left,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(
-                              height: 10,
-                            ),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.of(context).size.width * 0.55,
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    "Release Date: ",
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                    ),
-                                  ),
-                                  const Spacer(flex: 1),
-                                  // regular text instead of button
-                                  Text(
-                                    entry.releaseDate,
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(
-                              height: 5,
-                            ),
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.of(context).size.width * 0.55,
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    "Rating: ",
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                    ),
-                                  ),
-                                  Spacer(flex: 1),
-                                  IgnorePointer(
-                                    child: CustomRating(
-                                      max: 5,
-                                      score: entry.rating / 2,
-                                      star: Star(
-                                        fillColor: Color.lerp(
-                                          Colors.red,
-                                          Colors.yellow,
-                                          entry.rating / 10,
-                                        )!,
-                                        emptyColor:
-                                            Colors.grey.withOpacity(0.5),
-                                      ),
-                                      onRating: (double score) {
-                                        entry.rating = score * 2;
-                                        setState(() {});
-                                      },
-                                    ),
-                                  ),
-                                ],
+                            _buildCover(coverWidth, editable: editMode),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              child: _buildFields(
+                                context,
+                                wide: true,
+                                compact: false,
                               ),
                             ),
                           ],
+                        )
+                      else ...[
+                        Center(
+                          child: _buildCover(coverWidth, editable: editMode),
                         ),
+                        const SizedBox(height: 16),
+                        _buildFields(context, wide: false, compact: true),
                       ],
-                    ),
-                    const SizedBox(
-                      height: 10,
-                    ),
-                    // allow users to edit the description in rich text
-                    // add a button that displays the rich text, and when clicked it will display the markdown that you can edit
-                    // 2 buttons at the bottom, one says save to device and the says save to server
-                    // Expanded(
-                    // text saying description
-                    Text(
-                      "Description:",
-                      style: TextStyle(
-                        fontSize: 20,
+                      const SizedBox(height: 20),
+                      const Text(
+                        'Description:',
+                        style: TextStyle(fontSize: 20),
                       ),
-                    ),
-                    MarkdownBody(
-                      data: fixRichText(
-                        _descriptionController.text,
-                      ),
-                      extensionSet: md.ExtensionSet(
-                        md.ExtensionSet.gitHubFlavored.blockSyntaxes,
-                        <md.InlineSyntax>[
-                          md.EmojiSyntax(),
-                          ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes
+                      const SizedBox(height: 8),
+                      if (!editMode) ...[
+                        _buildDescriptionPreview(),
+                        if (tags.isNotEmpty) ...[
+                          const SizedBox(height: 12),
+                          _buildTagsPreview(),
                         ],
-                      ),
-                    ),
-                    const SizedBox(
-                      height: 10,
-                    ),
-
-                    if (tags.isNotEmpty)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
-                        child: SizedBox(
-                          height: 50,
-                          child: ListView.builder(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: tags.length,
-                            itemBuilder: (context, index) {
-                              return Container(
-                                padding:
-                                    const EdgeInsets.symmetric(horizontal: 5),
-                                child: Chip(
-                                  label: Text(tags[index]),
-                                ),
-                              );
-                            },
+                      ] else ...[
+                        _buildMarkdownToolbar(),
+                        const SizedBox(height: 10),
+                        TextField(
+                          key: const Key('editDescriptionField'),
+                          controller: _descriptionController,
+                          keyboardType: TextInputType.multiline,
+                          minLines: 4,
+                          maxLines: null,
+                          decoration: const InputDecoration(
+                            border: OutlineInputBorder(),
                           ),
+                          onChanged: (_) => changed = true,
                         ),
-                      ),
-                  ],
-                ),
-              )
-            : Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(0, 0, 16, 0),
-                          child: Stack(
-                            children: [
-                              RoundedImageWithShadow(
-                                imageUrl: _tempImagePath,
-                                radius: 15,
-                                ratio: 0.75,
-                                size: Size(
-                                    MediaQuery.of(context).size.width * 0.3,
-                                    MediaQuery.of(context).size.width *
-                                        0.3 *
-                                        1.5),
-                              ),
-                              Positioned.fill(
-                                child: Material(
-                                  color: Colors.transparent,
-                                  child: InkWell(
-                                    onTap: () => (
-                                      _pickImage(),
-                                      changed = true,
-                                    ),
-                                    child: Container(
-                                      decoration: BoxDecoration(
-                                        color: Colors.grey.withOpacity(
-                                          0.5,
-                                        ), // Semi-transparent gray overlay
-                                        borderRadius: BorderRadius.circular(
-                                          15,
-                                        ), // Match the border radius of the image
-                                      ),
-                                      child: const Center(
-                                        child: Icon(
-                                          Icons
-                                              .camera_alt, // Icon indicating that you can upload an image
-                                          color: Colors.white,
-                                          size: 50,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ],
+                        const SizedBox(height: 12),
+                        TextField(
+                          controller: _tagController,
+                          decoration: InputDecoration(
+                            labelText: 'Add a tag',
+                            suffixIcon: IconButton(
+                              icon: const Icon(Icons.add),
+                              onPressed: () {
+                                setState(() {
+                                  changed = true;
+                                  if (_tagController.text.isNotEmpty) {
+                                    tags = List.from(tags)
+                                      ..add(_tagController.text);
+                                  }
+                                  _tagController.clear();
+                                });
+                              },
+                            ),
                           ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                SizedBox(
-                                  width:
-                                      MediaQuery.of(context).size.width * 0.5,
-                                  child: TextField(
-                                    style: const TextStyle(
-                                      fontSize: 20,
-                                    ),
-                                    controller: _titleController,
-                                    focusNode: _titleFocusNode,
-                                    onChanged: (value) {
-                                      entry.title = value;
-                                      changed = true;
-                                    },
-                                  ),
-                                ),
-                              ],
-                            ),
-                            // Release date
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.of(context).size.width * 0.55,
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    "Release Date: ",
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                    ),
-                                  ),
-                                  Spacer(flex: 1),
-                                  TextButton(
-                                    onPressed: () {
-                                      _showDatePicker(context);
-                                      changed = true;
-                                    },
-                                    child: Text(
-                                      entry.releaseDate,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(
-                              height: 5,
-                            ),
-                            // Rating
-                            // allign left
-                            ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth:
-                                    MediaQuery.of(context).size.width * 0.55,
-                              ),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    "Rating: ",
-                                    style: TextStyle(
-                                      fontSize: 20,
-                                    ),
-                                  ),
-                                  Spacer(flex: 1),
-                                  CustomRating(
-                                    max: 5,
-                                    score: entry.rating / 2,
-                                    star: Star(
-                                      fillColor: Color.lerp(Colors.red,
-                                          Colors.yellow, entry.rating / 10)!,
-                                      emptyColor: Colors.grey.withOpacity(0.5),
-                                    ),
-                                    onRating: (double score) {
-                                      entry.rating = score * 2;
-                                      changed = true;
-                                      setState(() {});
-                                    },
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(
-                      height: 10,
-                    ),
-                    // allow users to edit the description in rich text
-                    // add a button that displays the rich text, and when clicked it will display the markdown that you can edit
-                    // 2 buttons at the bottom, one says save to device and the says save to server
-                    // Expanded(
-                    // text saying description
-                    Text(
-                      "Description:",
-                      style: TextStyle(
-                        fontSize: 20,
-                      ),
-                    ),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: <Widget>[],
-                    ),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    _buildMarkdownToolbar(),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    // OutlinedButton(
-                    //     onPressed: () => setState(() {
-                    //           isEditingDescription = !isEditingDescription;
-                    //         }),
-                    //     child: Text('Preview')),
-                    TextField(
-                      controller: _descriptionController,
-                      keyboardType: TextInputType.multiline,
-                      maxLines: null, // Makes it expandable
-                      decoration: InputDecoration(
-                        border: OutlineInputBorder(),
-                      ),
-                    ),
-                    const SizedBox(
-                      height: 10,
-                    ),
-
-                    // Editing tags
-                    TextField(
-                      controller: _tagController,
-                      decoration: InputDecoration(
-                        labelText: 'Add a tag',
-                        suffixIcon: IconButton(
-                          icon: Icon(Icons.add),
-                          onPressed: () {
-                            // add the tag
+                          onSubmitted: (value) {
                             setState(() {
-                              changed = true;
-                              if (_tagController.text.isNotEmpty) {
-                                tags = List.from(tags)
-                                  ..add(_tagController.text);
+                              if (value.isNotEmpty) {
+                                tags = List.from(tags)..add(value);
+                                changed = true;
                               }
                               _tagController.clear();
                             });
                           },
                         ),
-                      ),
-                      onSubmitted: (value) {
-                        setState(() {
-                          if (value.isNotEmpty) {
-                            tags = List.from(tags)..add(value);
-                          }
-                        });
-                      },
-                    ),
-                    ReorderableListView(
-                      shrinkWrap: true,
-                      physics: NeverScrollableScrollPhysics(),
-                      onReorder: (int oldIndex, int newIndex) {
-                        setState(() {
-                          if (oldIndex < newIndex) {
-                            newIndex -= 1;
-                          }
-                          changed = true;
-                          setState(() {
-                            tags = List.from(
-                              tags
-                                ..insert(
-                                  newIndex,
-                                  tags.removeAt(oldIndex),
-                                ),
-                            );
-                          });
-                        });
-                      },
-                      children: List.generate(tags.length, (index) {
-                        return ListTile(
-                          key: ValueKey(tags[index]),
-                          title: Text(tags[index]),
-                          trailing: IconButton(
-                            icon: Icon(Icons.delete),
-                            onPressed: () {
-                              setState(() {
-                                tags = List.from(tags..removeAt(index));
-                                changed = true;
-                              });
-                            },
-                          ),
-                        );
-                      }),
-                    ),
-                    SizedBox(
-                      height: 10,
-                    ),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                      children: [
-                        TextButton(
-                          onPressed: saveToDevice,
-                          child: SizedBox(
-                            width: MediaQuery.of(context).size.width * 0.40,
-                            child: const Center(
-                              child: Text("Save to device"),
-                            ),
-                          ),
-                        ),
-                        if (!offline)
-                          TextButton(
-                            onPressed: saveToServer,
-                            // onPressed: saveToServer,
-                            // child: Text("Save to server"),
-                            child: SizedBox(
-                              width: MediaQuery.of(context).size.width * 0.40,
-                              child: const Center(
-                                child: Text("Save to server"),
+                        ReorderableListView(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          onReorder: (int oldIndex, int newIndex) {
+                            setState(() {
+                              if (oldIndex < newIndex) {
+                                newIndex -= 1;
+                              }
+                              changed = true;
+                              tags = List.from(
+                                tags
+                                  ..insert(
+                                    newIndex,
+                                    tags.removeAt(oldIndex),
+                                  ),
+                              );
+                            });
+                          },
+                          children: List.generate(tags.length, (index) {
+                            final tag = tags[index];
+                            return ListTile(
+                              key: ValueKey(tag),
+                              contentPadding: EdgeInsets.zero,
+                              title: Text(tag),
+                              trailing: IconButton(
+                                icon: const Icon(Icons.delete),
+                                onPressed: () {
+                                  setState(() {
+                                    tags = List.from(tags)..removeAt(index);
+                                    changed = true;
+                                  });
+                                },
                               ),
+                            );
+                          }),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.end,
+                          children: [
+                            OutlinedButton(
+                              key: const Key('editSaveDeviceButton'),
+                              onPressed: saveToDevice,
+                              child: const Text('Save to device'),
                             ),
-                          ),
+                            if (!offline)
+                              FilledButton(
+                                key: const Key('editSaveServerButton'),
+                                onPressed: saveToServer,
+                                child: const Text('Save to server'),
+                              ),
+                          ],
+                        ),
                       ],
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
+            ),
+          );
+        },
       ),
     );
   }

@@ -1,7 +1,9 @@
 # Servicios de plataforma Linux (E5-T4)
 
 Guía de las rutas, dependencias y servicios del sistema que usa Jellybris en
-Linux (x64). El bundle release se distribuye como `Jellybris-Linux-x64.tar.gz`.
+Linux (x64). El bundle release se distribuye como `Jellybris-Linux-x64.tar.gz`
+y como paquete Debian/Ubuntu `jellybris_<versión>_amd64.deb` (ver
+`docs/linux-packaging.md`).
 
 ## Rutas XDG
 
@@ -97,3 +99,6 @@ sudo apt-get install -y \
 - Extracción RAR con `7zz`: prueba de `ArchiveExtractor.extractRar`.
 - Runtime gráfico real (ventana, keyring, diálogo GTK, audio GStreamer) queda
   para **E5-T9 (validación extremo a extremo en Linux)**.
+- Empaquetado Linux (E5-T7, D-09): `scripts/package_linux.sh` genera
+  `dist/Jellybris-Linux-x64.tar.gz` y `dist/jellybris_<versión>_amd64.deb` con
+  checksums SHA-256; ver `docs/linux-packaging.md`.

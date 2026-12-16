@@ -161,7 +161,7 @@ void main() {
     final center = tester.getCenter(images);
     expect(center.dx, closeTo(500, 12));
     final size = tester.getSize(images);
-    expect(size.width, lessThanOrEqualTo(980));
+    expect(size.width, lessThanOrEqualTo(800));
 
     // Let reader timers (restore-position delay, chapter callbacks) finish.
     await tester.pump(const Duration(seconds: 3));

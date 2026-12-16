@@ -852,9 +852,7 @@ class _EpubReaderState extends State<EpubReader> {
   }
 
   Future<void> _onAudioPickerPressed() async {
-    final result = await Navigator.of(context).push<String>(
-      MaterialPageRoute(builder: (context) => AudioPicker()),
-    );
+    final result = await showAudioPicker(context);
     if (result != null && mounted) setState(() => _audioPath = result);
   }
 

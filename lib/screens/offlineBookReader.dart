@@ -27,6 +27,43 @@ import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 
+/// Responsive metrics for the offline reader (E3-T3). Pure function so the
+/// breakpoints can be tested without initializing platform plugins or Isar.
+class OfflineBookLayout {
+  final bool compact;
+  final double horizontalPadding;
+  final double contentWidth;
+  final double collectionCardWidth;
+  final double collectionHeight;
+  final double gridMaxExtent;
+
+  const OfflineBookLayout({
+    required this.compact,
+    required this.horizontalPadding,
+    required this.contentWidth,
+    required this.collectionCardWidth,
+    required this.collectionHeight,
+    required this.gridMaxExtent,
+  });
+}
+
+const double offlineBookCompactBreakpoint = 600;
+const double offlineBookMaxContentWidth = 1280;
+
+OfflineBookLayout offlineBookLayout(double maxWidth) {
+  final compact = maxWidth < offlineBookCompactBreakpoint;
+  final collectionCardWidth = compact ? 132.0 : 176.0;
+  return OfflineBookLayout(
+    compact: compact,
+    horizontalPadding: compact ? 12.0 : 24.0,
+    contentWidth:
+        maxWidth > offlineBookMaxContentWidth ? offlineBookMaxContentWidth : maxWidth,
+    collectionCardWidth: collectionCardWidth,
+    collectionHeight: collectionCardWidth * 1.45,
+    gridMaxExtent: compact ? 170.0 : 220.0,
+  );
+}
+
 class OfflineBookReader extends StatefulWidget {
   SharedPreferences prefs;
   OfflineBookReader({Key? key, required this.prefs}) : super(key: key);
@@ -96,18 +133,14 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          // icon: const Icon(Icons.home),
           icon: const Icon(Icons.refresh_rounded),
-          tooltip: AppLocalizations.of(context)?.refresh ?? "Refresh",
+          tooltip: loc?.refresh ?? "Refresh",
           onPressed: () {
-            // refresh the app so that if the user has gone online, the app will show the login screen
-
             setState(() {
-              // restart the app
-              // find the ansestor of the context that is a navigator
               Navigator.of(context).pushReplacement(
                 MaterialPageRoute(
                   builder: (context) => MyApp(prefs: prefs),
@@ -116,467 +149,394 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
             });
           },
         ),
-        title: Text(AppLocalizations.of(context)?.offlineBookReader ??
-            "Offline Book Reader"),
+        title: Text(loc?.offlineBookReader ?? "Offline Book Reader"),
       ),
-      body: ListView(
-        children: <Widget>[
-          const SizedBox(height: 10),
-          FutureBuilder(
-            future: getServerCategoriesOffline(),
-            builder: (context, AsyncSnapshot snapshot) {
-              if (snapshot.connectionState == ConnectionState.done) {
-                if (snapshot.hasData && snapshot.data != null) {
-                  logger.i("Snapshot Data");
-                  // logger.i("Collections: ${snapshot.data.$1}");
-                  List<Widget> collectionChildren = [
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: EdgeInsets.only(left: 10),
-                        child: Text(
-                          AppLocalizations.of(context)?.collections ??
-                              "Collections",
-                          style: TextStyle(
-                            // size is the size of a title
-                            fontSize: 30,
-                            // decoration: TextDecoration.underline,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(
-                      height: 10,
-                    ),
-                    SizedBox(
-                      width: double.infinity,
-                      height: MediaQuery.of(context).size.height / 6 * 1.2,
-                      child: ListView.builder(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: snapshot.data.$2?.length,
-                        itemBuilder: (context, index) {
-                          return SizedBox(
-                            width: MediaQuery.of(context).size.width / 3,
-                            child: Card(
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: InkWell(
-                                onTap: () async {
-                                  logger.i("tapped");
-                                  await Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => collectionScreen(
-                                        folderId: snapshot.data.$2[index].id,
-                                        name: snapshot.data.$2[index].name,
-                                        image: snapshot.data.$2[index].image,
-                                        bookIds:
-                                            snapshot.data.$2[index].bookIds,
-                                      ),
-                                    ),
-                                  );
-                                },
-                                child: Column(
-                                  children: <Widget>[
-                                    SizedBox(
-                                      height: 10 *
-                                          MediaQuery.of(context).size.height /
-                                          1000,
-                                    ),
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                          left: 10 *
-                                              MediaQuery.of(context)
-                                                  .size
-                                                  .width /
-                                              1000,
-                                          right: 10 *
-                                              MediaQuery.of(context)
-                                                  .size
-                                                  .width /
-                                              1000),
-                                      child: AutoSizeText(
-                                        snapshot.data.$2[index].name,
-                                        textAlign: TextAlign.center,
-                                        maxLines: 2,
-                                        minFontSize: 5,
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                      ),
-                                    ),
-                                    // start all images at the same height rather than same offset
-                                    SizedBox(
-                                      height: 5 *
-                                          MediaQuery.of(context).size.height /
-                                          1000,
-                                    ),
-                                    Flexible(
-                                      child: SizedBox(
-                                        child: Container(
-                                          decoration: BoxDecoration(
-                                            borderRadius:
-                                                BorderRadius.circular(8),
-                                            boxShadow: [
-                                              BoxShadow(
-                                                color: Colors.black
-                                                    .withOpacity(0.4),
-                                                spreadRadius: 5,
-                                                blurRadius: 7,
-                                                offset: const Offset(0, 3),
-                                              ),
-                                            ],
-                                          ),
-                                          child: RoundedImageWithShadow(
-                                            imageUrl:
-                                                snapshot.data.$2[index].image,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(
-                                      height: 10,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(
-                      height: 10,
-                    ),
-                    // page break
-                    const Divider(
-                      height: 5,
-                      thickness: 5,
-                      indent: 0,
-                      endIndent: 0,
-                    ),
-                  ];
-                  List<Widget> libraryChildren = [
-                    const SizedBox(
-                      height: 10,
-                    ),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: EdgeInsets.only(left: 10),
-                        child: Text(
-                          AppLocalizations.of(context)?.library ?? "Library",
-                          style: TextStyle(
-                            // size is the size of a title
-                            fontSize: 30,
-                            // decoration: TextDecoration.underline,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(
-                      height: 10,
-                    ),
-                    GridView.count(
-                      crossAxisCount: 2,
-                      physics: const NeverScrollableScrollPhysics(),
-                      shrinkWrap: true,
-                      addAutomaticKeepAlives: true,
-                      addSemanticIndexes: true,
-                      addRepaintBoundaries: true,
-                      cacheExtent: 1000,
-                      children: List.generate(
-                        snapshot.data.$1.length,
-                        (index) {
-                          return StatefulBuilder(
-                            builder: (context, setState) {
-                              return Card(
-                                borderOnForeground: true,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: InkWell(
-                                  onTap: () async {
-                                    final result = await Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (context) => InfoScreen(
-                                          entry: snapshot.data.$1!
-                                              .elementAt(index),
-                                          offline: true,
-                                        ),
-                                      ),
-                                    );
-                                    // update state of the card
-                                    logger.d(result);
-                                    if (result != null) {
-                                      setState(() {
-                                        snapshot.data.$1!
-                                            .elementAt(index)
-                                            .isFavorited = result.$1;
-                                      });
-                                    }
-                                  },
-                                  child: Column(
-                                    children: <Widget>[
-                                      const SizedBox(
-                                        height: 10,
-                                      ),
-                                      Stack(
-                                        children: <Widget>[
-                                          SizedBox(
-                                            height: MediaQuery.of(context)
-                                                    .size
-                                                    .height /
-                                                6 *
-                                                0.8,
-                                            width: MediaQuery.of(context)
-                                                    .size
-                                                    .width /
-                                                5,
-                                            child: Container(
-                                              decoration: BoxDecoration(
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                                boxShadow: [
-                                                  BoxShadow(
-                                                    color: Theme.of(context)
-                                                        .shadowColor
-                                                        .withOpacity(0.4),
-                                                    spreadRadius: 5,
-                                                    blurRadius: 7,
-                                                    offset: const Offset(0, 3),
-                                                  ),
-                                                ],
-                                              ),
-                                              child: RoundedImageWithShadow(
-                                                imageUrl: snapshot.data.$1!
-                                                    .elementAt(index)
-                                                    .imagePath,
-                                              ),
-                                            ),
-                                          ),
-                                          if (snapshot.data.$1!
-                                                  .elementAt(index)
-                                                  .isFavorited ==
-                                              true)
-                                            // icon in circle in bottom right corner
-                                            // allow it to be off the image without being cut off
-                                            Positioned(
-                                              bottom: 0,
-                                              right: 0,
-                                              child: Container(
-                                                decoration: BoxDecoration(
-                                                  color: Theme.of(context)
-                                                      .primaryColor
-                                                      .withOpacity(0.8),
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          100),
-                                                ),
-                                                child: const Padding(
-                                                  padding: EdgeInsets.all(5),
-                                                  child: Icon(
-                                                    Icons.favorite,
-                                                    color: Colors.red,
-                                                  ),
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                      const SizedBox(
-                                        height: 10,
-                                      ),
-                                      // auto size text to fit the width of the card (max 2 lines)
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final layout = offlineBookLayout(constraints.maxWidth);
+          final horizontal = layout.horizontalPadding;
+          final collectionCardWidth = layout.collectionCardWidth;
+          final collectionHeight = layout.collectionHeight;
+          final gridMaxExtent = layout.gridMaxExtent;
 
-                                      Expanded(
-                                        flex: 3,
-                                        // give some padding to the text
-                                        child: Padding(
-                                          padding: const EdgeInsets.only(
-                                              left: 5, right: 5),
-                                          child: AutoSizeText(
-                                            snapshot.data.$1
-                                                    ?.elementAt(index)
-                                                    .title ??
-                                                "null",
-                                            maxLines: 3,
-                                            minFontSize: 10,
-                                            textAlign: TextAlign.center,
-                                            style: const TextStyle(
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(
-                                        height: 5,
-                                      ),
-
-                                      if (snapshot.data.$1!
-                                              .elementAt(index)
-                                              .releaseDate !=
-                                          "null")
-                                        Flexible(
-                                          // give some padding to the text
-                                          child: Padding(
-                                            padding: const EdgeInsets.only(
-                                                left: 5, right: 5),
-                                            child: AutoSizeText(
-                                              snapshot.data.$1!
-                                                  .elementAt(index)
-                                                  .releaseDate,
-                                              maxLines: 1,
-                                              minFontSize: 10,
-                                              textAlign: TextAlign.center,
-                                              style: const TextStyle(
-                                                fontSize: 13,
-                                                fontStyle: FontStyle.italic,
-                                                color: Colors.grey,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          );
-                        },
-                        // itemCount: snapshot.data.$1!.length,
-                      ),
-                    ),
-                  ];
-                  return Column(
-                    children: [
-                      if (snapshot.data.$2.toString().isNotEmpty &&
-                          snapshot.data.$2 != null &&
-                          snapshot.data.$2.toString() != "[]")
-                        ...collectionChildren,
-                      if (snapshot.data.$1.toString().isNotEmpty &&
-                          snapshot.data.$1 != null &&
-                          snapshot.data.$1.toString() != "[]")
-                        ...libraryChildren,
-                      // check if there is no data to display
-                      if (snapshot.data.$1.toString().isEmpty ||
-                          snapshot.data.$2 == null ||
-                          snapshot.data.$2.toString() == "[]" &&
-                              snapshot.data.$1.toString().isEmpty ||
-                          snapshot.data.$1 == null ||
-                          snapshot.data.$1.toString() == "[]")
-                        Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.center,
-                          children: [
-                            SizedBox(
-                              height:
-                                  MediaQuery.of(context).size.height / 2 - 140,
-                            ),
-                            const Icon(
-                              Icons.wifi_off,
-                              size: 75,
-                            ),
-                            const SizedBox(
-                              height: 20,
-                            ),
-                            AutoSizeText(
-                              AppLocalizations.of(context)?.noContent ??
-                                  "I'm sorry but you havent downloaded any content yet.",
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: 20,
-                              ),
-                              maxFontSize: 30,
-                              minFontSize: 10,
-                              maxLines: 2,
-                            ),
-                            const SizedBox(
-                              height: 10,
-                            ),
-                            Padding(
-                              padding: EdgeInsets.symmetric(horizontal: 15),
-                              child: AutoSizeText(
-                                AppLocalizations.of(context)?.noContent2 ??
-                                    "If you have not connected to the internet, please connect to the internet and click the refresh button in the top left corner of the screen.",
+          return Center(
+            child: SizedBox(
+              width: layout.contentWidth,
+              child: ListView(
+                children: <Widget>[
+                  const SizedBox(height: 10),
+                  FutureBuilder(
+                    future: getServerCategoriesOffline(),
+                    builder: (context, AsyncSnapshot snapshot) {
+                      if (snapshot.connectionState != ConnectionState.done) {
+                        return Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: horizontal,
+                            vertical: 80,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: const [
+                              Text(
+                                "Please wait while we fetch content from the database",
+                                style: TextStyle(fontSize: 18),
                                 textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  color: Colors.grey,
-                                  height: 1.25,
-                                ),
+                              ),
+                              SizedBox(height: 20),
+                              CircularProgressIndicator(),
+                            ],
+                          ),
+                        );
+                      }
+                      if (snapshot.hasError) {
+                        logger.e("Error: ${snapshot.error}");
+                        logger.e("Stack Trace: ${snapshot.stackTrace}");
+                        return Padding(
+                          padding: EdgeInsets.all(horizontal),
+                          child: Text(
+                            (loc?.error ?? "Error") +
+                                snapshot.error.toString(),
+                            style: const TextStyle(
+                              color: Colors.red,
+                              fontSize: 18,
+                            ),
+                          ),
+                        );
+                      }
+                      if (snapshot.data == null) {
+                        return Padding(
+                          padding: EdgeInsets.all(horizontal),
+                          child: Center(
+                            child: Text(
+                              loc?.noBooks ?? "No books found",
+                              style: const TextStyle(fontSize: 20),
+                            ),
+                          ),
+                        );
+                      }
+
+                      final entries = snapshot.data.$1 as List<Entry>;
+                      final folders = snapshot.data.$2 as List<Folder>;
+                      if (entries.isEmpty && folders.isEmpty) {
+                        return Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: horizontal,
+                            vertical: 48,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.wifi_off, size: 75),
+                              const SizedBox(height: 20),
+                              AutoSizeText(
+                                loc?.noContent ??
+                                    "I'm sorry but you havent downloaded any content yet.",
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(fontSize: 20),
                                 maxFontSize: 30,
                                 minFontSize: 10,
                                 maxLines: 3,
                               ),
+                              const SizedBox(height: 10),
+                              Padding(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 15),
+                                child: AutoSizeText(
+                                  loc?.noContent2 ??
+                                      "If you have not connected to the internet, please connect to the internet and click the refresh button in the top left corner of the screen.",
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontSize: 18,
+                                    color: Colors.grey,
+                                    height: 1.25,
+                                  ),
+                                  maxFontSize: 26,
+                                  minFontSize: 10,
+                                  maxLines: 4,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      }
+
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (folders.isNotEmpty) ...[
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: horizontal),
+                              child: Text(
+                                loc?.collections ?? "Collections",
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              height: collectionHeight,
+                              child: ListView.builder(
+                                padding:
+                                    EdgeInsets.symmetric(horizontal: horizontal),
+                                scrollDirection: Axis.horizontal,
+                                itemCount: folders.length,
+                                itemBuilder: (context, index) {
+                                  final folder = folders[index];
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 10),
+                                    child: SizedBox(
+                                      width: collectionCardWidth,
+                                      child: Card(
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                        ),
+                                        child: InkWell(
+                                          borderRadius:
+                                              BorderRadius.circular(8),
+                                          onTap: () async {
+                                            logger.i("tapped");
+                                            await Navigator.push(
+                                              context,
+                                              MaterialPageRoute(
+                                                builder: (context) =>
+                                                    collectionScreen(
+                                                  folderId: folder.id,
+                                                  name: folder.name,
+                                                  image: folder.image,
+                                                  bookIds: folder.bookIds,
+                                                ),
+                                              ),
+                                            );
+                                          },
+                                          child: Padding(
+                                            padding: const EdgeInsets.all(8),
+                                            child: Column(
+                                              children: <Widget>[
+                                                Expanded(
+                                                  child: Container(
+                                                    decoration: BoxDecoration(
+                                                      borderRadius:
+                                                          BorderRadius.circular(
+                                                              8),
+                                                      boxShadow: [
+                                                        BoxShadow(
+                                                          color: Colors.black
+                                                              .withOpacity(0.35),
+                                                          spreadRadius: 2,
+                                                          blurRadius: 6,
+                                                          offset:
+                                                              const Offset(0, 3),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                    child:
+                                                        RoundedImageWithShadow(
+                                                      imageUrl: folder.image,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                AutoSizeText(
+                                                  folder.name,
+                                                  textAlign: TextAlign.center,
+                                                  maxLines: 2,
+                                                  minFontSize: 9,
+                                                  style: const TextStyle(
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            Padding(
+                              padding:
+                                  EdgeInsets.symmetric(horizontal: horizontal),
+                              child: const Divider(height: 5, thickness: 2),
                             ),
                           ],
-                        ),
-                    ],
-                  );
-                } else if (snapshot.hasError) {
-                  logger.e("Error: ${snapshot.error!}");
-                  logger.e("Stack Trace: ${snapshot.stackTrace}");
-                  return Center(
-                    // return error message if there is an error
-                    child: Text(
-                      (AppLocalizations.of(context)?.error ?? "Error") +
-                          snapshot.error.toString(),
-                      style: TextStyle(
-                        color: Colors.red,
-                        fontSize: 20,
-                      ),
-                    ),
-                  );
-                  // if theres no books in the database, show a message
-                } else if (snapshot.data == null) {
-                  return Center(
-                    child: Text(
-                      AppLocalizations.of(context)?.noBooks ?? "No books found",
-                      style: TextStyle(fontSize: 20),
-                    ),
-                  );
-                } else {
-                  return const SizedBox(
-                    height: 100,
-                    child: Center(
-                      child: CircularProgressIndicator(),
-                    ),
-                  );
-                }
-              } else {
-                // center both horizontally and vertically (the whole screen)
-                return Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.center,
-                  children: [
-                    SizedBox(
-                      height: MediaQuery.of(context).size.height / 2 - 120,
-                    ),
-                    const Text(
-                      "Please wait while we fetch content from the database",
-                      style: TextStyle(fontSize: 20),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(
-                      height: 20,
-                    ),
-                    const CircularProgressIndicator(),
-                  ],
-                );
-              }
-            },
-          ),
-          const SizedBox(
-            height: 10,
-          ),
-        ],
+                          if (entries.isNotEmpty) ...[
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                  horizontal: horizontal),
+                              child: Text(
+                                loc?.library ?? "Library",
+                                style: const TextStyle(
+                                  fontSize: 28,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            GridView.builder(
+                              padding:
+                                  EdgeInsets.symmetric(horizontal: horizontal),
+                              physics: const NeverScrollableScrollPhysics(),
+                              shrinkWrap: true,
+                              addAutomaticKeepAlives: true,
+                              itemCount: entries.length,
+                              gridDelegate:
+                                  SliverGridDelegateWithMaxCrossAxisExtent(
+                                maxCrossAxisExtent: gridMaxExtent,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                childAspectRatio: 0.64,
+                              ),
+                              itemBuilder: (context, index) {
+                                final entry = entries[index];
+                                return StatefulBuilder(
+                                  builder: (context, setCardState) {
+                                    return Card(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(10),
+                                        onTap: () async {
+                                          final result = await Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) => InfoScreen(
+                                                entry: entry,
+                                                offline: true,
+                                              ),
+                                            ),
+                                          );
+                                          logger.d(result);
+                                          if (result != null) {
+                                            setCardState(() {
+                                              entry.isFavorited = result.$1;
+                                            });
+                                          }
+                                        },
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(8),
+                                          child: Column(
+                                            children: <Widget>[
+                                              Expanded(
+                                                flex: 5,
+                                                child: Stack(
+                                                  alignment:
+                                                      Alignment.center,
+                                                  children: <Widget>[
+                                                    Container(
+                                                      decoration: BoxDecoration(
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(8),
+                                                        boxShadow: [
+                                                          BoxShadow(
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .shadowColor
+                                                                .withOpacity(
+                                                                    0.4),
+                                                            spreadRadius: 2,
+                                                            blurRadius: 6,
+                                                            offset:
+                                                                const Offset(
+                                                                    0, 3),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                      child:
+                                                          RoundedImageWithShadow(
+                                                        imageUrl:
+                                                            entry.imagePath,
+                                                      ),
+                                                    ),
+                                                    if (entry.isFavorited)
+                                                      Positioned(
+                                                        bottom: 0,
+                                                        right: 0,
+                                                        child: Container(
+                                                          decoration:
+                                                              BoxDecoration(
+                                                            color: Theme.of(
+                                                                    context)
+                                                                .primaryColor
+                                                                .withOpacity(
+                                                                    0.8),
+                                                            borderRadius:
+                                                                BorderRadius
+                                                                    .circular(
+                                                                        100),
+                                                          ),
+                                                          child: const Padding(
+                                                            padding:
+                                                                EdgeInsets.all(
+                                                                    5),
+                                                            child: Icon(
+                                                              Icons.favorite,
+                                                              color:
+                                                                  Colors.red,
+                                                              size: 18,
+                                                            ),
+                                                          ),
+                                                        ),
+                                                      ),
+                                                  ],
+                                                ),
+                                              ),
+                                              const SizedBox(height: 6),
+                                              Expanded(
+                                                flex: 2,
+                                                child: AutoSizeText(
+                                                  entry.title,
+                                                  maxLines: 2,
+                                                  minFontSize: 9,
+                                                  textAlign: TextAlign.center,
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                              if (entry.releaseDate != "null")
+                                                Text(
+                                                  entry.releaseDate,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: const TextStyle(
+                                                    fontSize: 11,
+                                                    fontStyle: FontStyle.italic,
+                                                    color: Colors.grey,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ],
+                        ],
+                      );
+                    },
+                  ),
+                  const SizedBox(height: 16),
+                ],
+              ),
+            ),
+          );
+        },
       ),
     );
   }
