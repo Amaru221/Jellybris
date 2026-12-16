@@ -663,7 +663,31 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 10. Backlog futuro (fuera del alcance de estas etapas)
+## 10. Recomendaciones futuras priorizadas (post-Etapa 6)
+
+> Funcionalidades propuestas para valorar después de la Etapa 6. No forman parte todavía de una etapa cerrada ni de tareas comprometidas; se incorporarán al plan cuando el usuario lo indique.
+
+| Prioridad | Funcionalidad | Por qué es importante / remarcable | Coste orientativo | Notas / encaje |
+| --- | --- | --- | --- | --- |
+| Alta | **Centro de conflictos de anotaciones** | El motor ya crea copias de conflicto automáticamente, pero el usuario no tiene una pantalla clara para resolverlas; es clave para que la sincronización sea confiable. | Bajo-medio | Comparación local vs remota lado a lado, conservar local/remota/ambas, marcar resuelto y reintentar; reutiliza `conflict`, `serverRevision` y las copias ya generadas. |
+| Alta | **Búsqueda global de anotaciones y notas** | Permite consultar todos los subrayados, notas y marcadores del usuario, no solo los de un libro abierto; muy útil para estudio y relectura. | Bajo-medio | Búsqueda por `note`/`selectedText`/título, filtros por tipo, color, formato, fecha y estado de sync, orden y salto directo al libro/página/CFI; Isar ya tiene los campos adecuados. |
+| Alta | **Exportar/importar anotaciones y backup de usuario** | Red de seguridad y portabilidad entre servidores/cuentas/dispositivos; muy valorado por usuarios reales aunque quedase diferido en D-04. | Medio | Exportar/importar JSON/Markdown/CSV, backup/restore de biblioteca local y metadatos, opción de ZIP con portadas/notas; puede ser función de la app usando el formato del plugin. |
+| Alta | **Descargas reanudables y cola de descargas** | El downloader actual hace streaming a disco, pero al fallar reintenta desde cero y no ofrece pausa/cancelación visible ni cola; mejora práctica muy visible en bibliotecas grandes o redes inestables. | Medio | Reanudación con `Range`/`If-Range`, pausar/reanudar/cancelar desde UI, cola con prioridad y límite de concurrencia, reintentos con backoff, verificación de tamaño/checksum y descarga en segundo plano. |
+| Alta | **Sincronizar ajustes del lector mediante Client Data Blobs** | Aprovecha la infraestructura de blobs de E6-T3 para que fuente, tamaños, colores, vista de una/doble página, dirección de lectura y velocidad de audio viajen entre dispositivos. | Bajo | Guardar preferencias por usuario (global o por libro) en blobs; conflicto por `updatedAt` y modo degradado si el plugin falta. |
+| Alta | **Diagnóstico avanzado de sincronización** | El banner de estado ya informa de forma básica; llevar más lejos el diagnóstico reduce soporte y da confianza al usuario. | Bajo-medio | Última sincronización correcta, pendientes por libro, errores recientes con detalle, “sincronizar ahora”, reintento por elemento y causa clara (sesión caducada, plugin ausente, sin red, conflicto, error de servidor). |
+| Media | **Panel de administración del plugin en Jellyfin** | Facilita instalaciones reales y soporte: estado/versión, activación, configuración de límites/timeout de sesiones, backup/restore de BD y espacio usado. | Medio | Página de configuración del plugin en el dashboard; útil para diagnosticar problemas como `NotSupported` o incompatibilidades de ABI sin depender solo de logs. |
+| Media | **Lectura en voz alta / TTS** | Función muy visible y diferencial para EPUB/PDF con selección de capítulo, voz y velocidad; útil en Android/Windows/Linux. | Medio-alto | Depende de APIs/plugins de TTS por plataforma; puede empezar como opción experimental en una plataforma y extenderse. |
+| Media | **Diccionario y traducción al seleccionar texto** | Menú contextual “Definir”, “Traducir”, “Buscar en Wikipedia”; muy práctico para idiomas y estudio. | Medio | Integración con servicios online u offline; cuidar privacidad, idioma y disponibilidad sin red. |
+| Media-baja | **Modo estudio / flashcards** | Convierte subrayados y notas en tarjetas de repaso con repetición espaciada y estadísticas de estudio; muy diferencial frente a Jellyfin/JellyBook. | Medio-alto | Más nicho; conviene después de búsqueda global, exportación y centro de conflictos. |
+| Media-baja | **Perfiles multiusuario en el mismo dispositivo** | Cambio rápido de cuenta sin cerrar sesión, con biblioteca/caché local, descargas y progreso aislados por usuario; importante si el equipo se comparte. | Alto | Requiere separar datos locales por usuario en Isar, descargas, sesión y sincronización; hacerlo cuando exista demanda clara. |
+
+### Descartado como prioridad de reimplementación en el plugin
+
+- **Library Browsing, Book Downloads, Cover Extraction, Page Streaming y Adaptive Page Cache:** no se reimplementan en el plugin; se sigue usando Jellyfin Core para biblioteca/descargas/portadas y la lectura local de JellyBris. Solo se reconsiderarían si se decidiera una estrategia explícita de lectura remota sin descarga.
+
+---
+
+## 11. Backlog futuro (fuera del alcance de estas etapas)
 
 - Exportar/importar anotaciones y compartirlas entre usuarios (diferido por D-04).
 - Etiquetas avanzadas y carpetas de notas.
@@ -675,7 +699,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 11. Registro de progreso
+## 12. Registro de progreso
 
 Añadir una fila por tarea completada. Formato sugerido:
 
@@ -745,7 +769,7 @@ Añadir una fila por tarea completada. Formato sugerido:
 
 ---
 
-## 12. Plantilla de actualización para el agente
+## 13. Plantilla de actualización para el agente
 
 Al completar una tarea:
 
