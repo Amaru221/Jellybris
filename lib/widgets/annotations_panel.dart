@@ -6,6 +6,7 @@
 
 import 'package:flutter/material.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
@@ -279,6 +280,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
+                const AnnotationConflictsIconButton(),
                 if (widget.onClose != null)
                   IconButton(
                     tooltip: 'Cerrar',
@@ -289,7 +291,8 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
             ),
           ),
           AnnotationSyncBanner(
-            controller: widget.syncController ?? AnnotationSyncController.instance,
+            controller:
+                widget.syncController ?? AnnotationSyncController.instance,
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -365,8 +368,8 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                                         subtitle,
                                         maxLines: 3,
                                         overflow: TextOverflow.ellipsis,
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(
+                                        style:
+                                            theme.textTheme.bodySmall?.copyWith(
                                           color: theme
                                               .colorScheme.onSurfaceVariant,
                                         ),

@@ -1,6 +1,7 @@
 // Settings: account, appearance, language, reading direction, library folder,
 // privacy and about information.
 
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
@@ -15,6 +16,7 @@ import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
+import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/screens/reading_statistics_screen.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/update_service.dart';
@@ -36,6 +38,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String server = '';
   String libraryPath = '';
   Uint8List? _profileImage;
+  int _conflictCount = 0;
 
   static const Map<String, String> _languageNames = {
     'ar': 'العربية',
@@ -95,6 +98,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       libraryPath = path;
     });
     _loadProfilePicture(p);
+    unawaited(_loadConflictCount());
+  }
+
+  Future<void> _loadConflictCount() async {
+    final count = await loadAnnotationConflictCount();
+    if (mounted) setState(() => _conflictCount = count);
   }
 
   Future<void> _loadProfilePicture(SharedPreferences prefs) async {
@@ -212,6 +221,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _accountCard(theme),
                     const SizedBox(height: 16),
                     _readingSyncCard(theme),
+                    const SizedBox(height: 12),
+                    _annotationConflictsCard(theme),
                     const SizedBox(height: 24),
                     _sectionTitle('Appearance', theme),
                     Card(
@@ -793,6 +804,84 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
         );
       },
+    );
+  }
+
+  Widget _annotationConflictsCard(ThemeData theme) {
+    final compact = MediaQuery.sizeOf(context).width < 420;
+    final subtitle = _conflictCount > 0
+        ? '$_conflictCount conflicto${_conflictCount == 1 ? '' : 's'} pendiente${_conflictCount == 1 ? '' : 's'} de resolver.'
+        : 'No hay conflictos pendientes.';
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('annotationConflictsEntry'),
+        onTap: () async {
+          await Navigator.of(context).push(
+            MaterialPageRoute(
+                builder: (_) => const AnnotationConflictsScreen()),
+          );
+          await _loadConflictCount();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(
+                Icons.sync_problem_outlined,
+                color: _conflictCount > 0
+                    ? theme.colorScheme.error
+                    : theme.colorScheme.primary,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Conflictos de anotaciones',
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: compact ? 14 : 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      softWrap: true,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: compact ? 12 : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (_conflictCount > 0) ...[
+                const SizedBox(width: 6),
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '$_conflictCount',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: theme.colorScheme.onErrorContainer,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 2),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
     );
   }
 

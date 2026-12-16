@@ -52,8 +52,7 @@ class BookAnnotationRepository {
         return false;
       }
       if (kind != null && annotation.kind != kind) return false;
-      if (updatedSince != null &&
-          !annotation.updatedAt.isAfter(updatedSince)) {
+      if (updatedSince != null && !annotation.updatedAt.isAfter(updatedSince)) {
         return false;
       }
       return true;
@@ -167,8 +166,7 @@ class BookAnnotationRepository {
         .findAll();
     if (olderThan == null) return deleted;
     return deleted
-        .where((a) =>
-            a.deletedAt != null && a.deletedAt!.isBefore(olderThan))
+        .where((a) => a.deletedAt != null && a.deletedAt!.isBefore(olderThan))
         .toList();
   }
 
@@ -292,6 +290,17 @@ class BookAnnotationRepository {
       ..conflict = false
       ..lastSyncedAt = syncedAt ?? _clock()
       ..serverRevision = serverRevision;
+    await _isar.writeTxn(() async {
+      await _isar.bookAnnotations.put(existing);
+    });
+    return existing;
+  }
+
+  /// Updates the `conflict` flag of [id] without changing its dirty state.
+  Future<BookAnnotation?> setConflictFlag(String id, bool conflict) async {
+    final existing = await getById(id);
+    if (existing == null) return null;
+    existing.conflict = conflict;
     await _isar.writeTxn(() async {
       await _isar.bookAnnotations.put(existing);
     });

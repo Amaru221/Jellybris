@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
+import 'package:jellybris/models/annotation_conflict.dart';
 import 'package:jellybris/models/annotation_dto.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/services/annotation_api.dart';
+import 'package:jellybris/services/annotation_conflict_repository.dart';
 import 'package:jellybris/services/annotation_sync_engine.dart';
 import 'package:jellybris/services/annotation_sync_queue.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
@@ -117,6 +119,7 @@ void main() {
   late DateTime localNow;
   late BookAnnotationRepository repository;
   late AnnotationSyncQueue queue;
+  late AnnotationConflictRepository conflictRepository;
   late _FakeAnnotationApi api;
   late InMemoryAnnotationSyncCursorStore cursorStore;
   late AnnotationSyncEngine engine;
@@ -189,21 +192,31 @@ void main() {
 
   setUpAll(() async {
     await ensureIsarNativeLibrary();
-    tempDir = await Directory.systemTemp.createTemp('jb_annotation_engine_test');
-    isar = await Isar.open([BookAnnotationSchema], directory: tempDir.path);
+    tempDir =
+        await Directory.systemTemp.createTemp('jb_annotation_engine_test');
+    isar = await Isar.open(
+      [BookAnnotationSchema, AnnotationConflictSchema],
+      directory: tempDir.path,
+    );
   });
 
   setUp(() async {
-    await isar.writeTxn(() => isar.bookAnnotations.clear());
+    await isar.writeTxn(() async {
+      await isar.bookAnnotations.clear();
+      await isar.annotationConflicts.clear();
+    });
     localNow = DateTime.utc(2026, 12, 16, 10);
     repository = BookAnnotationRepository(isar, clock: () => localNow);
     queue = AnnotationSyncQueue(repository);
+    conflictRepository =
+        AnnotationConflictRepository(isar, clock: () => localNow);
     api = _FakeAnnotationApi();
     cursorStore = InMemoryAnnotationSyncCursorStore();
     conflictCounter = 0;
     engine = AnnotationSyncEngine(
       api: api,
       queue: queue,
+      conflictRepository: conflictRepository,
       cursorStore: cursorStore,
       conflictIdGenerator: () =>
           '99999999-9999-4999-8999-${(++conflictCounter).toString().padLeft(12, '0')}',
@@ -255,7 +268,8 @@ void main() {
     expect((await repository.getById(_id1))!.serverRevision, 4);
   });
 
-  test('sync pushes pending upserts and tombstones then clears dirty', () async {
+  test('sync pushes pending upserts and tombstones then clears dirty',
+      () async {
     await queue.enqueueUpsert(localAnnotation(note: 'new local'));
 
     final first = await engine.sync(userId: _userId);
@@ -360,6 +374,34 @@ void main() {
     expect(copy.dirty, isFalse);
     expect(copy.serverRevision, 1);
     expect(api.serverGet(conflict.conflictCopyId!)!.note, 'remote edit');
+  });
+
+  test('conflict is persisted with local and remote snapshots', () async {
+    localNow = DateTime.utc(2026, 12, 16, 9);
+    await queue.enqueueUpsert(localAnnotation(
+      note: 'local edit',
+      updatedAt: DateTime.utc(2026, 12, 16, 9),
+      serverRevision: 1,
+    ));
+    api.seed(remoteDto(
+      note: 'remote edit',
+      updatedAt: DateTime.utc(2026, 12, 16, 10),
+      revision: 2,
+    ));
+    api.serverNow = DateTime.utc(2026, 12, 16, 10, 1);
+
+    final summary = await engine.sync(userId: _userId);
+    final conflict = summary.conflicts.single;
+
+    final records = await conflictRepository.listForUser(_userId);
+    expect(records, hasLength(1));
+    final record = records.single;
+    expect(record.itemId, _item1);
+    expect(record.annotationId, _id1);
+    expect(record.conflictCopyId, conflict.conflictCopyId);
+    expect(conflictRepository.localAnnotation(record).note, 'local edit');
+    expect(conflictRepository.remoteAnnotation(record).note, 'remote edit');
+    expect(await conflictRepository.countForUser(_userId), 1);
   });
 
   test('remote tombstone wins over an older clean local annotation', () async {

@@ -9,6 +9,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/services/annotation_api.dart';
+import 'package:jellybris/services/annotation_conflict_repository.dart';
 import 'package:jellybris/services/annotation_sync_engine.dart';
 import 'package:jellybris/services/annotation_sync_queue.dart';
 import 'package:jellybris/services/annotation_sync_service.dart';
@@ -59,11 +60,13 @@ class AnnotationSyncRuntime {
   final String userId;
   final AnnotationSyncService service;
   final AnnotationSyncQueue queue;
+  final AnnotationConflictRepository? conflictRepository;
 
   const AnnotationSyncRuntime({
     required this.userId,
     required this.service,
     required this.queue,
+    this.conflictRepository,
   });
 }
 
@@ -135,12 +138,18 @@ class AnnotationSyncController extends ChangeNotifier {
       final api = await AnnotationApi.fromPreferences(prefs: prefs);
       final repository = BookAnnotationRepository(isar);
       final queue = AnnotationSyncQueue(repository);
-      final engine = AnnotationSyncEngine(api: api, queue: queue);
+      final conflictRepository = AnnotationConflictRepository(isar);
+      final engine = AnnotationSyncEngine(
+        api: api,
+        queue: queue,
+        conflictRepository: conflictRepository,
+      );
       final service = AnnotationSyncService(engine: engine);
       return AnnotationSyncRuntime(
         userId: userId,
         service: service,
         queue: queue,
+        conflictRepository: conflictRepository,
       );
     } catch (_) {
       return null;

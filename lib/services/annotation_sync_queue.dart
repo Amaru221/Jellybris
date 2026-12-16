@@ -90,6 +90,9 @@ class AnnotationSyncQueue {
         syncedAt: syncedAt,
       );
 
+  Future<BookAnnotation?> setConflictFlag(String id, bool conflict) =>
+      _repository.setConflictFlag(id, conflict);
+
   /// Replaces/inserts the local row with a server version and clears dirty.
   Future<BookAnnotation> applyServerVersion(
     BookAnnotation remote, {

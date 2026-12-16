@@ -14,6 +14,7 @@ import 'package:dio/dio.dart';
 import 'package:jellybris/models/annotation_dto.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/services/annotation_api.dart';
+import 'package:jellybris/services/annotation_conflict_repository.dart';
 import 'package:jellybris/services/annotation_sync_queue.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -61,7 +62,8 @@ class SharedPreferencesAnnotationSyncCursorStore
 class InMemoryAnnotationSyncCursorStore implements AnnotationSyncCursorStore {
   final Map<String, DateTime> _cursors = <String, DateTime>{};
 
-  Map<String, DateTime> get cursors => Map<String, DateTime>.unmodifiable(_cursors);
+  Map<String, DateTime> get cursors =>
+      Map<String, DateTime>.unmodifiable(_cursors);
 
   @override
   Future<DateTime?> read(String scope) async => _cursors[scope];
@@ -124,10 +126,12 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
     required this.api,
     required this.queue,
     AnnotationSyncCursorStore? cursorStore,
+    this.conflictRepository,
     math.Random? random,
     String Function()? conflictIdGenerator,
     DateTime Function()? clock,
-  })  : cursorStore = cursorStore ?? SharedPreferencesAnnotationSyncCursorStore(),
+  })  : cursorStore =
+            cursorStore ?? SharedPreferencesAnnotationSyncCursorStore(),
         _random = random ?? math.Random.secure(),
         _conflictIdGenerator = conflictIdGenerator,
         _clock = clock ?? (() => DateTime.now().toUtc());
@@ -135,6 +139,7 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
   final AnnotationApi api;
   final AnnotationSyncQueue queue;
   final AnnotationSyncCursorStore cursorStore;
+  final AnnotationConflictRepository? conflictRepository;
   final math.Random _random;
   final String Function()? _conflictIdGenerator;
   final DateTime Function() _clock;
@@ -256,6 +261,7 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
       final localWins = local.updatedAt.isAfter(remote.updatedAt);
       if (localWins) {
         final copyId = await _createConflictCopy(remote);
+        await _recordConflict(local: local, remote: remote, copyId: copyId);
         final updatedLocal = local
           ..serverRevision = remote.serverRevision
           ..conflict = false;
@@ -267,6 +273,7 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
         ));
       } else {
         final copyId = await _createConflictCopy(local);
+        await _recordConflict(local: local, remote: remote, copyId: copyId);
         await queue.applyServerVersion(remote, syncedAt: syncedAt);
         conflicts.add(AnnotationSyncConflict(
           annotationId: local.id,
@@ -274,6 +281,24 @@ class AnnotationSyncEngine implements AnnotationSynchronizer {
           winner: AnnotationSyncWinner.remote,
         ));
       }
+    }
+  }
+
+  Future<void> _recordConflict({
+    required BookAnnotation local,
+    required BookAnnotation remote,
+    String? copyId,
+  }) async {
+    final repository = conflictRepository;
+    if (repository == null) return;
+    await repository.addConflict(
+      local: local,
+      remote: remote,
+      conflictCopyId: copyId,
+    );
+    await queue.setConflictFlag(local.id, true);
+    if (copyId != null) {
+      await queue.setConflictFlag(copyId, true);
     }
   }
 

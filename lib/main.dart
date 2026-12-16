@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
 import 'package:jellybris/screens/loginScreen.dart';
@@ -7,6 +7,7 @@ import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/models/annotation_conflict.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
@@ -39,8 +40,9 @@ typedef _GetSystemMetricsDart = int Function(int index);
 Size _primaryScreenSize() {
   try {
     final user32 = DynamicLibrary.open('user32.dll');
-    final getMetrics = user32.lookupFunction<_GetSystemMetricsNative,
-        _GetSystemMetricsDart>('GetSystemMetrics');
+    final getMetrics =
+        user32.lookupFunction<_GetSystemMetricsNative, _GetSystemMetricsDart>(
+            'GetSystemMetrics');
     final width = getMetrics(0); // SM_CXSCREEN
     final height = getMetrics(1); // SM_CYSCREEN
     if (width > 0 && height > 0) {
@@ -103,9 +105,10 @@ Future<void> main() async {
 
   // Mobile-only system UI configuration. On Windows this is a no-op.
   if (isMobilePlatform) {
-    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky, overlays: [
-      SystemUiOverlay.top,
-    ]);
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky,
+        overlays: [
+          SystemUiOverlay.top,
+        ]);
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarBrightness: Brightness.dark,
@@ -129,9 +132,15 @@ Future<void> main() async {
   // the user's Documents folder only contains the library they chose.
   final Directory dataDir = await getAppDataDirectory();
   await dataDir.create(recursive: true);
-  final isar = await Isar.open(
-      [EntrySchema, FolderSchema, LoginSchema, BookAnnotationSchema, ReadingProgressLocalSchema, ClientDataBlobLocalSchema],
-      directory: dataDir.path);
+  final isar = await Isar.open([
+    EntrySchema,
+    FolderSchema,
+    LoginSchema,
+    BookAnnotationSchema,
+    AnnotationConflictSchema,
+    ReadingProgressLocalSchema,
+    ClientDataBlobLocalSchema
+  ], directory: dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
 
   localPath = await resolveLibraryDirectory();
