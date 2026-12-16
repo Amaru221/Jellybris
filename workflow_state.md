@@ -1,13 +1,15 @@
 # Workflow State — Jellybris
 
 > Documento operativo para agentes (humanos o subagentes) que ejecutan la hoja de ruta de Jellybris.
-> Fuente: hoja de ruta acordada de **5 etapas** (base/plataformas → visor y anotaciones → UI/UX → plugin propio y sincronización → Linux).
+> Fuente: hoja de ruta acordada de **6 etapas** (base/plataformas → visor y anotaciones → UI/UX → plugin propio y sincronización → Linux → progreso de lectura, blobs de cliente y estadísticas).
 >
 > **Regla de oro:** las decisiones marcadas como `Pendiente` **no se asumen ni se implementan por adelantado**. Cuando una tarea llegue a una de ellas, se detiene esa parte, se elige una opción, se documenta en el Registro de decisiones y después se implementa.
 >
 > **Actualización 2026-12-15:** D-01 a D-05 han sido decididas por el usuario y se incorporan como base fija del desarrollo. Se añade la Etapa 5 (Linux).
 >
-> **Actualización 2026-12-16:** por instrucción expresa del usuario se adelanta el inicio de la Etapa 4 tras E3-T3. E4-T1..E4-T11 quedan completadas: plugin propio Jellyfin 12.x en .NET 10 (API REST, SQLite, validación/seguridad, empaquetado ZIP, `manifest.json` y release `v0.1.0.0` en **https://github.com/Amaru221/Jellyfin.Plugin.Jellybris**) y cliente Flutter (AnnotationApi/DTOs, cola local-first, motor de sincronización con conflictos/backoff/conectividad, modo degradado e integración UI/login/lectores). Falta solo E4-T12 (validación E2E contra Jellyfin 12.4 real).
+> **Actualización 2026-12-16:** por instrucción expresa del usuario se adelanta el inicio de la Etapa 4 tras E3-T3. E4-T1..E4-T11 quedan completadas: plugin propio Jellyfin 12.x en .NET 10 (API REST, SQLite, validación/seguridad, empaquetado ZIP, `manifest.json` y release `v0.1.0.1` en **https://github.com/Amaru221/Jellyfin.Plugin.Jellybris**) y cliente Flutter (AnnotationApi/DTOs, cola local-first, motor de sincronización con conflictos/backoff/conectividad, modo degradado e integración UI/login/lectores). Falta solo E4-T12 (validación E2E contra Jellyfin 12.4 real).
+
+> **Actualización 2026-12-16 (hoja de ruta):** se añade la **Etapa 6 — Progreso de lectura, blobs de cliente y estadísticas** como última etapa, a ejecutar después de completar las Etapas 1–5 (incluidas las validaciones E2E pendientes E4-T12/E5-T9).
 
 ---
 
@@ -24,7 +26,7 @@
 
 ### Reglas para el agente
 
-1. **Trabajar en orden de etapa** (1 → 2 → 3 → 4 → 5). No empezar la siguiente sin cumplir el criterio de cierre de la anterior, salvo instrucción expresa. La Etapa 5 (Linux) puede adelantarse en paralelo a partir de la Etapa 1 si hay entorno Linux/WSL/CI, pero no se cierra hasta que las Funcionalidades de las Etapas 2–4 funcionen también en Linux.
+1. **Trabajar en orden de etapa** (1 → 2 → 3 → 4 → 5 → 6). No empezar la siguiente sin cumplir el criterio de cierre de la anterior, salvo instrucción expresa. La Etapa 5 (Linux) puede adelantarse en paralelo a partir de la Etapa 1 si hay entorno Linux/WSL/CI, pero no se cierra hasta que las Funcionalidades de las Etapas 2–4 funcionen también en Linux. La Etapa 6 es la última y no se inicia hasta finalizar las Etapas 1–5.
 2. **Antes de tocar una tarea:** leerla completa, revisar sus referencias y comprobar si tiene una decisión pendiente asociada.
 3. **Al terminar una tarea:** marcar la casilla, añadir una línea en `Registro de progreso` (fecha, agente, tarea, commit, evidencia) y actualizar el estado de la etapa si aplica.
 4. **Al tomar una decisión:** rellenar la fila correspondiente en `Registro de decisiones` con fecha, opción elegida, motivo e impacto. Cambiar el estado de la decisión de `Pendiente` a `Tomada`.
@@ -48,7 +50,7 @@
 - **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos:** solo `submodules/tentacle`. `jellybook_epub_view` se retiró como submódulo en E2-T7 y se usa la copia vendorizada `third_party/jellybook_epub_view`; `epubx` está vendorizado en `third_party/epubx`.
 - **NuGet (Windows):** `flutter_inappwebview_windows` necesita `nuget` en el `PATH` para descargar WebView2/WIL/nlohmann.json. En Windows, `nuget.exe` 8.0.1 está en `D:\Personal-D\tools\nuget`; anteponerlo al `PATH` al compilar. En CI lo instala `nuget/setup-nuget@v2`. `windows/CMakeLists.txt` define `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` para MSVC 2026.
-- **Plugin Jellyfin (.NET):** la Etapa 4 usa **.NET 10** (`net10.0`) con `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0 y `Microsoft.Data.Sqlite` 10.0.16 (SQLitePCLRaw 2.1.14). El SDK 10.0.405 está instalado localmente en `C:\Users\null221\.dotnet10` (no está en el `PATH` global; anteponerlo en cada shell). El proyecto, los tests y la documentación del plugin viven en el repositorio externo **https://github.com/Amaru221/Jellyfin.Plugin.Jellybris**; allí `dotnet test Jellyfin.Plugin.Jellybris.sln` pasa 38/38 y el build Release es correcto. Release `v0.1.0.0` publicada con el ZIP empaquetado y el manifiesto de repositorio Jellyfin en `https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json`. Cliente Flutter E4-T6 en `lib/services/annotation_api.dart` y `lib/models/annotation_dto.dart` (ver `docs/plugin-client.md`). Cola local-first y motor de sincronización E4-T7/E4-T8 en `lib/services/annotation_sync_queue.dart`, `annotation_sync_engine.dart` y `annotation_sync_service.dart` (ver `docs/plugin-sync.md`). Controlador/UI de sincronización E4-T9/E4-T10 en `lib/services/annotation_sync_controller.dart`, `lib/widgets/annotation_sync_banner.dart` y `lib/widgets/annotations_panel.dart`, con hooks en login y lectores (ver `docs/plugin-sync-ui.md`).
+- **Plugin Jellyfin (.NET):** la Etapa 4 usa **.NET 10** (`net10.0`) con `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0 y `Microsoft.Data.Sqlite` 10.0.16 (SQLitePCLRaw 2.1.14). El SDK 10.0.405 está instalado localmente en `C:\Users\null221\.dotnet10` (no está en el `PATH` global; anteponerlo en cada shell). El proyecto, los tests y la documentación del plugin viven en el repositorio externo **https://github.com/Amaru221/Jellyfin.Plugin.Jellybris**; allí `dotnet test Jellyfin.Plugin.Jellybris.sln` pasa 38/38 y el build Release es correcto. Release `v0.1.0.1` publicada con el ZIP empaquetado y el manifiesto de repositorio Jellyfin (array JSON) en `https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manifest.json`. Cliente Flutter E4-T6 en `lib/services/annotation_api.dart` y `lib/models/annotation_dto.dart` (ver `docs/plugin-client.md`). Cola local-first y motor de sincronización E4-T7/E4-T8 en `lib/services/annotation_sync_queue.dart`, `annotation_sync_engine.dart` y `annotation_sync_service.dart` (ver `docs/plugin-sync.md`). Controlador/UI de sincronización E4-T9/E4-T10 en `lib/services/annotation_sync_controller.dart`, `lib/widgets/annotation_sync_banner.dart` y `lib/widgets/annotations_panel.dart`, con hooks en login y lectores (ver `docs/plugin-sync-ui.md`).
 - **Pruebas:** `flutter test` tiene 168 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
@@ -98,6 +100,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~95 %) | Base adaptativa y atajos; E3-T1 (teclado, menús contextuales, zoom PDF con Ctrl+rueda, ayuda de atajos), E3-T2 (panel de notas adaptativo con filtros y estado de sincronización), E3-T3 (pantallas heredadas adaptativas y ancho de línea EPUB 800 px) y E3-T4 (pruebas responsive 360/768/1280/1920, navegación y panel de notas, overflow corregido) completadas; falta preparación iOS/macOS (E3-T5, requiere Mac/Xcode). |
 | 4. Plugin propio y sincronización | 🟡 Parcial (~90 %) | Código, tests y documentación del plugin en el repositorio externo **https://github.com/Amaru221/Jellyfin.Plugin.Jellybris**: E4-T1 (alcance MVP congelado), E4-T2 (proyecto en C#/.NET 10 con Jellyfin 12.4.0, `BasePlugin`, DI y manifiestos), E4-T3 (controlador REST autenticado `/Jellybris/Annotations` con aislamiento por usuario, validación de acceso al `itemId`, tombstones y `Sync` incremental), E4-T4 (SQLite `DataPath/Jellybris/annotations.db` con migraciones `user_version`, índices, WAL, backups online e integrity check), E4-T5 (límites/validación centralizada, errores estructurados y pruebas de integración/aislamiento) y E4-T11 (ZIP + `manifest.json` + guía de instalación, release `v0.1.0.0`) completadas en el repo del plugin; E4-T6 (`AnnotationApi` + `AnnotationDto` en Flutter, detección de plugin ausente), E4-T7 (cola local-first con filtros por ítem, tombstones, `applyRemote`/`markSynced`), E4-T8 (motor pull-first/push-second, cursores incrementales, fusión por `updatedAt`+`revision`, copias de conflicto, tombstones, backoff y recuperación de conectividad), E4-T9 (modo degradado con banner/snackbar y bloqueo nulo de lectura/anotaciones) y E4-T10 (panel con estados/errores/reintento, hooks de login/libro y subida tras cambios locales) completadas en JellyBris. Falta solo E4-T12 (validación E2E contra Jellyfin 12.4 real). |
 | 5. Linux (desarrollo y compilación) | 🟡 Parcial (~95 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado, tests Linux, servicios de plataforma XDG/keyring/diálogos/audio (E5-T1..E5-T4), lectores/anotaciones (E5-T5), UI/UX Linux (E5-T6), empaquetado Linux tar.gz + .deb con checksums (E5-T7, D-09) y CI Linux con smoke Xvfb y artifact (E5-T8) completados; falta validación E2E (E5-T9). |
+| 6. Progreso de lectura, blobs de cliente y estadísticas | 🔴 No iniciado (0 %) | Etapa final planificada: sincronización de progreso de lectura de 3 niveles con conflicto 409, batch de progreso, blobs JSON opacos por usuario/libro, sesiones de lectura, estadísticas de lectura y su integración offline-first en Flutter. |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
@@ -605,10 +608,66 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 9. Backlog futuro (fuera del alcance de estas etapas)
+## 9. Etapa 6 — Progreso de lectura, blobs de cliente y estadísticas
+
+**Objetivo:** ampliar el plugin propio y la app con sincronización de progreso de lectura multiformato, datos opacos de cliente y seguimiento/estadísticas de lectura, manteniendo el modelo local-first/offline-first, el aislamiento por usuario y la validación de acceso al `itemId`.
+
+**Estado:** 🔴 No iniciado (0 %).
+
+**Prerrequisitos:** Etapas 1–5 completadas, incluidas las validaciones E2E **E4-T12** y **E5-T9**. Reutiliza la base del plugin Jellyfin 12.x (.NET 10, SQLite, migraciones, `AnnotationsController`/validadores, empaquetado y `manifest.json`) y el cliente Flutter (`AnnotationApi`/DTOs, cola local-first, `AnnotationSyncController`, `connectivity_plus`).
+
+**Fuera de alcance de esta etapa:** Library Browsing, Book Downloads, Cover Extraction, Page Streaming y Adaptive Page Cache no se reimplementan en el plugin; se siguen usando las APIs de Jellyfin Core y la lectura local de JellyBris. Quedan en backlog solo si se decide una estrategia de lectura remota sin descarga.
+
+### Tareas
+
+- [ ] **E6-T1 — Reading Progress Sync (3 niveles + conflicto 409).**
+  - Modelo de progreso por usuario/libro:
+    - **Tier 1 (universal):** `percentage`, `position` (token opaco CFI/offset), `isFinished`.
+    - **Tier 2 (página):** `currentPage`, `totalPages`.
+    - **Tier 3 (capítulo, EPUB/FB2):** `chapterIndex`, `chapterTitle`, `pageInChapter`, `totalPagesInChapter`.
+    - Metadatos: `updatedAt`, `lastReadAt`, `revision` y dispositivo si aplica.
+  - Endpoint REST autenticado para leer y actualizar el progreso de un libro (por ejemplo `GET/PUT /Jellybris/Progress/{itemId}`), con `UserId` desde la identidad autenticada y validación de acceso al `itemId`.
+  - Sincronización offline: si el cliente envía un `lastReadAt` obsoleto, el servidor responde **`409 Conflict`** con el estado actual del servidor para que el cliente pueda fusionar sin perder progreso.
+  - Persistencia SQLite con nueva migración versionada e índices por `(UserId, ItemId)` y `UpdatedAt`.
+- [ ] **E6-T2 — Batch Progress Sync (`PUT /progress/batch`).**
+  - Actualización masiva de hasta **100 libros** en una sola petición para clientes offline-first que reconectan.
+  - Reutiliza validación, control de acceso y detección de conflictos de E6-T1; los conflictos se reportan por elemento sin perder los cambios válidos.
+  - Validación del límite de 100 entradas y de que no haya `itemId` duplicados o inválidos.
+- [ ] **E6-T3 — Client Data Blobs.**
+  - Blob JSON opaco por usuario y libro para datos sin esquema fijo: ajustes del lector, marcas propias, citas, etc.
+  - Almacenamiento literal y sin inspección semántica por parte del servidor, con validación de JSON, límite de tamaño documentado y prohibición de guardar secretos.
+  - Endpoints por libro y variante batch para reconciliación offline, con el mismo control de acceso al `itemId` y detección de conflictos por `updatedAt` que el progreso.
+- [ ] **E6-T4 — Reading Sessions.**
+  - Ciclo de vida `start` / `heartbeat` / `end` para sesiones de lectura activas.
+  - Tarea programada de Jellyfin que cierra automáticamente sesiones inactivas; timeout configurable en la configuración del plugin, por defecto **30 minutos**.
+  - Persistencia de sesiones por usuario/libro y validación de acceso al libro.
+- [ ] **E6-T5 — Reading Statistics.**
+  - Estadísticas por usuario: tiempo total de lectura, número de sesiones, libros terminados, medias diarias, racha actual y racha más larga, desglose de los últimos 30 días y tiempo por libro.
+  - Cálculo coherente a partir de sesiones y progreso, con endpoint autenticado de solo lectura y tests de agregación.
+- [ ] **E6-T6 — Integración offline-first en JellyBris (Flutter).**
+  - Cliente/DTOs para progreso, batch, blobs, sesiones y estadísticas; persistencia local en Isar y cola de cambios pendientes.
+  - Sincronización al iniciar sesión, al abrir el libro, al cambiar el progreso y al recuperar conectividad; manejo del `409 Conflict` con fusión y sin pérdida de datos.
+  - Sesiones de lectura desde los lectores (heartbeat/end) y UI para mostrar progreso sincronizado y estadísticas; mantener el modo degradado si el plugin no está disponible.
+- [ ] **E6-T7 — Empaquetado, documentación y validación E2E.**
+  - Migraciones SQLite, tests unitarios/de integración del plugin, tests Flutter, actualización de `plugin.xml`/`meta.json`/`manifest.json` y nueva release del plugin.
+  - Documentar API, almacenamiento, instalación y conflictos; validar con Jellyfin 12.4 real/Docker, dos dispositivos con el mismo usuario, aislamiento entre usuarios y cambios offline que se sincronizan al reconectar.
+  - Verificar no regresiones en Windows, Android y Linux.
+
+### Criterio de cierre de Etapa 6
+
+- El progreso de lectura de un libro se sincroniza entre dispositivos con el mismo usuario en los tres niveles disponibles según el formato, resolviendo `409 Conflict` sin perder datos.
+- Un lote de hasta 100 libros actualiza progreso offline al reconectar y reporta conflictos por elemento.
+- Los blobs JSON por usuario/libro están aislados, validados, limitados en tamaño y sincronizados con detección de conflictos `updatedAt` (individual y batch).
+- Las sesiones de lectura tienen `start`/`heartbeat`/`end` y las inactivas se cierran automáticamente con timeout configurable (30 min por defecto).
+- Las estadísticas por usuario y el tiempo por libro son correctas y están cubiertas por tests.
+- Tests del plugin y Flutter en verde, builds Windows/Android/Linux correctos y documentación/release actualizadas.
+
+---
+
+## 10. Backlog futuro (fuera del alcance de estas etapas)
 
 - Exportar/importar anotaciones y compartirlas entre usuarios (diferido por D-04).
-- Etiquetas avanzadas, carpetas de notas y estadísticas de lectura.
+- Etiquetas avanzadas y carpetas de notas.
 - Sincronización en tiempo real (WebSocket) más allá de la sincronización al abrir/guardar.
 - Publicación oficial en stores (MSIX firmado, App Store, Play Store) y repositorios Linux (Flatpak, Snap, AUR).
 - Firma de código Windows y CI/CD de releases automáticas.
@@ -617,7 +676,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 10. Registro de progreso
+## 11. Registro de progreso
 
 Añadir una fila por tarea completada. Formato sugerido:
 
@@ -670,11 +729,11 @@ Añadir una fila por tarea completada. Formato sugerido:
 
 ### Próxima tarea recomendada al retomar
 
-**E4-T12 — Validación extremo a extremo** contra Jellyfin 12.4 real y contenedor Docker: login, instalación del plugin desde `manifest.json`, biblioteca, dos dispositivos con el mismo usuario y aislamiento entre usuarios, cambios offline que se sincronizan al reconectar y verificación de no regresiones en Windows/Android/Linux. En paralelo sigue pendiente **E5-T9 — E2E Linux**; **E3-T5** queda pendiente de entorno macOS con Xcode (D-07 macOS).
+**E4-T12 — Validación extremo a extremo** contra Jellyfin 12.4 real y contenedor Docker: login, instalación del plugin desde `manifest.json`, biblioteca, dos dispositivos con el mismo usuario y aislamiento entre usuarios, cambios offline que se sincronizan al reconectar y verificación de no regresiones en Windows/Android/Linux. En paralelo sigue pendiente **E5-T9 — E2E Linux**; **E3-T5** queda pendiente de entorno macOS con Xcode (D-07 macOS). Una vez cerradas las Etapas 1–5, iniciar la **Etapa 6 — Progreso de lectura, blobs de cliente y estadísticas** por E6-T1/E6-T2.
 
 ---
 
-## 11. Plantilla de actualización para el agente
+## 12. Plantilla de actualización para el agente
 
 Al completar una tarea:
 
