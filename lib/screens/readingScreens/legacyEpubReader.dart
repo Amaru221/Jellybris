@@ -22,12 +22,14 @@ import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
+import 'package:jellybris/utils/reading_progress.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/epub_font_menu_button.dart';
+import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:jellybook_epub_view/jellybook_epub_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -57,6 +59,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   bool _annotationDialogOpen = false;
   bool _showAnnotationsPanel = false;
   EpubFontOption _fontOption = epubFontOptions.first;
+  double _progress = 0;
   String? _lastJumpedAnnotationId;
   BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
@@ -719,6 +722,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
+          bottom: ReaderProgressBar(value: _progress),
           actions: [
             IconButton(
               tooltip: bookmark.isEmpty ? 'Añadir marcador' : 'Quitar marcador',
@@ -854,9 +858,17 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                                     ?.replaceAll('\n', ' ')
                                     .trim() ??
                                 '';
+                            final totalChapters =
+                                _epubController?.tableOfContents().length ?? 0;
+                            final progress = computeLegacyEpubProgress(
+                              chapterNumber: chapter?.chapterNumber ?? 0,
+                              chapterProgressPercent: chapter?.progress ?? 0,
+                              totalChapters: totalChapters,
+                            );
                             if (mounted) {
                               setState(() {
                                 if (label.isNotEmpty) _chapterLabel = label;
+                                _progress = progress;
                               });
                             }
                           },

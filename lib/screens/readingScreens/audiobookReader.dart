@@ -11,6 +11,7 @@ import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
+import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:window_manager/legacy.dart';
 
@@ -222,6 +223,11 @@ class _AudioBookReaderState extends State<AudioBookReader> {
             ),
           const SizedBox(width: 6),
         ],
+        bottom: ReaderProgressBar(
+          value: _duration > Duration.zero
+              ? _position.inMilliseconds / _duration.inMilliseconds
+              : 0,
+        ),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
