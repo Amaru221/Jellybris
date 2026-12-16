@@ -1,4 +1,7 @@
-# Builds the Windows Release bundle and creates dist\Jellybris-Windows-x64.zip
+# Builds the Windows Release bundle and creates:
+#   dist\Jellybris-Windows-x64.zip          (portable/auto-updater)
+#   dist\Jellybris-Setup-Windows-x64.exe    (autonomous per-user installer)
+#   dist\*.sha256                           (SHA-256 checksums)
 # Usage: powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1 [-SkipBuild]
 param([switch]$SkipBuild)
 $ErrorActionPreference = 'Stop'
@@ -49,9 +52,53 @@ try {
     # The in-app updater verifies <asset>.sha256 when it is published alongside the asset.
     $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $zipPath).Hash.ToLower()
     "$hash  $(Split-Path -Leaf $zipPath)" | Set-Content -LiteralPath "$zipPath.sha256" -Encoding ascii
-    $size = [math]::Round((Get-Item $zipPath).Length / 1MB, 1)
-    Write-Host "Package ready: $zipPath ($size MB)"
+    $zipSize = [math]::Round((Get-Item $zipPath).Length / 1MB, 1)
+    Write-Host "Package ready: $zipPath ($zipSize MB)"
     Write-Host "Portable folder: $packageDir"
+
+    Write-Host '==> Compiling autonomous Windows installer'
+    $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    if (-not (Test-Path $csc)) {
+        $cscX86 = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
+        if (Test-Path $cscX86) { $csc = $cscX86 }
+    }
+    if (-not (Test-Path $csc)) {
+        throw 'csc.exe from .NET Framework 4.x was not found. Install .NET Framework 4.x to build the installer.'
+    }
+    $installerSource = Join-Path $root 'scripts\JellybrisInstaller.cs'
+    $iconPath = Join-Path $root 'windows\runner\resources\app_icon.ico'
+    $setupPath = Join-Path $distRoot 'Jellybris-Setup-Windows-x64.exe'
+    if (Test-Path $setupPath) { Remove-Item $setupPath -Force }
+    $cscArgs = @(
+        '/nologo',
+        '/target:winexe',
+        '/optimize+',
+        "/out:$setupPath",
+        "/resource:$zipPath,JellybrisPayload.zip",
+        '/r:System.dll',
+        '/r:System.Core.dll',
+        '/r:System.Drawing.dll',
+        '/r:System.Windows.Forms.dll',
+        '/r:System.IO.Compression.dll',
+        '/r:System.IO.Compression.FileSystem.dll',
+        '/r:Microsoft.CSharp.dll',
+        $installerSource
+    )
+    if (Test-Path $iconPath) {
+        $cscArgs = @("/win32icon:$iconPath") + $cscArgs
+    }
+    & $csc @cscArgs
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $setupPath)) {
+        throw 'Could not compile the autonomous Windows installer.'
+    }
+    $setupHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $setupPath).Hash.ToLower()
+    "$setupHash  $(Split-Path -Leaf $setupPath)" | Set-Content -LiteralPath "$setupPath.sha256" -Encoding ascii
+    $setupSize = [math]::Round((Get-Item $setupPath).Length / 1MB, 1)
+    Write-Host "Installer ready: $setupPath ($setupSize MB)"
+    # Remove the old standalone 179 KB executable: the .exe is now the installer.
+    $legacyExe = Join-Path $distRoot 'Jellybris-Windows-x64.exe'
+    if (Test-Path $legacyExe) { Remove-Item $legacyExe -Force }
+    if (Test-Path "$legacyExe.sha256") { Remove-Item "$legacyExe.sha256" -Force }
 } finally {
     Pop-Location
 }

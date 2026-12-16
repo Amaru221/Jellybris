@@ -42,6 +42,7 @@ selección no distingue mayúsculas/minúsculas):
 | Plataforma | Asset | Instalación |
 | --- | --- | --- |
 | Windows | `Jellybris-Windows-x64.zip` | Automática: se extrae y un script de PowerShell espera a que salga la app, copia los archivos sobre la carpeta de instalación con `robocopy` y la reinicia. |
+| Windows (instalador manual) | `Jellybris-Setup-Windows-x64.exe` | Manual: instalador autónomo con la app integrada; instala en `%LOCALAPPDATA%\Programs\Jellybris` y crea accesos directos. El actualizador automático sigue usando el ZIP. |
 | Android | `Jellybris-Android.apk` | Automática: se descarga el APK y se abre el instalador del sistema (`REQUEST_INSTALL_PACKAGES` + `FileProvider`). |
 | Linux (AppImage) | `Jellybris-Linux-x64.AppImage` | Automática: sustituye el AppImage en ejecución (`$APPIMAGE`) y lo reinicia. |
 | Linux (portable) | `Jellybris-Linux-x64.tar.gz` | Automática: extrae el bundle, intercambia la carpeta de instalación y reinicia el ejecutable. |
@@ -51,8 +52,8 @@ selección no distingue mayúsculas/minúsculas):
 Opcionalmente, por cada asset se puede publicar `<asset>.sha256` (formato
 `<hash>  <archivo>` o solo el hash). Si existe, el actualizador descarga el
 archivo de checksum, verifica el SHA-256 del paquete descargado y cancela la
-instalación si no coincide. El script `scripts/package_windows.ps1` ya genera
-`dist/Jellybris-Windows-x64.zip`; solo falta publicar también su `.sha256`.
+instalación si no coincide. El script `scripts/package_windows.ps1` genera `dist/Jellybris-Windows-x64.zip`,
+`dist/Jellybris-Setup-Windows-x64.exe` y sus `.sha256`.
 
 Si la release no incluye un asset instalable para la plataforma actual, el
 diálogo lo indica y el botón principal abre la página de la release en GitHub.
