@@ -7,7 +7,7 @@
 >
 > **Actualización 2026-12-15:** D-01 a D-05 han sido decididas por el usuario y se incorporan como base fija del desarrollo. Se añade la Etapa 5 (Linux).
 >
-> **Actualización 2026-12-16:** por instrucción expresa del usuario se adelanta el inicio de la Etapa 4 tras E3-T3. E4-T1 (alcance del MVP congelado en `docs/plugin-mvp.md`) y E4-T2 (proyecto de plugin Jellyfin 12.x en .NET 10 con `BasePlugin`, DI, manifiestos y tests) quedan completadas.
+> **Actualización 2026-12-16:** por instrucción expresa del usuario se adelanta el inicio de la Etapa 4 tras E3-T3. E4-T1 (alcance del MVP congelado en `docs/plugin-mvp.md`) y E4-T2 (proyecto de plugin Jellyfin 12.x en .NET 10 con `BasePlugin`, DI, manifiestos y tests) quedan completadas. Después se completan en paralelo E4-T3 (controlador REST autenticado en `docs/plugin-api.md`) y E4-T4 (almacenamiento SQLite con migraciones/backups en `docs/plugin-storage.md`); suite del plugin: 26/26 tests.
 
 ---
 
@@ -48,7 +48,7 @@
 - **Linux:** estrategia E5-T1 = **Docker Ubuntu 24.04 + Flutter 3.50.3** (`docker/linux-dev.Dockerfile`, imagen `jellybris-linux-dev:3.50.3`); Docker Desktop 29.7.2 operativo. La imagen incluye `libcurl4-openssl-dev` (sentry) y `openjdk-21-jdk-headless` + `JAVA_HOME` (plugin FFI `jni`). **`flutter build linux --release` y `flutter test` (13/13) funcionan dentro del contenedor (E5-T2/E5-T3).** La app Linux empaqueta su propio 7-Zip 26.06 (`linux/tools/7zz` → `data/tools/7zz`).
 - **Submódulos:** solo `submodules/tentacle`. `jellybook_epub_view` se retiró como submódulo en E2-T7 y se usa la copia vendorizada `third_party/jellybook_epub_view`; `epubx` está vendorizado en `third_party/epubx`.
 - **NuGet (Windows):** `flutter_inappwebview_windows` necesita `nuget` en el `PATH` para descargar WebView2/WIL/nlohmann.json. En Windows, `nuget.exe` 8.0.1 está en `D:\Personal-D\tools\nuget`; anteponerlo al `PATH` al compilar. En CI lo instala `nuget/setup-nuget@v2`. `windows/CMakeLists.txt` define `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` para MSVC 2026.
-- **Plugin Jellyfin (.NET):** la Etapa 4 usa **.NET 10** (`net10.0`) con `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0. El SDK 10.0.405 está instalado localmente en `C:\Users\null221\.dotnet10` (no está en el `PATH` global; anteponerlo en cada shell). Proyecto y tests en `plugin/`; `dotnet test Jellyfin.Plugin.Jellybris.sln` (6/6) y build Release OK. Documentación en `docs/plugin-mvp.md` y `docs/plugin-development.md`.
+- **Plugin Jellyfin (.NET):** la Etapa 4 usa **.NET 10** (`net10.0`) con `Jellyfin.Controller` / `Jellyfin.Model` 12.4.0 y `Microsoft.Data.Sqlite` 10.0.16 (SQLitePCLRaw 2.1.14). El SDK 10.0.405 está instalado localmente en `C:\Users\null221\.dotnet10` (no está en el `PATH` global; anteponerlo en cada shell). Proyecto y tests en `plugin/`; `dotnet test Jellyfin.Plugin.Jellybris.sln` (26/26) y build Release OK. Documentación en `docs/plugin-mvp.md`, `docs/plugin-development.md`, `docs/plugin-api.md` y `docs/plugin-storage.md`.
 - **Pruebas:** `flutter test` tiene 111 pruebas. `test/test_bootstrap.dart` copia la librería nativa de Isar (`isar.dll`/`libisar.so`/`libisar.dylib`) desde la caché de pub a la raíz del proyecto si no existe (está en `.gitignore`). El actualizador in-app se documenta en `docs/updates.md` y se puede probar contra un servidor local con `--dart-define=JELLYBRIS_UPDATE_API_BASE=http://127.0.0.1:8099`. El lector EPUB antiguo/Linux usa la copia vendorizada y parcheada `third_party/jellybook_epub_view` (ver `third_party/README.md`).
 - **Cuidado con `window_manager`:** en `lib/main.dart` se importa `package:window_manager/legacy.dart`. **No importar `package:window_manager/window_manager.dart`** (API nueva basada en `cnativeapi`): activa un hook nativo que deja colgado `flutter test` en este entorno.
 - **CMake:** si se cambia `BINARY_NAME` o el nombre del proyecto Windows, borrar `build/` antes de reconstruir para evitar errores de caché de CMake.
@@ -96,7 +96,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 1. Base y plataformas | ✅ Completada (100 %) | Windows y Android compilan; `flutter doctor` limpio; dependencias auditadas y servicios extraídos; CI en GitHub Actions (Windows + Android) y ADR 0001 escritos. |
 | 2. Paquetes y visor con anotaciones | ✅ Completada (100 %) | Isar con `BookAnnotation` y repositorio offline-first (E2-T1/E2-T5), lector EPUB Epub.js (E2-T2), lector PDF pdfrx único (E2-T3/E2-T7), visor CBZ/CBR con marcadores/notas/zonas (E2-T4), UI de anotación local (E2-T6), motores antiguos retirados/justificados (E2-T7) y pruebas de persistencia/offline (E2-T8). |
 | 3. UI/UX escritorio + móvil | 🟡 Parcial (~90 %) | Base adaptativa y atajos; E3-T1 (teclado, menús contextuales, zoom PDF con Ctrl+rueda, ayuda de atajos), E3-T2 (panel de notas adaptativo con filtros y estado de sincronización) y E3-T3 (pantallas heredadas adaptativas y ancho de línea EPUB 800 px) completadas; faltan pruebas visuales (E3-T4) e iOS/macOS (E3-T5). |
-| 4. Plugin propio y sincronización | 🟡 Parcial (~15 %) | E4-T1 (alcance MVP congelado en `docs/plugin-mvp.md`) y E4-T2 (proyecto `plugin/Jellyfin.Plugin.Jellybris` en C#/.NET 10 con Jellyfin 12.4.0, `BasePlugin`, DI, `plugin.xml`/`meta.json` y 6 tests) completadas; faltan endpoints REST (E4-T3), almacenamiento (E4-T4), pruebas del plugin (E4-T5) y el cliente/sync Flutter (E4-T6..E4-T12). |
+| 4. Plugin propio y sincronización | 🟡 Parcial (~35 %) | E4-T1 (alcance MVP congelado), E4-T2 (proyecto `plugin/Jellyfin.Plugin.Jellybris` en C#/.NET 10 con Jellyfin 12.4.0, `BasePlugin`, DI y manifiestos), E4-T3 (controlador REST autenticado `/Jellybris/Annotations` con aislamiento por usuario, validación de acceso al `itemId`, tombstones y `Sync` incremental) y E4-T4 (SQLite `DataPath/Jellybris/annotations.db` con migraciones `user_version`, índices, WAL, backups online e integrity check) completadas; 26/26 tests. Faltan E4-T5 (seguridad/pruebas del plugin) y el cliente/sync Flutter (E4-T6..E4-T12). |
 | 5. Linux (desarrollo y compilación) | 🟡 Parcial (~90 %) | Entorno Docker, build Linux, matriz de plugins, 7-Zip empaquetado, tests Linux, servicios de plataforma XDG/keyring/diálogos/audio (E5-T1..E5-T4), lectores/anotaciones (E5-T5), UI/UX Linux (E5-T6) y empaquetado Linux tar.gz + .deb con checksums (E5-T7, D-09) completados; faltan CI Linux (E5-T8) y E2E (E5-T9). |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
@@ -153,6 +153,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 2026-12-15 | D-10 | Mantener `jellybook_epub_view` como lector EPUB temporal en Linux | `flutter_inappwebview` no soporta Linux; la implementación Linux es beta y depende de WPE WebKit no disponible en Ubuntu 24.04; CEF queda como candidato futuro | E2-T2, E5-T3, E5-T5, backlog | Asistente |
 | 2026-12-16 | D-09 | Distribución Linux en dos formatos: `tar.gz` portable + `.deb` | Mantiene compatibilidad con el actualizador in-app y cubre Ubuntu/Debian con integración de escritorio, iconos, docs y dependencias declaradas sin añadir AppImage por ahora | E5-T7, E5-T8, docs/linux-packaging.md | Asistente |
 | 2026-12-16 | D-05 | `TargetFramework` del plugin fijado a `net10.0`; paquetes Jellyfin 12.4.0; ABI mínimo 12.0.0.0 y referencia probada 12.4.0 | Los paquetes `Jellyfin.Controller`/`Jellyfin.Model` 12.4.0 declaran `net10.0`, que es el framework del SDK de plugins de Jellyfin 12.x | E4-T2..E4-T5, E4-T11, E4-T12, `plugin/` | Asistente |
+| 2026-12-16 | — | Almacenamiento del plugin en SQLite (`Microsoft.Data.Sqlite` 10.0.16) en `<DataPath>/Jellybris/annotations.db`, con `PRAGMA user_version`, WAL, clave `(UserId, Id)`, índices por `(UserId, ItemId)` y `UpdatedAt`, backups online e integrity check | Opción recomendada en E4-T4 por concurrencia, índices, migraciones y copias; `Microsoft.Data.Sqlite` 10.0.16 evita la vulnerabilidad conocida de SQLitePCLRaw 2.1.11 y fija 2.1.14 | E4-T4, E4-T5, E4-T11, E4-T12, `docs/plugin-storage.md` | Asistente |
 
 ---
 
@@ -397,7 +398,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 ## 7. Etapa 4 — Plugin propio de Jellybris y sincronización
 
 **Objetivo:** anotaciones por usuario sincronizadas entre dispositivos mediante un plugin propio de Jellyfin.
-**Estado:** 🟡 Parcial (~15 %). E4-T1 y E4-T2 completadas (adelantadas por instrucción expresa del usuario); faltan E4-T3..E4-T12.
+**Estado:** 🟡 Parcial (~35 %). E4-T1..E4-T4 completadas (adelantadas por instrucción expresa del usuario); faltan E4-T5..E4-T12.
 
 > **Fijado:** plugin propio en C#/.NET, Jellyfin **12.x mínimo** (D-05) y MVP de **subrayados, notas y marcadores** (D-04). **No** se usa `jellyfin-plugin-bookreader` como solución final.
 
@@ -422,7 +423,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
     - Tests (`PluginTests`, `PluginServiceRegistratorTests`, `PluginManifestTests`): 6 pruebas que cubren constructor/identidad, configuración, registro DI singleton y coherencia de `plugin.xml`, `meta.json` y versión del ensamblado.
     - Documentación: `docs/plugin-development.md` (requisitos, estructura, decisiones técnicas y comandos).
   - **Verificación:** `dotnet test Jellyfin.Plugin.Jellybris.sln` 6/6 en verde; `dotnet build -c Release` 0 avisos/0 errores; salida Release con `Jellyfin.Plugin.Jellybris.dll`, `plugin.xml`, `meta.json`, `.deps.json` y `.xml` de documentación, sin DLL del servidor.
-- [ ] **E4-T3 — Controlador REST autenticado.**
+- [x] **E4-T3 — Controlador REST autenticado.**
   - `[ApiController]` con `[Authorize]`.
   - Obtener el `UserId` desde la identidad autenticada por Jellyfin; **nunca** confiar en un `userId` enviado por el cliente.
   - Validar que el usuario tiene acceso al `itemId` antes de leer/escribir.
@@ -432,10 +433,27 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
     - `PUT /Jellybris/Annotations/{id}` — editar.
     - `DELETE /Jellybris/Annotations/{id}` — borrado lógico (*tombstone*).
     - `POST /Jellybris/Annotations/Sync` — lote de cambios + `since` para sincronización incremental.
-- [ ] **E4-T4 — Almacenamiento persistente.**
+  - Implementación:
+    - `Controllers/AnnotationsController.cs`: `[ApiController]`, `[Authorize]`, ruta base `Jellybris/Annotations`; `UserId` extraído de la claim `Jellyfin-UserId` (fallback `ClaimTypes.NameIdentifier`) y nunca de query/cuerpo; acceso al `itemId` validado con `ILibraryManager.GetItemById<BaseItem>(itemId, userId)`.
+    - Endpoints GET (con `includeDeleted` opcional), POST upsert, PUT `{id}`, DELETE `{id}` (tombstone) y POST `Sync` (lote atómico + `since` + filtro opcional `itemId`); errores 400/401/403/404 coherentes con el contrato.
+    - `Models/AnnotationDtos.cs`: DTOs `AnnotationUpsertRequest`, `AnnotationDto`, `SyncRequest`, `SyncResponse` con JSON camelCase y `kind` en minúsculas (`highlight`/`note`/`bookmark`); `AnnotationDto` expone `revision`, `createdAt`, `updatedAt` y `deletedAt`.
+    - `Models/AnnotationRecord.cs` y `Models/AnnotationKind.cs` (+ conversor JSON): modelo persistido y enum de tipos del MVP.
+    - Aislamiento entre usuarios en todas las operaciones; `PUT` no permite cambiar `itemId`; `Sync` valida todo el lote antes de escribir y rechaza sin escrituras parciales si un cambio es inválido o inaccesible.
+    - Documentación del contrato en `docs/plugin-api.md`.
+  - **Verificación:** `AnnotationsControllerTests` (10 pruebas: atributos/rutas, filtrado por usuario y tombstones, autenticación/validación/acceso, upsert con `UserId` derivado del token y revisión, edición, borrado lógico, sync incremental con tombstones, rechazo sin escrituras parciales y serialización JSON); `dotnet test` 26/26 en verde.
+- [x] **E4-T4 — Almacenamiento persistente.**
   - **Recomendado:** SQLite en la carpeta de datos del plugin (concurrencia, índices, migraciones); JSON por `{userId}_{itemId}` solo como alternativa MVP si se justifica.
   - Tabla/campos: `Id`, `UserId`, `ItemId`, `Kind`, `Format`, `CfiStart`, `CfiEnd`, `Page`, `Rects`, `SelectedText`, `Note`, `Color`, `CreatedAt`, `UpdatedAt`, `DeletedAt`, `Revision`.
   - Índices por `(UserId, ItemId)` y `UpdatedAt`; migraciones versionadas; copias/recuperación.
+  - Implementación:
+    - `Services/IAnnotationStore.cs` y `Services/SqliteAnnotationStore.cs` con SQLite (`Microsoft.Data.Sqlite` 10.0.16 / SQLitePCLRaw 2.1.14) en `<Jellyfin DataPath>/Jellybris/annotations.db`, registrado como singleton `IAnnotationStore` en `PluginServiceRegistrator` mediante factory que resuelve `IApplicationPaths.DataPath`.
+    - Tabla `Annotations` con clave primaria compuesta `(UserId, Id)` (aislamiento entre usuarios) y todos los campos del modelo; `Kind` en texto lowercase, `Rects` como JSON, fechas ISO-8601 UTC (`O`) y `Color` INTEGER de 64 bits. `CreatedAt` se conserva entre ediciones; `UpdatedAt` y `Revision` (monótona por anotación) los asigna el servidor.
+    - Índices `IX_Annotations_UserId_ItemId`, `IX_Annotations_UserId_UpdatedAt` e `IX_Annotations_UpdatedAt`.
+    - Migraciones versionadas con `PRAGMA user_version` (versión actual 1), ejecución transaccional e idempotente; se rechaza una BD con versión superior.
+    - Operaciones: `GetByIdAsync`, `ListAsync` (filtro por usuario/item y tombstones opcionales), `UpsertAsync`, `UpsertManyAsync` (lote atómico), `SoftDeleteAsync` (idempotente), `GetChangesSinceAsync` (incluye tombstones), `CreateBackupAsync` (backup online SQLite) y `CheckIntegrityAsync` (`PRAGMA integrity_check`).
+    - Concurrencia: conexiones con pooling, `busy_timeout=5000`, `foreign_keys=ON` y `journal_mode=WAL`; todas las escrituras en transacción.
+    - Documentación en `docs/plugin-storage.md` (ubicación, esquema, índices, migraciones, operaciones, backup/recuperación).
+  - **Verificación:** `SqliteAnnotationStoreTests` (8 pruebas: esquema/índices/idempotencia, round-trip y revisión, aislamiento entre usuarios, filtros de lista, cambios incrementales con tombstones, soft-delete/restauración, lote atómico y backup/restauración/persistencia) + `PluginServiceRegistratorTests` actualizado; `dotnet test` 26/26; build Release 0 avisos/errores con `Microsoft.Data.Sqlite` y SQLitePCLRaw en la salida del plugin (sin ensamblados del servidor).
 - [ ] **E4-T5 — Validación, seguridad y pruebas del plugin.**
   - Límites de tamaño de notas/texto seleccionado, validación de DTOs, control de errores y códigos HTTP coherentes.
   - Tests unitarios y de integración; aislamiento estricto entre usuarios.
@@ -624,11 +642,13 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-16 | Asistente | 3, 5 | E3-T3 — Pantallas heredadas adaptativas (`EditScreen`, `offlineBookReader`, `AudioPicker`) y ancho de línea EPUB 800 px; E5-T7 — Empaquetado Linux `tar.gz` + `.deb` (D-09), scripts de instalación/desinstalación, docs y checksums SHA-256 | `7118b13` | `EditScreen.dart`, `offlineBookReader.dart`, `AudioPicker.dart`, lectores con `showAudioPicker`, `reader.css`, `scripts/package_linux.sh`, `scripts/Install-Jellybris.sh`, `scripts/Uninstall-Jellybris.sh`, `docs/linux-packaging.md`, `test/legacy_screens_responsive_test.dart` (14 pruebas); 111/111 tests; builds Windows/Linux/Android OK; `dist/Jellybris-Linux-x64.tar.gz` y `dist/jellybris_2.2.0+3_amd64.deb` con `.sha256`; instalación `.deb` y scripts probados en Docker |
 | 2026-12-16 | Asistente | 4 | E4-T1 — Alcance congelado del MVP del plugin (subrayados, notas y marcadores; crear/editar/borrar lógico/listar/sync incremental; sin exportar/compartir/etiquetas/estadísticas) | `e295afd` | `docs/plugin-mvp.md`; D-04 aplicada; relación con E4-T1..E4-T12 y criterios de aceptación |
 | 2026-12-16 | Asistente | 4 | E4-T2 — Proyecto de plugin Jellyfin 12.x en .NET 10: `BasePlugin`, DI, manifiestos `plugin.xml`/`meta.json` y proyecto de tests | `e295afd` | `plugin/global.json`, `plugin/Jellyfin.Plugin.Jellybris.sln`, `plugin/Jellyfin.Plugin.Jellybris/*`, `plugin/Jellyfin.Plugin.Jellybris.Tests/*`, `docs/plugin-development.md`, `.gitignore` (bin/obj/TestResults); `dotnet test` 6/6; build Release 0 avisos/errores |
+| 2026-12-16 | Asistente | 4 | E4-T3 — Controlador REST autenticado `/Jellybris/Annotations` (`GET`, `POST` upsert, `PUT {id}`, `DELETE {id}`, `POST Sync`), `UserId` desde claim, validación de acceso al `itemId`, tombstones y sync incremental | — | `Controllers/AnnotationsController.cs`, `Models/AnnotationDtos.cs`, `Models/AnnotationRecord.cs`, `Models/AnnotationKind.cs`, `docs/plugin-api.md`, `test/AnnotationsControllerTests.cs` (10 pruebas); `dotnet test` 26/26 |
+| 2026-12-16 | Asistente | 4 | E4-T4 — Almacenamiento SQLite en `<DataPath>/Jellybris/annotations.db` con migraciones `user_version`, índices, WAL, backups online e integrity check | — | `Services/IAnnotationStore.cs`, `Services/SqliteAnnotationStore.cs`, `PluginServiceRegistrator.cs`, `Jellyfin.Plugin.Jellybris.csproj` (`Microsoft.Data.Sqlite` 10.0.16), `docs/plugin-storage.md`, `test/SqliteAnnotationStoreTests.cs` (8 pruebas); `dotnet test` 26/26; build Release 0 avisos/errores |
 |  |  |  |  |  |  |
 
 ### Próxima tarea recomendada al retomar
 
-**E4-T3 — Controlador REST autenticado** y **E4-T4 — Almacenamiento persistente** en paralelo (ambos parten de E4-T2). En paralelo siguen pendientes **E3-T4 — Pruebas visuales/responsive** (360, 768, 1280 y 1920 px; overflow, navegación y panel de notas) y **E5-T8 — CI Linux** (job `ubuntu-latest` con tests, analyze y build release; smoke test con `xvfb-run` si es viable).
+**E4-T5 — Validación, seguridad y pruebas del plugin** y **E4-T6 — `AnnotationApi` en Flutter** (cliente Dio/Tentacle, DTOs y detección de plugin ausente) en paralelo. En paralelo siguen pendientes **E3-T4 — Pruebas visuales/responsive** (360, 768, 1280 y 1920 px; overflow, navegación y panel de notas) y **E5-T8 — CI Linux** (job `ubuntu-latest` con tests, analyze y build release; smoke test con `xvfb-run` si es viable).
 
 ---
 

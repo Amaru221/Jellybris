@@ -63,8 +63,10 @@ decisiones que condicionan el resto del desarrollo.
   sobre **.NET 10** (`net10.0`, paquetes `Jellyfin.Controller`/`Jellyfin.Model`
   12.4.0; fijado en E4-T2), con `[ApiController]` + `[Authorize]`, `UserId`
   tomado del token y almacenamiento SQLite en la carpeta de datos del plugin
-  (recomendado). Proyecto en `plugin/` y alcance del MVP en
-  `docs/plugin-mvp.md` / `docs/plugin-development.md`.
+  (`<DataPath>/Jellybris/annotations.db`, `Microsoft.Data.Sqlite` 10.0.16;
+  implementado en E4-T4). Proyecto en `plugin/`, alcance del MVP en
+  `docs/plugin-mvp.md` y contratos en `docs/plugin-development.md`,
+  `docs/plugin-api.md` y `docs/plugin-storage.md`.
 - El cliente Flutter es local-first: Isar primero, cola de cambios pendientes,
   fusión por `updatedAt`/`Revision`, *tombstones* y modo degradado si el plugin
   no está instalado.

@@ -1,4 +1,5 @@
 using Jellyfin.Plugin.Jellybris.Services;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using MediaBrowser.Controller.Plugins;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,5 +17,11 @@ public sealed class PluginServiceRegistrator : IPluginServiceRegistrator
         ArgumentNullException.ThrowIfNull(serviceCollection);
 
         serviceCollection.AddSingleton<PluginInfoService>();
+        serviceCollection.AddSingleton<IAnnotationStore>(provider =>
+        {
+            var paths = provider.GetRequiredService<IApplicationPaths>();
+            var databasePath = SqliteAnnotationStore.GetDefaultDatabasePath(paths.DataPath);
+            return new SqliteAnnotationStore(databasePath);
+        });
     }
 }

@@ -1,5 +1,6 @@
 using Jellyfin.Plugin.Jellybris;
 using Jellyfin.Plugin.Jellybris.Services;
+using MediaBrowser.Common.Configuration;
 using MediaBrowser.Controller;
 using Microsoft.Extensions.DependencyInjection;
 using Moq;
@@ -26,5 +27,28 @@ public sealed class PluginServiceRegistratorTests
         Assert.Equal("Jellybris", info.Name);
         Assert.Equal(Plugin.PluginId, info.Id);
         Assert.Equal(Plugin.PluginVersion, info.Version);
+    }
+
+    [Fact]
+    public void RegisterServices_RegistersSqliteAnnotationStoreUnderPluginDataPath()
+    {
+        var services = new ServiceCollection();
+        var dataPath = Path.Combine(Path.GetTempPath(), "jellybris-registration-" + Guid.NewGuid().ToString("N"));
+        var paths = new Mock<IApplicationPaths>();
+        paths.SetupGet(p => p.DataPath).Returns(dataPath);
+        services.AddSingleton(paths.Object);
+
+        new PluginServiceRegistrator().RegisterServices(
+            services,
+            new Mock<IServerApplicationHost>().Object);
+
+        var descriptor = Assert.Single(services, d => d.ServiceType == typeof(IAnnotationStore));
+        Assert.Equal(ServiceLifetime.Singleton, descriptor.Lifetime);
+
+        using var provider = services.BuildServiceProvider();
+        var store = Assert.IsType<SqliteAnnotationStore>(provider.GetRequiredService<IAnnotationStore>());
+        Assert.Equal(
+            Path.Combine(dataPath, "Jellybris", "annotations.db"),
+            store.DatabasePath);
     }
 }

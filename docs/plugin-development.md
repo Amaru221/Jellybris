@@ -28,11 +28,18 @@ plugin/
 │   ├── Plugin.cs                                # BasePlugin<PluginConfiguration>
 │   ├── PluginServiceRegistrator.cs              # IPluginServiceRegistrator (DI)
 │   ├── Configuration/PluginConfiguration.cs
+│   ├── Controllers/AnnotationsController.cs     # REST /Jellybris/Annotations (E4-T3)
+│   ├── Models/                                  # AnnotationRecord, DTOs y enum kind
+│   ├── Services/IAnnotationStore.cs
+│   ├── Services/SqliteAnnotationStore.cs        # SQLite, migraciones y backups (E4-T4)
 │   ├── Services/PluginInfoService.cs
 │   ├── plugin.xml                               # manifiesto con rango de compatibilidad
 │   └── meta.json                                # metadatos de instalación Jellyfin
 └── Jellyfin.Plugin.Jellybris.Tests/
     ├── Jellyfin.Plugin.Jellybris.Tests.csproj
+    ├── AnnotationsControllerTests.cs
+    ├── SqliteAnnotationStoreTests.cs
+    ├── TestSupport.cs
     ├── PluginTests.cs
     ├── PluginServiceRegistratorTests.cs
     └── PluginManifestTests.cs
@@ -54,8 +61,16 @@ plugin/
   `TestedServerVersion` `12.4.0.0` (referencia D-05).
 - **Registro:** `Plugin` hereda de `BasePlugin<PluginConfiguration>` y expone
   `Instance`; `PluginServiceRegistrator` implementa
-  `IPluginServiceRegistrator` y registra `PluginInfoService` como singleton en
-  el contenedor de dependencias de Jellyfin.
+  `IPluginServiceRegistrator` y registra `PluginInfoService` y
+  `IAnnotationStore` (`SqliteAnnotationStore` en
+  `<DataPath>/Jellybris/annotations.db`) como singletons en el contenedor de
+  dependencias de Jellyfin.
+- **Persistencia:** SQLite mediante `Microsoft.Data.Sqlite` 10.0.16, con
+  migraciones versionadas por `PRAGMA user_version`, WAL, backups online e
+  integrity check. Ver `docs/plugin-storage.md`.
+- **API REST:** controlador autenticado `/Jellybris/Annotations` con `UserId`
+  tomado del token, validación de acceso al `itemId`, aislamiento por usuario,
+  tombstones y sincronización incremental. Ver `docs/plugin-api.md`.
 - **Manifiestos:** `plugin.xml` es el manifiesto de proyecto solicitado en
   E4-T2 y `meta.json` se incluye para que Jellyfin identifique el plugin al
   instalarlo. Los tests comprueban que ambos coinciden con la identidad y
@@ -80,7 +95,7 @@ del manifiesto de repositorio corresponden a **E4-T11**.
 
 ## Siguientes pasos
 
-- **E4-T3:** controlador REST autenticado con autorización por usuario y
-  acceso al `itemId`.
-- **E4-T4:** almacenamiento persistente (SQLite recomendado en la carpeta de
-  datos del plugin) con índices y migraciones.
+- **E4-T5:** límites de tamaño, validación exhaustiva de DTOs, códigos HTTP y
+  pruebas de integración/seguridad del plugin.
+- **E4-T6:** `AnnotationApi` en Flutter (cliente Dio/Tentacle, DTOs y detección
+  de plugin ausente).
