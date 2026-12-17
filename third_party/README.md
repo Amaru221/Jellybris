@@ -14,6 +14,19 @@ override and this directory when upstream publishes a release compatible with
 AGP 9, or switch back to `flutter_inappwebview` 6.2.x once its Linux dependency
 policy is compatible with the project (D-10).
 
+## `flutter_tts` 4.2.5
+
+Vendored copy of `flutter_tts` 4.2.5 (MIT, see `LICENSE`), used for the
+text-to-speech player. Patched only for Android Gradle Plugin 9.1+ with
+built-in Kotlin (`android.builtInKotlin=true` in `android/gradle.properties`):
+
+- `android/build.gradle`: only applies `kotlin-android` and `kotlinOptions`
+  when built-in Kotlin is disabled (same approach as `pdfx`), and registers
+  `src/main/kotlin` as a source directory.
+
+`pubspec.yaml` points the `flutter_tts` dependency at this path. Remove the
+override and this directory once upstream supports AGP 9 built-in Kotlin.
+
 ## `jellybook_epub_view` 3.0.0
 
 Vendored copy of `jellybook_epub_view` 3.0.0 (MIT, see `LICENSE`), used by the

@@ -20,7 +20,9 @@ import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
+import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/tts_service.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/pdf_annotation_utils.dart';
@@ -29,8 +31,10 @@ import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
+import 'package:jellybris/widgets/lookup_dialog.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
+import 'package:jellybris/widgets/tts_panel.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
@@ -81,6 +85,7 @@ class _PdfReaderState extends State<PdfReader> {
   BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
   int _lastAnnotationSyncGeneration = 0;
+  final TtsController _ttsController = TtsController();
 
   late PdfPageLayoutStrategy _layoutStrategy;
   PdfPaging? _paging;
@@ -144,6 +149,7 @@ class _PdfReaderState extends State<PdfReader> {
   Future<void> _init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
+      unawaited(_ttsController.applyPreferences(prefs));
       final readerSettings = await ReaderSettingsController.instance
           .resolveSettingsForBook(prefs, widget.comicId);
       _direction = readerSettings.readingDirection.toLowerCase();
@@ -195,6 +201,7 @@ class _PdfReaderState extends State<PdfReader> {
   void dispose() {
     AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
     unawaited(ReadingSessionTracker.instance.endSession());
+    _ttsController.dispose();
     _searcher.removeListener(_onSearchChanged);
     _searcher.dispose();
     _searchController.dispose();
@@ -418,6 +425,86 @@ class _PdfReaderState extends State<PdfReader> {
     if (result != null && mounted) setState(() => _audioPath = result);
   }
 
+  Future<String> _pdfSelectionText(PdfTextSelectionDelegate delegate) async {
+    try {
+      var text = (await delegate.getSelectedText()).trim();
+      if (text.isEmpty) {
+        final ranges = await delegate.getSelectedTextRanges();
+        text = ranges.map((r) => r.text.trim()).join(' ').trim();
+      }
+      return text;
+    } catch (e) {
+      logger.w('Could not read PDF selection text: $e');
+      return '';
+    }
+  }
+
+  Future<void> _speakPdfSelection(PdfTextSelectionDelegate delegate) async {
+    final text = await _pdfSelectionText(delegate);
+    if (text.isEmpty || !mounted) return;
+    await speakTextWithFeedback(
+      context,
+      _ttsController,
+      text,
+      title: 'Texto seleccionado',
+    );
+  }
+
+  Future<void> _lookupPdfSelection(
+      PdfTextSelectionDelegate delegate, LookupAction action) async {
+    final text = await _pdfSelectionText(delegate);
+    if (text.isEmpty || !mounted) return;
+    await showLookupDialog(
+      context,
+      action: action,
+      query: text,
+    );
+  }
+
+  Future<String> _pdfPageText(int pageNumber) async {
+    try {
+      final pages = _controller.pages;
+      if (pageNumber < 1 || pageNumber > pages.length) return '';
+      final raw = await pages[pageNumber - 1].loadText();
+      return (raw?.fullText ?? '').trim();
+    } catch (e) {
+      logger.w('Could not extract PDF page text: $e');
+      return '';
+    }
+  }
+
+  Future<List<TtsSegment>> _buildTtsSegments() async {
+    final segments = <TtsSegment>[];
+    if (_hasSelection && _viewerReady) {
+      final selected = await _pdfSelectionText(
+          _controller.textSelectionDelegate);
+      if (selected.isNotEmpty) {
+        segments.add(TtsSegment(
+          title: 'Texto seleccionado',
+          loadText: () async => selected,
+        ));
+      }
+    }
+    for (var page = 1; page <= _totalPages; page++) {
+      final pageNumber = page;
+      segments.add(TtsSegment(
+        title: 'Página $pageNumber',
+        loadText: () => _pdfPageText(pageNumber),
+      ));
+    }
+    return segments;
+  }
+
+  Future<void> _openTtsPanel() async {
+    final segments = await _buildTtsSegments();
+    if (!mounted) return;
+    await showTtsPanel(
+      context,
+      controller: _ttsController,
+      segments: segments,
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // Search
   // ---------------------------------------------------------------------------
@@ -611,6 +698,22 @@ class _PdfReaderState extends State<PdfReader> {
         ));
       },
     ));
+    items.add(ContextMenuButtonItem(
+      label: 'Leer en voz alta',
+      onPressed: () {
+        params.dismissContextMenu();
+        unawaited(_speakPdfSelection(params.textSelectionDelegate));
+      },
+    ));
+    for (final action in lookupSelectionActions) {
+      items.add(ContextMenuButtonItem(
+        label: action.label,
+        onPressed: () {
+          params.dismissContextMenu();
+          unawaited(_lookupPdfSelection(params.textSelectionDelegate, action));
+        },
+      ));
+    }
   }
 
   Future<void> _deleteAnnotation(BookAnnotation annotation) async {
@@ -1431,6 +1534,12 @@ class _PdfReaderState extends State<PdfReader> {
                   : null,
               onPressed: _toggleAnnotationsPanel,
             ),
+            IconButton(
+              key: const Key('pdfTtsButton'),
+              tooltip: 'Leer en voz alta (TTS)',
+              icon: const Icon(Icons.record_voice_over_outlined),
+              onPressed: () => unawaited(_openTtsPanel()),
+            ),
             if (isDesktopPlatform)
               IconButton(
                 tooltip: 'Full screen (F11)',
@@ -1485,6 +1594,10 @@ class _PdfReaderState extends State<PdfReader> {
                             onAudioPickerPressed: _onAudioPickerPressed,
                           ),
                         ),
+                      TtsMiniBar(
+                        controller: _ttsController,
+                        onOpenPanel: () => unawaited(_openTtsPanel()),
+                      ),
                       Expanded(
                         child: Row(
                           children: [

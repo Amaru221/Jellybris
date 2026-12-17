@@ -20,6 +20,7 @@ import 'package:jellybris/screens/AudioPicker.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
+import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
@@ -33,6 +34,7 @@ import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
+import 'package:jellybris/widgets/lookup_dialog.dart';
 import 'package:jellybris/widgets/epub_font_menu_button.dart';
 import 'package:jellybris/widgets/epub_reading_colors_dialog.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
@@ -627,6 +629,23 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   case 'note':
                     unawaited(_saveSelection(withNote: true));
                     break;
+                  case 'define':
+                  case 'translate':
+                  case 'wikipedia':
+                    final text = _selectedText;
+                    if (text != null && text.trim().isNotEmpty) {
+                      final lookupAction = switch (action) {
+                        'define' => LookupAction.define,
+                        'translate' => LookupAction.translate,
+                        _ => LookupAction.wikipedia,
+                      };
+                      unawaited(showLookupDialog(
+                        context,
+                        action: lookupAction,
+                        query: text,
+                      ));
+                    }
+                    break;
                   case 'cancel':
                     setState(() => _selectedText = null);
                     break;
@@ -646,6 +665,30 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   child: ListTile(
                     leading: Icon(Icons.edit_note),
                     title: Text('Añadir nota'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'define',
+                  child: ListTile(
+                    leading: Icon(Icons.menu_book_outlined),
+                    title: Text('Definir'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'translate',
+                  child: ListTile(
+                    leading: Icon(Icons.translate),
+                    title: Text('Traducir'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+                PopupMenuItem(
+                  value: 'wikipedia',
+                  child: ListTile(
+                    leading: Icon(Icons.public),
+                    title: Text('Buscar en Wikipedia'),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),

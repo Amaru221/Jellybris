@@ -1,20 +1,17 @@
-﻿// Downloads a book from Jellyfin into the local library and prepares it for
-// the readers (unpacks CBZ/CBR, moves PDF/EPUB/audio files into place).
+﻿// Downloads a book from Jellyfin into the local library.
+//
+// The actual transfer is handled by DownloadManager (resumable queue with
+// pause/resume/cancel and retries); this screen only presents the state of
+// the task for the selected entry.
 
 import 'dart:async';
 import 'dart:io';
 
-import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
-import 'package:jellybris/providers/ComicInfoXML.dart';
-import 'package:jellybris/providers/parseEpub.dart';
-import 'package:jellybris/services/archive_extractor.dart';
+import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/utils/app_paths.dart';
-import 'package:jellybris/variables.dart';
-import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DownloadScreen extends StatefulWidget {
@@ -25,318 +22,105 @@ class DownloadScreen extends StatefulWidget {
   State<DownloadScreen> createState() => _DownloadScreenState();
 }
 
-enum DownloadStatus {
-  NotDownloaded,
-  Downloading,
-  Decompressing,
-  Downloaded,
-  Failed,
-}
-
 class _DownloadScreenState extends State<DownloadScreen> {
-  static const _archiveExtensions = ['zip', 'cbz', 'rar', 'cbr'];
-  static const _audioExtensions = [
-    'flac',
-    'mpga',
-    'mp3',
-    'm3u',
-    'm3u8',
-    'm4a',
-    'm4b',
-    'wav',
-  ];
-
   late Entry entry;
-  double progress = 0.0;
-  int receivedBytes = 0;
-  int totalBytes = 0;
-  DownloadStatus status = DownloadStatus.NotDownloaded;
-  String errorMessage = '';
-  String currentStep = '';
-  CancelToken? _cancelToken;
+  final DownloadManager _manager = DownloadManager.instance;
+  String? _taskId;
   bool _disposed = false;
-  DateTime _lastProgressUpdate = DateTime.fromMillisecondsSinceEpoch(0);
 
   @override
   void initState() {
     super.initState();
     entry = widget.entry;
-    _start();
+    _manager.addListener(_onManagerChanged);
+    unawaited(_start());
   }
 
   @override
   void dispose() {
     _disposed = true;
-    _cancelToken?.cancel('Screen closed');
+    _manager.removeListener(_onManagerChanged);
     super.dispose();
   }
 
-  Future<void> _start() async {
-    if (entry.downloaded && await _existingDownloadIsValid()) {
-      if (!mounted) return;
-      setState(() => status = DownloadStatus.Downloaded);
-      return;
+  DownloadTask? get _task {
+    if (_taskId != null) {
+      for (final task in _manager.tasks) {
+        if (task.id == _taskId) return task;
+      }
     }
-    await _download();
+    return _manager.taskForEntry(entry.id);
+  }
+
+  void _onManagerChanged() {
+    if (!mounted || _disposed) return;
+    final task = _task;
+    if (task != null && task.state == DownloadTaskState.completed) {
+      entry.downloaded = true;
+      entry.progress = 0.0;
+      entry.pageNum = 0;
+    }
+    setState(() {});
   }
 
   Future<bool> _existingDownloadIsValid() async {
     if (entry.folderPath.isEmpty) return false;
-    final folder = Directory(entry.folderPath);
-    return folder.exists();
+    return Directory(entry.folderPath).exists();
   }
 
-  Map<String, String> _headers(SharedPreferences prefs) {
+  Future<void> _start() async {
+    if (entry.downloaded && await _existingDownloadIsValid()) {
+      return;
+    }
+    await _manager.init();
+    final prefs = await SharedPreferences.getInstance();
+    final server = prefs.getString('server') ?? entry.url;
     final token = prefs.getString('accessToken') ?? '';
-    final client = prefs.getString('client') ?? 'Jellybris';
-    final device = prefs.getString('device') ?? 'Windows PC';
-    final deviceId = prefs.getString('deviceId') ?? 'Jellybris-Windows';
-    final version = prefs.getString('version') ?? '';
-    return {
-      'Accept': '*/*',
-      'Authorization':
-          'MediaBrowser Client="$client", Device="$device", DeviceId="$deviceId", Version="$version", Token="$token"',
-    };
-  }
-
-  String _nameFromDisposition(String? disposition) {
-    if (disposition == null) return '';
-    // filename*=UTF-8''name.ext or filename="name.ext"
-    final star = RegExp(r"filename\*\s*=\s*UTF-8''([^;]+)", caseSensitive: false)
-        .firstMatch(disposition);
-    if (star != null) {
-      try {
-        return Uri.decodeComponent(star.group(1)!.trim());
-      } catch (_) {}
-    }
-    final plain = RegExp(r'filename\s*=\s*"?([^";]+)"?', caseSensitive: false)
-        .firstMatch(disposition);
-    return plain?.group(1)?.trim() ?? '';
-  }
-
-  Future<void> _download() async {
-    if (!mounted) return;
-    setState(() {
-      status = DownloadStatus.Downloading;
-      progress = 0.0;
-      receivedBytes = 0;
-      totalBytes = 0;
-      errorMessage = '';
-      currentStep = '';
-    });
-
-    File? tempFile;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final libraryDir = await resolveLibraryDirectory();
-      final server = prefs.getString('server') ?? entry.url;
-
-      String remoteName = remoteBaseName(entry.path);
-      if (remoteName.isEmpty) remoteName = sanitizeFileName(entry.title);
-      String extension = fileExtension(remoteName);
-
-      final safeId = entry.id.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
-      final folderName =
-          '${sanitizeFileName(entry.title, fallback: 'book')}_${safeId.length > 8 ? safeId.substring(0, 8) : safeId}';
-      final targetDir = p.join(libraryDir, folderName);
-
-      _cancelToken = CancelToken();
-      final url = '$server/Items/${entry.id}/Download';
-      final dio = Dio();
-      final response = await dio.get<ResponseBody>(
-        url,
-        options: Options(
-          responseType: ResponseType.stream,
-          headers: {
-            ..._headers(prefs),
-            'Accept-Encoding': 'identity',
-          },
-          followRedirects: true,
-          validateStatus: (code) => code != null && code >= 200 && code < 300,
-          receiveTimeout: const Duration(minutes: 30),
-          sendTimeout: const Duration(seconds: 30),
-        ),
-        cancelToken: _cancelToken,
-      );
-
-      final dispositionName =
-          _nameFromDisposition(response.headers.value('content-disposition'));
-      if (dispositionName.isNotEmpty && fileExtension(dispositionName).isNotEmpty) {
-        remoteName = dispositionName;
-        extension = fileExtension(remoteName);
+    final existing = _manager.taskForEntry(entry.id);
+    if (existing != null &&
+        existing.state != DownloadTaskState.completed &&
+        existing.state != DownloadTaskState.cancelled) {
+      _taskId = existing.id;
+      if (existing.state == DownloadTaskState.paused) {
+        await _manager.resume(existing.id);
       }
-      final downloadName = sanitizeFileName(remoteName, fallback: 'book${extension.isEmpty ? '' : '.$extension'}');
-      await Directory(libraryDir).create(recursive: true);
-      tempFile = File(p.join(libraryDir, '.$safeId.download'));
-      if (await tempFile.exists()) await tempFile.delete();
-
-      int? declaredTotal = int.tryParse(
-          response.headers.value(Headers.contentLengthHeader) ?? '');
-      totalBytes = declaredTotal ?? 0;
-
-      final sink = tempFile.openWrite();
-      try {
-        await for (final chunk in response.data!.stream) {
-          sink.add(chunk);
-          receivedBytes += chunk.length;
-          final now = DateTime.now();
-          if (now.difference(_lastProgressUpdate).inMilliseconds > 80) {
-            _lastProgressUpdate = now;
-            if (mounted) {
-              setState(() {
-                progress = totalBytes > 0
-                    ? (receivedBytes / totalBytes).clamp(0.0, 1.0)
-                    : 0.0;
-              });
-            }
-          }
-        }
-        await sink.flush();
-      } finally {
-        await sink.close();
-      }
-
-      if (_disposed) return;
-
-      if (mounted) {
-        setState(() {
-          progress = 1.0;
-          status = DownloadStatus.Decompressing;
-          currentStep = extension.toUpperCase();
-        });
-      }
-
-      await _prepareFile(
-        downloadedFile: tempFile,
-        fileName: downloadName,
-        extension: extension,
-        targetDir: targetDir,
-      );
-
-      // Success: persist and return to the previous screen.
-      entry.downloaded = true;
-      entry.progress = 0.0;
-      entry.pageNum = 0;
-      final isar = Isar.getInstance();
-      await isar?.writeTxn(() async {
-        await isar.entrys.put(entry);
-      });
-      if (!mounted) return;
-      setState(() => status = DownloadStatus.Downloaded);
-      Navigator.of(context).pop(entry);
-    } catch (e, s) {
-      logger.e('Download failed: $e\n$s');
-      if (tempFile != null) {
-        try {
-          if (await tempFile.exists()) await tempFile.delete();
-        } catch (_) {}
-      }
-      if (!mounted || _disposed) return;
-      final cancelled = e is DioException && CancelToken.isCancel(e);
-      setState(() {
-        status = DownloadStatus.Failed;
-        errorMessage = cancelled ? 'Download cancelled.' : _friendlyError(e);
-      });
-    }
-  }
-
-  String _friendlyError(Object e) {
-    if (e is DioException) {
-      final code = e.response?.statusCode;
-      if (code == 401 || code == 403) {
-        return 'Jellyfin rejected the download (HTTP $code). Sign out and sign in again.';
-      }
-      if (code != null) return 'Server returned HTTP $code while downloading.';
-      if (e.type == DioExceptionType.receiveTimeout ||
-          e.type == DioExceptionType.connectionTimeout) {
-        return 'The connection timed out. Check your server and try again.';
-      }
-      return 'Could not connect to the server. Check your connection and try again.';
-    }
-    if (e is ArchiveExtractionException) return e.message;
-    if (e is FileSystemException) {
-      return 'Could not write to the library folder: ${e.message}';
-    }
-    return e.toString();
-  }
-
-  Future<void> _prepareFile({
-    required File downloadedFile,
-    required String fileName,
-    required String extension,
-    required String targetDir,
-  }) async {
-    final target = Directory(targetDir);
-    if (await target.exists()) await target.delete(recursive: true);
-    await target.create(recursive: true);
-
-    if (_archiveExtensions.contains(extension)) {
-      try {
-        if (extension == 'zip' || extension == 'cbz') {
-          await ArchiveExtractor.extractZip(downloadedFile.path, targetDir);
-        } else {
-          await ArchiveExtractor.extractRar(downloadedFile.path, targetDir);
-        }
-      } finally {
-        try {
-          if (await downloadedFile.exists()) await downloadedFile.delete();
-        } catch (_) {}
-      }
-      entry.folderPath = targetDir;
-      // Kept for backwards compatibility: the original archive path tells the
-      // reader which kind of archive this entry came from.
-      entry.filePath = p.join(p.dirname(targetDir), fileName);
-      if (extension == 'zip' || extension == 'cbz' || extension == 'rar' || extension == 'cbr') {
-        try {
-          await parseXML(entry);
-        } catch (e) {
-          logger.w('ComicInfo.xml not processed: $e');
-        }
-      }
+      if (mounted) setState(() {});
       return;
     }
-
-    if (extension == 'pdf' || extension == 'epub' || _audioExtensions.contains(extension)) {
-      final finalFile = File(p.join(targetDir, fileName));
-      try {
-        await downloadedFile.rename(finalFile.path);
-      } on FileSystemException {
-        await downloadedFile.copy(finalFile.path);
-        await downloadedFile.delete();
-      }
-      entry.folderPath = targetDir;
-      entry.filePath = finalFile.path;
-      if (extension == 'epub') {
-        try {
-          await parseEpub(entry);
-        } catch (e) {
-          logger.w('EPUB metadata could not be read: $e');
-        }
-      }
-      return;
-    }
-
-    try {
-      if (await downloadedFile.exists()) await downloadedFile.delete();
-    } catch (_) {}
-    try {
-      if (await target.exists()) await target.delete(recursive: true);
-    } catch (_) {}
-    throw ArchiveExtractionException(
-        'The file type ".$extension" is not supported by Jellybris.');
-  }
-
-  Future<void> _retry() async {
-    _cancelToken?.cancel('Retry');
-    await _download();
+    var remoteName = remoteBaseName(entry.path);
+    if (remoteName.isEmpty) remoteName = sanitizeFileName(entry.title);
+    final task = await _manager.enqueue(
+      entryId: entry.id,
+      title: entry.title,
+      url: '$server/Items/${entry.id}/Download',
+      remoteName: remoteName,
+      headers: downloadAuthHeaders(
+        token: token,
+        client: prefs.getString('client') ?? 'Jellybris',
+        device: prefs.getString('device') ?? 'Windows PC',
+        deviceId: prefs.getString('deviceId') ?? 'Jellybris-Windows',
+        version: prefs.getString('version') ?? '',
+      ),
+    );
+    _taskId = task.id;
+    if (mounted) setState(() {});
   }
 
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final busy = status == DownloadStatus.Downloading ||
-        status == DownloadStatus.Decompressing;
+    final task = _task;
+    final state = task?.state ??
+        (entry.downloaded
+            ? DownloadTaskState.completed
+            : DownloadTaskState.queued);
+    final busy = state == DownloadTaskState.queued ||
+        state == DownloadTaskState.downloading ||
+        state == DownloadTaskState.extracting;
+    final progress = task?.progress ?? 0.0;
+    final receivedBytes = task?.receivedBytes ?? 0;
+    final totalBytes = task?.totalBytes ?? 0;
 
     return Scaffold(
       appBar: AppBar(
@@ -355,13 +139,15 @@ class _DownloadScreenState extends State<DownloadScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      status == DownloadStatus.Failed
+                      state == DownloadTaskState.failed
                           ? Icons.error_outline
-                          : status == DownloadStatus.Downloaded
+                          : state == DownloadTaskState.completed
                               ? Icons.check_circle_outline
-                              : Icons.downloading,
+                              : state == DownloadTaskState.paused
+                                  ? Icons.pause_circle_outline
+                                  : Icons.downloading,
                       size: 56,
-                      color: status == DownloadStatus.Failed
+                      color: state == DownloadTaskState.failed
                           ? theme.colorScheme.error
                           : theme.colorScheme.primary,
                     ),
@@ -373,7 +159,14 @@ class _DownloadScreenState extends State<DownloadScreen> {
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     const SizedBox(height: 20),
-                    if (status == DownloadStatus.Downloading) ...[
+                    if (state == DownloadTaskState.queued) ...[
+                      const LinearProgressIndicator(minHeight: 8),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Waiting in download queue…',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                    ] else if (state == DownloadTaskState.downloading) ...[
                       LinearProgressIndicator(
                         value: totalBytes > 0 ? progress : null,
                         minHeight: 8,
@@ -392,19 +185,91 @@ class _DownloadScreenState extends State<DownloadScreen> {
                         style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant),
                       ),
-                    ] else if (status == DownloadStatus.Decompressing) ...[
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const Key('downloadPauseButton'),
+                            onPressed: task == null
+                                ? null
+                                : () => _manager.pause(task.id),
+                            icon: const Icon(Icons.pause),
+                            label: const Text('Pause'),
+                          ),
+                          const SizedBox(width: 12),
+                          OutlinedButton.icon(
+                            key: const Key('downloadCancelButton'),
+                            onPressed: task == null
+                                ? null
+                                : () async {
+                                    await _manager.cancel(task.id);
+                                    if (mounted && !_disposed) {
+                                      Navigator.of(context).pop();
+                                    }
+                                  },
+                            icon: const Icon(Icons.close),
+                            label: Text(loc?.cancel ?? 'Cancel'),
+                          ),
+                        ],
+                      ),
+                    ] else if (state == DownloadTaskState.paused) ...[
+                      LinearProgressIndicator(
+                        value: totalBytes > 0 ? progress : 0,
+                        minHeight: 8,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      const SizedBox(height: 12),
+                      Text(
+                        'Paused  ·  ${_formatBytes(receivedBytes)}${totalBytes > 0 ? ' / ${_formatBytes(totalBytes)}' : ''}',
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          OutlinedButton.icon(
+                            key: const Key('downloadCancelButton'),
+                            onPressed: task == null
+                                ? null
+                                : () async {
+                                    await _manager.cancel(task.id);
+                                    if (mounted && !_disposed) {
+                                      Navigator.of(context).pop();
+                                    }
+                                  },
+                            icon: const Icon(Icons.close),
+                            label: Text(loc?.cancel ?? 'Cancel'),
+                          ),
+                          const SizedBox(width: 12),
+                          FilledButton.icon(
+                            key: const Key('downloadResumeButton'),
+                            onPressed: task == null
+                                ? null
+                                : () => _manager.resume(task.id),
+                            icon: const Icon(Icons.play_arrow),
+                            label: const Text('Resume'),
+                          ),
+                        ],
+                      ),
+                    ] else if (state == DownloadTaskState.extracting) ...[
                       const LinearProgressIndicator(minHeight: 8),
                       const SizedBox(height: 12),
                       Text(
-                        '${loc?.extractingContent ?? 'Extracting Content'} (${currentStep.isEmpty ? '...' : currentStep})',
+                        '${loc?.extractingContent ?? 'Extracting Content'} (${(task?.extension ?? '').toUpperCase()})',
                         style: theme.textTheme.titleMedium,
                       ),
-                    ] else if (status == DownloadStatus.Downloaded) ...[
+                    ] else if (state == DownloadTaskState.completed) ...[
                       Text(
                         loc?.fileDownloaded ?? 'File Downloaded',
                         style: theme.textTheme.titleMedium,
                       ),
-                    ] else if (status == DownloadStatus.Failed) ...[
+                      const SizedBox(height: 16),
+                      FilledButton(
+                        onPressed: () => Navigator.of(context).pop(entry),
+                        child: const Text('Done'),
+                      ),
+                    ] else if (state == DownloadTaskState.failed) ...[
                       Text(
                         loc?.downloadFailed ??
                             'The download was unable to complete. Please try again later.',
@@ -412,10 +277,10 @@ class _DownloadScreenState extends State<DownloadScreen> {
                         style: theme.textTheme.titleMedium
                             ?.copyWith(color: theme.colorScheme.error),
                       ),
-                      if (errorMessage.isNotEmpty) ...[
+                      if (task?.error != null && task!.error!.isNotEmpty) ...[
                         const SizedBox(height: 10),
                         SelectableText(
-                          errorMessage,
+                          task.error!,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium,
                         ),
@@ -430,7 +295,10 @@ class _DownloadScreenState extends State<DownloadScreen> {
                           ),
                           const SizedBox(width: 12),
                           FilledButton.icon(
-                            onPressed: _retry,
+                            key: const Key('downloadRetryButton'),
+                            onPressed: task == null
+                                ? null
+                                : () => _manager.resume(task.id),
                             icon: const Icon(Icons.refresh),
                             label: Text(loc?.redownload ?? 'Retry'),
                           ),

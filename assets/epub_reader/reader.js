@@ -662,6 +662,39 @@
     }
   }
 
+  async function getChapterText(href) {
+    if (!book) return '';
+    var target = href ? String(href).trim() : '';
+    try {
+      if (target) {
+        var loaded = await book.load(target);
+        var doc = loaded && loaded.document ? loaded.document : loaded;
+        if (doc && doc.body) {
+          var textFromDoc = (doc.body.innerText || doc.body.textContent || '');
+          if (textFromDoc && textFromDoc.trim().length > 0) {
+            return textFromDoc.trim();
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('getChapterText load error: ' + e);
+    }
+    var out = [];
+    try {
+      if (rendition) {
+        rendition.getContents().forEach(function (contents) {
+          var doc = contents && contents.document ? contents.document : contents;
+          if (doc && doc.body) {
+            out.push(doc.body.innerText || doc.body.textContent || '');
+          }
+        });
+      }
+    } catch (e) {
+      console.warn('getChapterText current error: ' + e);
+    }
+    return out.join('\n\n').trim();
+  }
+
   function setDoublePage(enabled) {
     var on = !!enabled;
     document.body.classList.toggle('jb-spread-double', on);
@@ -764,7 +797,8 @@
     setDoublePage: setDoublePage,
     setFontFamily: setFontFamily,
     setFontScale: setFontScale,
-    setReadingColors: setReadingColors
+    setReadingColors: setReadingColors,
+    getChapterText: getChapterText
   };
 
   window.addEventListener('keydown', onKeyDown);

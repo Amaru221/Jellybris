@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.4.5+11](https://img.shields.io/badge/Version-2.4.5%2B11-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.4.5)
+[![Version: 2.5.0+12](https://img.shields.io/badge/Version-2.5.0%2B12-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.5.0)
 
 Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
-| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.4.5+11_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.5.0+12_amd64.deb` (Debian/Ubuntu) |
 | **macOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 | **iOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 
@@ -32,7 +32,9 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 - Library with collections and a grid of books, comics, and audiobooks.
 - Fuzzy search within the library.
 - Book details page: cover, Markdown synopsis, tags, rating, credits, favorites, mark as read, and metadata editing.
-- Local download for offline reading and a **Downloads** screen.
+- **Resumable download queue** with priority, concurrency limit, pause/resume/cancel from the download screen and **Downloads**, automatic retries with exponential backoff, `Range`/`If-Range` resume, integrity verification (size, archive signature, SHA-256), cleanup of temporary files, and persistence to resume after restarting the app.
+- **Text-to-speech (TTS)** for EPUB and PDF: chapter/page selection, selected text, system voice/language, playback speed (0.5x–2.0x), play/pause/previous/next/stop controls and status in the UI, with clear degradation on platforms without an available TTS engine.
+- **Dictionary, translation and Wikipedia** actions on selected text in EPUB and PDF, with source/target languages, optional result cache, clear offline messages, privacy notice, and a switch in Settings to disable external services entirely.
 - Reader for **PDF**, **EPUB**, **CBZ/ZIP** comics, and **CBR/RAR**.
 - **Audiobook** player with playback speed and resume.
 - Optional background audio while reading a comic, PDF, or EPUB.
@@ -108,7 +110,7 @@ Run `Uninstall-Jellybris.ps1` from the installation folder (or from the extracte
 ### Linux (x64)
 
 - **Portable package (`Jellybris-Linux-x64.tar.gz`)**: download it from [Releases](https://github.com/Amaru221/Jellybris/releases/latest), extract it, and run `./Jellybris-Linux-x64/jellybris` or `./install.sh` to install it for your user (`~/.local/opt/jellybris`, launcher, and shortcut). It includes `7zz` for CBR/RAR comics.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.4.5+11_amd64.deb` or `sudo dpkg -i jellybris_2.4.5+11_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.5.0+12_amd64.deb` or `sudo dpkg -i jellybris_2.5.0+12_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
 > To sync annotations, progress, sessions, reader settings, and statistics across Windows, Android, and Linux, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).
@@ -181,6 +183,11 @@ https://raw.githubusercontent.com/Amaru221/Jellyfin.Plugin.Jellybris/main/manife
 ### Plugin administration panel
 
 With the Jellyfin administrator role, open **Dashboard → Plugins → Jellybris** to view the status/version/ABI, enable or disable modules (annotations, progress, blobs, sessions, and statistics), adjust limits and the session timeout, inspect SQLite size/schema/integrity, and download or restore database backups with SHA-256 validation.
+
+### Downloads and reading aids documentation
+
+- [`docs/downloads.md`](docs/downloads.md): resumable downloads, queue, retries, and integrity checks.
+- [`docs/reading-aids.md`](docs/reading-aids.md): TTS, dictionary, translation, Wikipedia, privacy, and offline behavior.
 
 ### Stage 7 and sync documentation
 
@@ -284,7 +291,13 @@ lib/
   screens/loginScreen.dart          Responsive login
   screens/MainScreens/              Library, Search, Downloads, Continue, Settings
   screens/infoScreen.dart           Book details and actions
-  screens/downloaderScreen.dart     Streaming download + extraction
+  screens/downloaderScreen.dart     Download screen backed by the resumable queue
+  services/download_manager.dart    Resumable download queue (pause/resume/cancel/retries)
+  services/download_preparer.dart   Extraction, metadata parsing, integrity checks
+  services/tts_service.dart         TTS controller and engine abstraction
+  services/reading_lookup_service.dart  Dictionary, translation and Wikipedia with cache
+  widgets/tts_panel.dart            TTS panel and compact playback bar
+  widgets/lookup_dialog.dart        Dictionary/translation/Wikipedia dialog
   screens/readingScreens/           PDF, EPUB, CBZ/CBR, and audiobooks
   screens/reading_statistics_screen.dart  Reading statistics and sync status
   services/annotation_api.dart       REST annotations client for the plugin

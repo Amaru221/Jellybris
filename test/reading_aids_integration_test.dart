@@ -1,0 +1,52 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  group('E8 reading aids integration', () {
+    test('EPUB selection menu exposes dictionary, translation and TTS actions',
+        () {
+      final source =
+          File('lib/screens/readingScreens/epubReader.dart').readAsStringSync();
+      expect(source, contains('lookupSelectionActions'));
+      expect(source, contains('epubSelectionTtsButton'));
+      expect(source, contains('epubSelectionLookup-'));
+      expect(source, contains('showLookupDialog'));
+      expect(source, contains('showTtsPanel'));
+      expect(source, contains('TtsMiniBar'));
+      expect(source, contains("handlerName: 'onSelectionMenu'"));
+      final js = File('assets/epub_reader/reader.js').readAsStringSync();
+      expect(js, contains('function getChapterText'));
+      expect(js, contains('getChapterText: getChapterText'));
+    });
+
+    test('PDF context menu exposes dictionary, translation, TTS and panel', () {
+      final source =
+          File('lib/screens/readingScreens/pdfReader.dart').readAsStringSync();
+      expect(source, contains("label: 'Leer en voz alta'"));
+      expect(source, contains('lookupSelectionActions'));
+      expect(source, contains('lookupSelectionActions)'));
+      expect(source, contains('_lookupPdfSelection'));
+      expect(source, contains('_speakPdfSelection'));
+      expect(source, contains('pdfTtsButton'));
+      expect(source, contains('showLookupDialog'));
+    });
+
+    test('legacy EPUB menu also exposes the lookup actions', () {
+      final source = File('lib/screens/readingScreens/legacyEpubReader.dart')
+          .readAsStringSync();
+      expect(source, contains("title: Text('Definir')"));
+      expect(source, contains("title: Text('Traducir')"));
+      expect(source, contains("title: Text('Buscar en Wikipedia')"));
+      expect(source, contains('showLookupDialog'));
+    });
+
+    test('settings expose the external services switch', () {
+      final source =
+          File('lib/screens/MainScreens/settingsScreen.dart').readAsStringSync();
+      expect(source, contains('readingAidsCard'));
+      expect(source, contains('settingsLookupExternalSwitch'));
+      expect(source, contains('settingsLookupCacheSwitch'));
+    });
+  });
+}

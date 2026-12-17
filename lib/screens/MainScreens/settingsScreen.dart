@@ -22,6 +22,7 @@ import 'package:jellybris/screens/annotations_search_screen.dart';
 import 'package:jellybris/screens/reading_statistics_screen.dart';
 import 'package:jellybris/screens/sync_diagnostics_screen.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
+import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -43,6 +44,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String libraryPath = '';
   Uint8List? _profileImage;
   int _conflictCount = 0;
+  LookupSettings _lookupSettings = const LookupSettings();
 
   static const Map<String, String> _languageNames = {
     'ar': 'العربية',
@@ -100,6 +102,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       username = p.getString('username') ?? '';
       server = p.getString('server') ?? '';
       libraryPath = path;
+      _lookupSettings = LookupSettings.fromPreferences(p);
     });
     _loadProfilePicture(p);
     unawaited(_loadConflictCount());
@@ -235,6 +238,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _annotationSearchCard(theme),
                     const SizedBox(height: 12),
                     _annotationBackupCard(theme),
+                    const SizedBox(height: 12),
+                    _readingAidsCard(theme),
                     const SizedBox(height: 24),
                     _sectionTitle('Appearance', theme),
                     Card(
@@ -866,6 +871,146 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Future<void> _updateLookupSettings(LookupSettings next) async {
+    setState(() => _lookupSettings = next);
+    final p = prefs;
+    if (p != null) {
+      await next.saveToPreferences(p);
+    }
+  }
+
+  Widget _readingAidsCard(ThemeData theme) {
+    final compact = MediaQuery.sizeOf(context).width < 420;
+    return Card(
+      key: const Key('readingAidsCard'),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.auto_stories_outlined,
+                    color: theme.colorScheme.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Ayudas a la lectura',
+                    style: TextStyle(
+                      fontSize: compact ? 14 : 15,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Diccionario, traducción y Wikipedia usan servicios externos (solo se envía el texto seleccionado). '
+              'La lectura en voz alta usa la voz del dispositivo y funciona sin conexión.',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const Divider(height: 18),
+            SwitchListTile(
+              key: const Key('settingsLookupExternalSwitch'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.public),
+              title: const Text('Servicios externos'),
+              subtitle: const Text(
+                  'Diccionario, traducción y Wikipedia al seleccionar texto'),
+              value: _lookupSettings.externalServicesEnabled,
+              onChanged: (value) => _updateLookupSettings(
+                  _lookupSettings.copyWith(externalServicesEnabled: value)),
+            ),
+            SwitchListTile(
+              key: const Key('settingsLookupCacheSwitch'),
+              dense: true,
+              contentPadding: EdgeInsets.zero,
+              secondary: const Icon(Icons.save_outlined),
+              title: const Text('Caché de consultas'),
+              subtitle: const Text(
+                  'Guarda los últimos resultados para reabrirlos sin conexión'),
+              value: _lookupSettings.cacheEnabled,
+              onChanged: (value) => _updateLookupSettings(
+                  _lookupSettings.copyWith(cacheEnabled: value)),
+            ),
+            const SizedBox(height: 4),
+            Wrap(
+              spacing: 12,
+              runSpacing: 8,
+              children: [
+                _lookupLanguageDropdown(
+                  key: const Key('settingsLookupDictionaryLanguage'),
+                  label: 'Diccionario',
+                  value: _lookupSettings.dictionaryLanguage,
+                  onChanged: (v) => _updateLookupSettings(
+                      _lookupSettings.copyWith(dictionaryLanguage: v)),
+                ),
+                _lookupLanguageDropdown(
+                  key: const Key('settingsLookupTranslationSource'),
+                  label: 'Traducir desde',
+                  value: _lookupSettings.translationSource,
+                  onChanged: (v) => _updateLookupSettings(
+                      _lookupSettings.copyWith(translationSource: v)),
+                ),
+                _lookupLanguageDropdown(
+                  key: const Key('settingsLookupTranslationTarget'),
+                  label: 'Traducir a',
+                  value: _lookupSettings.translationTarget,
+                  onChanged: (v) => _updateLookupSettings(
+                      _lookupSettings.copyWith(translationTarget: v)),
+                ),
+                _lookupLanguageDropdown(
+                  key: const Key('settingsLookupWikipediaLanguage'),
+                  label: 'Wikipedia',
+                  value: _lookupSettings.wikipediaLanguage,
+                  onChanged: (v) => _updateLookupSettings(
+                      _lookupSettings.copyWith(wikipediaLanguage: v)),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _lookupLanguageDropdown({
+    Key? key,
+    required String label,
+    required String value,
+    required ValueChanged<String> onChanged,
+  }) {
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 160),
+      child: DropdownButtonFormField<String>(
+        key: key,
+        value: lookupLanguages.any((l) => l['code'] == value)
+            ? value
+            : lookupLanguages.first['code'],
+        isExpanded: true,
+        decoration: InputDecoration(
+          labelText: label,
+          isDense: true,
+          border: const OutlineInputBorder(),
+        ),
+        items: [
+          for (final lang in lookupLanguages)
+            DropdownMenuItem<String>(
+              value: lang['code']!,
+              child: Text(lang['label']!),
+            ),
+        ],
+        onChanged: (v) {
+          if (v != null) onChanged(v);
+        },
       ),
     );
   }

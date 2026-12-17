@@ -24,7 +24,9 @@ import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
+import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/tts_service.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
@@ -38,8 +40,10 @@ import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/epub_font_menu_button.dart';
 import 'package:jellybris/widgets/epub_reading_colors_dialog.dart';
+import 'package:jellybris/widgets/lookup_dialog.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
+import 'package:jellybris/widgets/tts_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/legacy.dart';
@@ -98,6 +102,7 @@ class _EpubReaderState extends State<EpubReader> {
   String _pendingCfi = '';
   double _pendingProgress = 0;
   int _lastAnnotationSyncGeneration = 0;
+  final TtsController _ttsController = TtsController();
 
   @override
   void initState() {
@@ -125,6 +130,7 @@ class _EpubReaderState extends State<EpubReader> {
       unawaited(_saveProgress());
     }
     unawaited(ReadingSessionTracker.instance.endSession());
+    _ttsController.dispose();
     super.dispose();
   }
 
@@ -176,6 +182,7 @@ class _EpubReaderState extends State<EpubReader> {
       }
 
       final prefs = await SharedPreferences.getInstance();
+      unawaited(_ttsController.applyPreferences(prefs));
       final userId = prefs.getString('UserId') ?? '';
       final readerSettings = await ReaderSettingsController.instance
           .resolveSettingsForBook(prefs, widget.comicId);
@@ -677,6 +684,34 @@ class _EpubReaderState extends State<EpubReader> {
                   unawaited(_copyText(selection.selectedText));
                 },
               ),
+              ListTile(
+                key: const Key('epubSelectionTtsButton'),
+                leading: const Icon(Icons.record_voice_over_outlined),
+                title: const Text('Leer en voz alta'),
+                onTap: () {
+                  Navigator.of(sheetContext).pop();
+                  unawaited(speakTextWithFeedback(
+                    context,
+                    _ttsController,
+                    selection.selectedText,
+                    title: 'Texto seleccionado',
+                  ));
+                },
+              ),
+              for (final action in lookupSelectionActions)
+                ListTile(
+                  key: Key('epubSelectionLookup-${action.name}'),
+                  leading: Icon(_lookupActionIcon(action)),
+                  title: Text(action.label),
+                  onTap: () {
+                    Navigator.of(sheetContext).pop();
+                    unawaited(showLookupDialog(
+                      context,
+                      action: action,
+                      query: selection.selectedText,
+                    ));
+                  },
+                ),
               if (existing.isNotEmpty)
                 ListTile(
                   leading: const Icon(Icons.delete_outline),
@@ -998,6 +1033,69 @@ class _EpubReaderState extends State<EpubReader> {
     if (result != null && mounted) setState(() => _audioPath = result);
   }
 
+  Future<String> _fetchChapterText(String href) async {
+    final controller = _webViewController;
+    if (controller == null) return '';
+    try {
+      final result = await controller.evaluateJavascript(
+        source:
+            'window.JellybrisReader.getChapterText(${jsonEncode(href)});',
+      );
+      if (result is String) return result.trim();
+      return (result ?? '').toString().trim();
+    } catch (e) {
+      logger.w('Could not extract EPUB chapter text: $e');
+      return '';
+    }
+  }
+
+  List<TtsSegment> _buildTtsSegments() {
+    final segments = <TtsSegment>[];
+    final selection = _pendingSelection;
+    if (selection != null && selection.selectedText.trim().isNotEmpty) {
+      segments.add(TtsSegment(
+        title: 'Texto seleccionado',
+        loadText: () async => selection.selectedText,
+      ));
+    }
+    for (final item in _toc) {
+      final href = (item['href'] ?? '').toString();
+      final label = (item['label'] ?? '').toString().trim();
+      if (href.isEmpty || label.isEmpty) continue;
+      segments.add(TtsSegment(
+        title: label,
+        loadText: () => _fetchChapterText(href),
+      ));
+    }
+    if (segments.isEmpty) {
+      segments.add(TtsSegment(
+        title: _chapterTitle.isNotEmpty ? _chapterTitle : widget.title,
+        loadText: () => _fetchChapterText(''),
+      ));
+    }
+    return segments;
+  }
+
+  IconData _lookupActionIcon(LookupAction action) {
+    switch (action) {
+      case LookupAction.define:
+        return Icons.menu_book_outlined;
+      case LookupAction.translate:
+        return Icons.translate;
+      case LookupAction.wikipedia:
+        return Icons.public;
+    }
+  }
+
+  Future<void> _openTtsPanel() async {
+    final segments = _buildTtsSegments();
+    await showTtsPanel(
+      context,
+      controller: _ttsController,
+      segments: segments,
+    );
+  }
+
   // ---------------------------------------------------------------------------
   // UI
   // ---------------------------------------------------------------------------
@@ -1037,6 +1135,12 @@ class _EpubReaderState extends State<EpubReader> {
               tooltip: 'Índice',
               icon: const Icon(Icons.toc_rounded),
               onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
+            ),
+            IconButton(
+              key: const Key('epubTtsButton'),
+              tooltip: 'Leer en voz alta (TTS)',
+              icon: const Icon(Icons.record_voice_over_outlined),
+              onPressed: () => unawaited(_openTtsPanel()),
             ),
             if (!compactLayout) ...[
               if (isDesktopPlatform)
@@ -1282,6 +1386,10 @@ class _EpubReaderState extends State<EpubReader> {
               onAudioPickerPressed: _onAudioPickerPressed,
             ),
           ),
+        TtsMiniBar(
+          controller: _ttsController,
+          onOpenPanel: () => unawaited(_openTtsPanel()),
+        ),
         Expanded(
           child: Row(
             children: [

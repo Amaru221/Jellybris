@@ -1,5 +1,6 @@
 ﻿// Downloaded books: read offline, inspect, or delete from disk.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
@@ -8,6 +9,7 @@ import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/deleteComic.dart';
 import 'package:jellybris/screens/infoScreen.dart';
+import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 
@@ -26,6 +28,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   void initState() {
     super.initState();
     _reload();
+    unawaited(DownloadManager.instance.init());
   }
 
   void _reload() {
@@ -102,7 +105,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: FutureBuilder<List<Entry>>(
+      body: Column(
+        children: [
+          ListenableBuilder(
+            listenable: DownloadManager.instance,
+            builder: (context, _) => _buildQueueSection(context),
+          ),
+          Expanded(
+            child: FutureBuilder<List<Entry>>(
         future: _entriesFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
@@ -229,6 +239,148 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
             ),
           );
         },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQueueSection(BuildContext context) {
+    final manager = DownloadManager.instance;
+    final tasks = manager.tasks
+        .where((t) =>
+            t.state != DownloadTaskState.completed &&
+            t.state != DownloadTaskState.cancelled)
+        .toList();
+    if (tasks.isEmpty) return const SizedBox.shrink();
+    final theme = Theme.of(context);
+    return ConstrainedBox(
+      constraints: const BoxConstraints(maxHeight: 280),
+      child: Card(
+        margin: const EdgeInsets.fromLTRB(22, 16, 22, 0),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
+              child: Row(
+                children: [
+                  const Icon(Icons.downloading, size: 20),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Download queue (${manager.activeTasks.length} active)',
+                      style: theme.textTheme.titleSmall
+                          ?.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('downloadQueuePauseAll'),
+                    tooltip: 'Pause all',
+                    icon: const Icon(Icons.pause_circle_outline),
+                    onPressed: manager.activeTasks.isEmpty
+                        ? null
+                        : () => manager.pauseAll(),
+                  ),
+                  IconButton(
+                    key: const Key('downloadQueueResumeAll'),
+                    tooltip: 'Resume all',
+                    icon: const Icon(Icons.play_circle_outline),
+                    onPressed: tasks.any((t) => t.state == DownloadTaskState.paused)
+                        ? () => manager.resumeAll()
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: tasks.length,
+                itemBuilder: (context, index) {
+                  final task = tasks[index];
+                  final theme = Theme.of(context);
+                  final stateLabel = switch (task.state) {
+                    DownloadTaskState.queued => 'Queued',
+                    DownloadTaskState.downloading =>
+                      '${(task.progress * 100).toStringAsFixed(0)}%',
+                    DownloadTaskState.paused => 'Paused',
+                    DownloadTaskState.extracting => 'Extracting…',
+                    DownloadTaskState.failed => 'Failed',
+                    DownloadTaskState.completed => 'Completed',
+                    DownloadTaskState.cancelled => 'Cancelled',
+                  };
+                  return ListTile(
+                    key: Key('downloadTask-${task.entryId}'),
+                    dense: true,
+                    title: Text(task.title,
+                        maxLines: 1, overflow: TextOverflow.ellipsis),
+                    subtitle: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          task.state == DownloadTaskState.failed &&
+                                  (task.error ?? '').isNotEmpty
+                              ? 'Failed: ${task.error}'
+                              : stateLabel,
+                          style: task.state == DownloadTaskState.failed
+                              ? TextStyle(color: theme.colorScheme.error)
+                              : null,
+                        ),
+                        if (task.state == DownloadTaskState.downloading ||
+                            task.state == DownloadTaskState.paused)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: LinearProgressIndicator(
+                              value: task.totalBytes > 0
+                                  ? task.progress
+                                  : null,
+                              minHeight: 4,
+                            ),
+                          ),
+                      ],
+                    ),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (task.state == DownloadTaskState.downloading ||
+                            task.state == DownloadTaskState.queued)
+                          IconButton(
+                            key: Key('downloadQueuePause-${task.entryId}'),
+                            tooltip: 'Pause',
+                            icon: const Icon(Icons.pause),
+                            onPressed: () => manager.pause(task.id),
+                          ),
+                        if (task.state == DownloadTaskState.paused ||
+                            task.state == DownloadTaskState.failed)
+                          IconButton(
+                            key: Key('downloadQueueResume-${task.entryId}'),
+                            tooltip: 'Resume',
+                            icon: const Icon(Icons.play_arrow),
+                            onPressed: () => manager.resume(task.id),
+                          ),
+                        IconButton(
+                          key: Key('downloadQueueCancel-${task.entryId}'),
+                          tooltip: 'Cancel',
+                          icon: const Icon(Icons.close),
+                          onPressed: () async {
+                            if (task.state == DownloadTaskState.failed) {
+                              await manager.remove(task.id);
+                            } else {
+                              await manager.cancel(task.id);
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

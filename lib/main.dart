@@ -12,6 +12,7 @@ import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
+import 'dart:async';
 import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:math' as math;
@@ -21,6 +22,7 @@ import 'package:provider/provider.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
+import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/update_installer.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -142,6 +144,9 @@ Future<void> main() async {
     ClientDataBlobLocalSchema
   ], directory: dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
+
+  // Resume queued/incomplete downloads from the previous session.
+  unawaited(DownloadManager.instance.init());
 
   localPath = await resolveLibraryDirectory();
   logStoragePath = p.join(dataDir.path, 'logs');
