@@ -219,6 +219,28 @@ void main() {
       });
     }
 
+    testWidgets('mobile content stays above the bottom navigation bar',
+        (tester) async {
+      await _setViewSize(tester, 360);
+      await tester.pumpWidget(await homeApp(false));
+      await _pumpFrames(tester);
+      expect(tester.takeException(), isNull);
+
+      final outerScaffold =
+          tester.widget<Scaffold>(find.byType(Scaffold).first);
+      expect(outerScaffold.extendBody, isFalse);
+
+      await tester.tap(find.byIcon(Icons.settings).last);
+      await _pumpFrames(tester, 4);
+      expect(tester.takeException(), isNull);
+
+      final navTop = tester
+          .getTopLeft(find.byKey(const Key('mobileBottomNavigationBar')))
+          .dy;
+      final settingsBottom = tester.getRect(find.byType(SettingsScreen)).bottom;
+      expect(settingsBottom, lessThanOrEqualTo(navTop));
+    });
+
     for (final width in [1280.0, 1920.0]) {
       testWidgets('desktop sidebar navigates all tabs at ${width.toInt()} px',
           (tester) async {

@@ -92,9 +92,13 @@ class _HomeScreenState extends State<HomeScreen> {
     final compactNav = MediaQuery.sizeOf(context).width < 420;
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      extendBody: true,
+      // The main content must stay above the bottom navigation bar. With
+      // extendBody enabled the body paints underneath the bar (and rounded
+      // corners), hiding the last rows of Library and Settings on phones.
+      extendBody: false,
       body: _screens[_selectedIndex],
       bottomNavigationBar: Container(
+        key: const Key('mobileBottomNavigationBar'),
         height: 70,
         decoration: BoxDecoration(
           color: Theme.of(context).primaryColor,
