@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.5.2+14](https://img.shields.io/badge/Version-2.5.2%2B14-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.5.2)
+[![Version: 2.5.3+15](https://img.shields.io/badge/Version-2.5.3%2B15-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.5.3)
 
 Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
-| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.5.2+14_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.5.3+15_amd64.deb` (Debian/Ubuntu) |
 | **macOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 | **iOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 
@@ -30,6 +30,9 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 
 - Sign-in against Jellyfin (URL, username, and password) with remembered session.
 - Library with collections and a grid of books, comics, and audiobooks.
+- Cover-first book cards with book-spine styling, typographic fallbacks, responsive grids, and the same design inside collections.
+- Favorites filter in the library with local-first synchronization through the Jellybris plugin.
+- Synchronized **Continue Reading** shelf across devices: shows books started elsewhere with their progress and offers **Download** until available, then **Continue**/**Listen**.
 - Fuzzy search within the library.
 - Book details page: cover, Markdown synopsis, tags, rating, credits, favorites, mark as read, and metadata editing.
 - **Resumable download queue** with priority, concurrency limit, pause/resume/cancel from the download screen and **Downloads**, automatic retries with exponential backoff, `Range`/`If-Range` resume, integrity verification (size, archive signature, SHA-256), cleanup of temporary files, and persistence to resume after restarting the app.
@@ -110,7 +113,7 @@ Run `Uninstall-Jellybris.ps1` from the installation folder (or from the extracte
 ### Linux (x64)
 
 - **Portable package (`Jellybris-Linux-x64.tar.gz`)**: download it from [Releases](https://github.com/Amaru221/Jellybris/releases/latest), extract it, and run `./Jellybris-Linux-x64/jellybris` or `./install.sh` to install it for your user (`~/.local/opt/jellybris`, launcher, and shortcut). It includes `7zz` for CBR/RAR comics.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.5.2+14_amd64.deb` or `sudo dpkg -i jellybris_2.5.2+14_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.5.3+15_amd64.deb` or `sudo dpkg -i jellybris_2.5.3+15_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
 > To sync annotations, progress, sessions, reader settings, and statistics across Windows, Android, and Linux, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).
