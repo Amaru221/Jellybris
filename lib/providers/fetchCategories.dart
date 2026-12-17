@@ -141,18 +141,24 @@ Future<(List<Entry>, List<Folder>)> getServerCategories({
   }
 }
 
-Future<(int, List<Entry>)> fetchEntries(int offset, int limit) async {
+Future<(int, List<Entry>)> fetchEntries(
+  int offset,
+  int limit, {
+  bool favoritesOnly = false,
+}) async {
   final isar = Isar.getInstance();
   // group the favorites and list them first
   QueryBuilder<Entry, Entry, QAfterFilterCondition> typeNotBook =
       isar!.entrys.filter().not().typeEqualTo(EntryType.folder);
   List<Entry> entries =
       await typeNotBook.and().isFavoritedEqualTo(true).sortByTitle().findAll();
-  entries.addAll(await typeNotBook
-      .and()
-      .isFavoritedEqualTo(false)
-      .sortByTitle()
-      .findAll());
+  if (!favoritesOnly) {
+    entries.addAll(await typeNotBook
+        .and()
+        .isFavoritedEqualTo(false)
+        .sortByTitle()
+        .findAll());
+  }
   entries = entries.skip(offset).take(limit).toList();
   int length = entries.length;
   logger.f("entries: " + entries.length.toString());

@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
+import 'package:jellybris/models/favorite_dto.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/services/annotation_api.dart';
@@ -228,6 +229,45 @@ class ReadingSyncController extends ChangeNotifier {
       _scheduleSync(itemId: canonicalId);
     } catch (_) {
       // Local reading must never fail because sync bookkeeping failed.
+    }
+  }
+
+  /// Persists a local favorite toggle in Isar and schedules an upload to the
+  /// plugin favorites endpoint so it syncs across devices.
+  Future<void> onFavoriteChanged({
+    required String itemId,
+    required bool isFavorite,
+  }) async {
+    try {
+      final canonicalId = canonicalItemId(itemId);
+      final runtime = _runtime ??= await _runtimeFactory();
+      if (runtime == null || _disposed) return;
+      final existing = await runtime.repository.getFavoriteRecord(
+        runtime.userId,
+        canonicalId,
+      );
+      final now = _clock();
+      final favorite = FavoriteDto(
+        userId: runtime.userId,
+        itemId: canonicalId,
+        isFavorite: isFavorite,
+        deviceId: runtime.deviceId,
+        updatedAt: now,
+        serverUpdatedAt: existing?.serverUpdatedAt ?? now,
+        revision: existing?.revision ?? 0,
+      );
+      await runtime.repository.saveLocalFavorite(
+        userId: runtime.userId,
+        favorite: favorite,
+        deviceId: runtime.deviceId,
+      );
+      await runtime.repository.applyFavoriteToEntry(canonicalId, isFavorite);
+      final pending = await runtime.repository.pendingCount(runtime.userId);
+      if (_disposed) return;
+      _setState(_state.copyWith(pendingCount: pending));
+      _scheduleSync(itemId: canonicalId);
+    } catch (_) {
+      // Favoriting must never fail locally because sync bookkeeping failed.
     }
   }
 

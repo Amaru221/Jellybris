@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/favorite_dto.dart';
+import 'package:jellybris/models/favorite_local.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/services/annotation_api.dart';
@@ -27,6 +29,7 @@ class _FakeReadingSyncApi extends ReadingSyncApi {
 
   final Map<String, ReadingProgressDto> serverProgress = {};
   final Map<String, ClientDataBlobDto> serverBlobs = {};
+  final Map<String, FavoriteDto> serverFavorites = {};
   final List<String> calls = [];
   bool unavailable = false;
   DateTime now = DateTime.utc(2026, 12, 16, 10, 30);
@@ -167,6 +170,68 @@ class _FakeReadingSyncApi extends ReadingSyncApi {
       results: results,
     );
   }
+
+  FavoriteWriteResult _applyFavorite(FavoriteDto favorite) {
+    final existing = serverFavorites[favorite.itemId];
+    if (existing != null && existing.updatedAt.isAfter(favorite.updatedAt)) {
+      return FavoriteWriteResult(favorite: existing, conflict: true);
+    }
+    final saved = favorite.copyWith(
+      userId: _user,
+      itemId: favorite.itemId,
+      deviceId: favorite.deviceId.isEmpty ? 'server-device' : favorite.deviceId,
+      serverUpdatedAt: now,
+      revision: (existing?.revision ?? 0) + 1,
+    );
+    serverFavorites[favorite.itemId] = saved;
+    return FavoriteWriteResult(favorite: saved, conflict: false);
+  }
+
+  @override
+  Future<List<FavoriteDto>> getFavorites({dynamic cancelToken}) async {
+    _checkAvailable('getFavorites');
+    return serverFavorites.values.toList();
+  }
+
+  @override
+  Future<FavoriteDto?> getFavorite(String itemId, {dynamic cancelToken}) async {
+    _checkAvailable('getFavorite:$itemId');
+    return serverFavorites[itemId];
+  }
+
+  @override
+  Future<FavoriteWriteResult> putFavorite(FavoriteDto favorite,
+      {dynamic cancelToken}) async {
+    _checkAvailable('putFavorite:${favorite.itemId}');
+    return _applyFavorite(favorite);
+  }
+
+  @override
+  Future<FavoriteBatchResponse> putFavoriteBatch(List<FavoriteDto> changes,
+      {dynamic cancelToken}) async {
+    _checkAvailable('putFavoriteBatch:${changes.length}');
+    var applied = 0;
+    var conflicts = 0;
+    final results = <FavoriteBatchResult>[];
+    for (final change in changes) {
+      final result = _applyFavorite(change);
+      if (result.conflict) {
+        conflicts++;
+      } else {
+        applied++;
+      }
+      results.add(FavoriteBatchResult(
+        itemId: change.itemId,
+        conflict: result.conflict,
+        favorite: result.favorite,
+      ));
+    }
+    return FavoriteBatchResponse(
+      applied: applied,
+      conflicts: conflicts,
+      results: results,
+    );
+  }
 }
 
 void main() {
@@ -182,7 +247,12 @@ void main() {
     await ensureIsarNativeLibrary();
     tempDir = await Directory.systemTemp.createTemp('jb_reading_sync_engine');
     isar = await Isar.open(
-      [ReadingProgressLocalSchema, ClientDataBlobLocalSchema, EntrySchema],
+      [
+        ReadingProgressLocalSchema,
+        ClientDataBlobLocalSchema,
+        FavoriteLocalSchema,
+        EntrySchema
+      ],
       directory: tempDir.path,
     );
   });
@@ -197,6 +267,7 @@ void main() {
       await isar.readingProgressLocals.clear();
       await isar.clientDataBlobLocals.clear();
       await isar.entrys.clear();
+      await isar.favoriteLocals.clear();
     });
     now = DateTime.utc(2026, 12, 16, 12);
     repository = ReadingSyncRepository(isar, clock: () => now);
@@ -248,7 +319,8 @@ void main() {
 
     final summary = await engine.syncBook(userId: _user, itemId: _item1);
 
-    expect(api.calls, ['getProgress:$_item1', 'getBlob:$_item1']);
+    expect(api.calls,
+        ['getProgress:$_item1', 'getBlob:$_item1', 'getFavorite:$_item1']);
     expect(summary.pulled, 2);
     expect(summary.pushedProgress, 0);
     expect(await repository.pendingCount(_user), 0);
@@ -298,7 +370,8 @@ void main() {
         'getProgress:$_item1',
         'putProgress:$_item1',
         'putProgress:$_item1',
-        'getBlob:$_item1'
+        'getBlob:$_item1',
+        'getFavorite:$_item1'
       ],
     );
     expect(summary.conflicts, 1);
@@ -420,6 +493,7 @@ void main() {
       'putProgressBatch:1',
       'putBlobBatch:2',
       'putBlobBatch:1',
+      'getFavorites',
     ]);
     expect(await repository.pendingCount(_user), 0);
     expect(api.serverProgress[_item1]!.percentage, 20);
@@ -435,10 +509,93 @@ void main() {
 
   test('empty pending sync makes no API calls', () async {
     final summary = await engine.syncPending(_user);
-    expect(api.calls, isEmpty);
+    expect(api.calls, ['getFavorites']);
     expect(summary.serverTime, now);
     expect(summary.pushedProgress, 0);
     expect(summary.pushedBlobs, 0);
+  });
+
+  test('syncPending seeds local favorites, pushes them and pulls remote ones',
+      () async {
+    await isar.writeTxn(() => isar.entrys.put(Entry(
+          id: _item1,
+          title: 'Local Favorite',
+          description: '',
+          imagePath: '',
+          releaseDate: '',
+          path: '',
+          url: '',
+          tags: const [],
+          rating: 0,
+          downloaded: true,
+          isFavorited: true,
+        )));
+    await isar.writeTxn(() => isar.entrys.put(Entry(
+          id: _item2,
+          title: 'Remote Favorite',
+          description: '',
+          imagePath: '',
+          releaseDate: '',
+          path: '',
+          url: '',
+          tags: const [],
+          rating: 0,
+          downloaded: true,
+          isFavorited: false,
+        )));
+    api.serverFavorites[_item2] = FavoriteDto(
+      userId: _user,
+      itemId: _item2,
+      isFavorite: true,
+      deviceId: 'other-device',
+      updatedAt: DateTime.utc(2026, 12, 15, 9),
+      serverUpdatedAt: DateTime.utc(2026, 12, 15, 9),
+      revision: 3,
+    );
+
+    final summary = await engine.syncPending(_user);
+
+    expect(summary.pushedFavorites, 1);
+    expect(summary.pulledFavorites, 1);
+    expect(api.serverFavorites[_item1]!.isFavorite, isTrue);
+    expect(await repository.pendingCount(_user), 0);
+    expect(api.calls, ['putFavoriteBatch:1', 'getFavorites']);
+    final local1 = await isar.entrys.where().idEqualTo(_item1).findFirst();
+    final local2 = await isar.entrys.where().idEqualTo(_item2).findFirst();
+    expect(local1!.isFavorited, isTrue);
+    expect(local2!.isFavorited, isTrue);
+  });
+
+  test('syncBook pushes a dirty unfavorite and applies the server state',
+      () async {
+    await isar.writeTxn(() => isar.entrys.put(Entry(
+          id: _item1,
+          title: 'Book',
+          description: '',
+          imagePath: '',
+          releaseDate: '',
+          path: '',
+          url: '',
+          tags: const [],
+          rating: 0,
+          downloaded: true,
+          isFavorited: false,
+        )));
+    await repository.saveLocalFavorite(
+      userId: _user,
+      favorite: FavoriteDto(
+        itemId: _item1,
+        isFavorite: false,
+        updatedAt: DateTime.utc(2026, 12, 16, 11),
+      ),
+    );
+
+    final summary = await engine.syncBook(userId: _user, itemId: _item1);
+
+    expect(summary.pushedFavorites, 1);
+    expect(api.serverFavorites[_item1]!.isFavorite, isFalse);
+    expect(await repository.pendingCount(_user), 0);
+    expect((await repository.getFavorite(_user, _item1))!.isFavorite, isFalse);
   });
 
   test('plugin unavailable propagates and keeps pending changes local',

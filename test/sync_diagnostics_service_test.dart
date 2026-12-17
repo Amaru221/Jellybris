@@ -5,6 +5,7 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/models/annotation_conflict.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/favorite_local.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
@@ -240,6 +241,7 @@ void main() {
           BookAnnotationSchema,
           AnnotationConflictSchema,
           ReadingProgressLocalSchema,
+          FavoriteLocalSchema,
           ClientDataBlobLocalSchema,
         ],
         directory: tempDir.path,

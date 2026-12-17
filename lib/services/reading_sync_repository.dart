@@ -6,6 +6,8 @@ import 'dart:convert';
 
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/favorite_dto.dart';
+import 'package:jellybris/models/favorite_local.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/services/reading_sync_merge.dart';
@@ -72,8 +74,7 @@ class ReadingSyncRepository {
         updatedAt: legacy.updatedAt.isAfter(target.updatedAt)
             ? legacy.updatedAt
             : target.updatedAt,
-        revision:
-            target.revision != 0 ? target.revision : legacy.revision,
+        revision: target.revision != 0 ? target.revision : legacy.revision,
         dirty: legacy.dirty || target.dirty,
         lastSyncedAt: _latestDate(legacy.lastSyncedAt, target.lastSyncedAt),
         conflict: legacy.conflict || target.conflict,
@@ -122,8 +123,7 @@ class ReadingSyncRepository {
         serverUpdatedAt: target.serverUpdatedAt.isAfter(legacy.serverUpdatedAt)
             ? target.serverUpdatedAt
             : legacy.serverUpdatedAt,
-        revision:
-            target.revision != 0 ? target.revision : legacy.revision,
+        revision: target.revision != 0 ? target.revision : legacy.revision,
         dirty: legacy.dirty || target.dirty,
         lastSyncedAt: _latestDate(legacy.lastSyncedAt, target.lastSyncedAt),
         conflict: legacy.conflict || target.conflict,
@@ -302,7 +302,168 @@ class ReadingSyncRepository {
 
   Future<int> pendingCount(String userId, {String? itemId}) async =>
       await pendingProgressCount(userId, itemId: itemId) +
-      await pendingBlobCount(userId, itemId: itemId);
+      await pendingBlobCount(userId, itemId: itemId) +
+      await pendingFavoriteCount(userId, itemId: itemId);
+
+  // -------------------------------------------------------------------------
+  // Favorites
+  // -------------------------------------------------------------------------
+
+  /// Creates dirty local favorite rows for entries already marked as favorite
+  /// before the plugin favorites module existed, so they are uploaded on the
+  /// next sync. Existing local rows (clean or dirty) are left untouched.
+  Future<int> seedFavoritesFromEntries(String userId) async {
+    final entries = await _isar.entrys
+        .filter()
+        .not()
+        .typeEqualTo(EntryType.folder)
+        .and()
+        .isFavoritedEqualTo(true)
+        .findAll();
+    if (entries.isEmpty) return 0;
+    final existing =
+        await _isar.favoriteLocals.filter().userIdEqualTo(userId).findAll();
+    final knownKeys = existing.map((f) => f.localKey).toSet();
+    final now = _clock().toUtc();
+    final created = <FavoriteLocal>[];
+    for (final entry in entries) {
+      final canonical = canonicalItemId(entry.id);
+      final key = _key(userId, canonical);
+      if (knownKeys.contains(key)) continue;
+      knownKeys.add(key);
+      created.add(FavoriteLocal(
+        localKey: key,
+        userId: userId,
+        itemId: canonical,
+        isFavorite: true,
+        deviceId: '',
+        updatedAt: now,
+        serverUpdatedAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+        revision: 0,
+        dirty: true,
+      ));
+    }
+    if (created.isNotEmpty) {
+      await _isar.writeTxn(() => _isar.favoriteLocals.putAll(created));
+    }
+    return created.length;
+  }
+
+  Future<FavoriteLocal?> getFavoriteRecord(String userId, String itemId) =>
+      _isar.favoriteLocals
+          .where()
+          .localKeyEqualTo(_key(userId, itemId))
+          .findFirst();
+
+  Future<FavoriteDto?> getFavorite(String userId, String itemId) async {
+    final local = await getFavoriteRecord(userId, itemId);
+    return local == null ? null : favoriteToDto(local);
+  }
+
+  Future<List<FavoriteLocal>> pendingFavorites(
+    String userId, {
+    String? itemId,
+    int? limit,
+  }) async {
+    final pending = await _isar.favoriteLocals
+        .filter()
+        .userIdEqualTo(userId)
+        .and()
+        .dirtyEqualTo(true)
+        .sortByUpdatedAt()
+        .findAll();
+    final filtered = itemId == null
+        ? pending
+        : pending.where((f) => sameItemId(f.itemId, itemId)).toList();
+    if (limit != null && filtered.length > limit) {
+      return filtered.sublist(0, limit);
+    }
+    return filtered;
+  }
+
+  Future<int> pendingFavoriteCount(String userId, {String? itemId}) async =>
+      (await pendingFavorites(userId, itemId: itemId)).length;
+
+  Future<FavoriteDto> saveLocalFavorite({
+    required String userId,
+    required FavoriteDto favorite,
+    String? deviceId,
+    bool dirty = true,
+    bool conflict = false,
+  }) async {
+    final canonicalId = canonicalItemId(favorite.itemId);
+    final existing = await getFavoriteRecord(userId, canonicalId);
+    final now = _clock();
+    final local = FavoriteLocal(
+      isarId: existing?.isarId ?? Isar.autoIncrement,
+      localKey: _key(userId, canonicalId),
+      userId: userId,
+      itemId: canonicalId,
+      isFavorite: favorite.isFavorite,
+      deviceId: deviceId ?? favorite.deviceId,
+      updatedAt: favorite.updatedAt.toUtc(),
+      serverUpdatedAt: favorite.serverUpdatedAt.toUtc(),
+      revision: favorite.revision,
+      dirty: dirty,
+      lastSyncedAt: dirty ? existing?.lastSyncedAt : now,
+      conflict: conflict,
+    );
+    await _isar.writeTxn(() => _isar.favoriteLocals.put(local));
+    return favoriteToDto(local);
+  }
+
+  Future<FavoriteDto> markFavoriteSynced(
+    String userId,
+    FavoriteDto server,
+  ) =>
+      saveLocalFavorite(
+        userId: userId,
+        favorite: server,
+        dirty: false,
+        conflict: false,
+      );
+
+  Future<FavoriteDto> resolveFavoriteConflict({
+    required String userId,
+    required FavoriteDto local,
+    required FavoriteDto server,
+  }) async {
+    if (local.updatedAt.isAfter(server.updatedAt)) {
+      return saveLocalFavorite(
+        userId: userId,
+        favorite: local,
+        dirty: true,
+        conflict: true,
+      );
+    }
+    return markFavoriteSynced(userId, server);
+  }
+
+  /// Applies a synced favorite state to the local library Entry so the
+  /// favorites filter and card badges update immediately.
+  Future<void> applyFavoriteToEntry(String itemId, bool isFavorite) async {
+    final canonical = canonicalItemId(itemId);
+    final compact = compactItemId(canonical);
+    var entry = await _isar.entrys.where().idEqualTo(canonical).findFirst();
+    if (entry == null && compact != canonical) {
+      entry = await _isar.entrys.where().idEqualTo(compact).findFirst();
+    }
+    entry ??= await _isar.entrys.where().idEqualTo(itemId).findFirst();
+    final target = entry;
+    if (target == null) return;
+    target.isFavorited = isFavorite;
+    await _isar.writeTxn(() => _isar.entrys.put(target));
+  }
+
+  FavoriteDto favoriteToDto(FavoriteLocal local) => FavoriteDto(
+        userId: local.userId,
+        itemId: local.itemId,
+        isFavorite: local.isFavorite,
+        deviceId: local.deviceId,
+        updatedAt: local.updatedAt.toUtc(),
+        serverUpdatedAt: local.serverUpdatedAt.toUtc(),
+        revision: local.revision,
+      );
 
   Future<ClientDataBlobDto> saveLocalBlob({
     required String userId,

@@ -4,7 +4,9 @@
 // Pulls remote state when a book opens, pushes pending local changes (single
 // and batch endpoints) and merges 409 conflicts without losing data.
 
+import 'package:jellybris/models/favorite_dto.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
+import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/reading_sync_api.dart';
 import 'package:jellybris/services/reading_sync_repository.dart';
 import 'package:jellybris/utils/item_id.dart';
@@ -13,15 +15,19 @@ class ReadingSyncSummary {
   final DateTime serverTime;
   final int pushedProgress;
   final int pushedBlobs;
+  final int pushedFavorites;
   final int conflicts;
   final int pulled;
+  final int pulledFavorites;
 
   const ReadingSyncSummary({
     required this.serverTime,
     this.pushedProgress = 0,
     this.pushedBlobs = 0,
+    this.pushedFavorites = 0,
     this.conflicts = 0,
     this.pulled = 0,
+    this.pulledFavorites = 0,
   });
 }
 
@@ -71,8 +77,7 @@ class ReadingSyncEngine {
           local: local,
           server: result.progress.copyWith(itemId: resultId),
         );
-        final record =
-            await repository.getProgressRecord(userId, resultId);
+        final record = await repository.getProgressRecord(userId, resultId);
         if (record != null && record.dirty) {
           retry.add(resolved);
         } else {
@@ -194,12 +199,19 @@ class ReadingSyncEngine {
       }
     }
 
+    final favoriteSummary = await _syncPendingFavorites(userId);
+    if (favoriteSummary.serverTime != null) {
+      latestServerTime = _latest(latestServerTime, favoriteSummary.serverTime!);
+    }
+
     return ReadingSyncSummary(
       serverTime: latestServerTime ?? _clock(),
       pushedProgress: pushedProgress,
       pushedBlobs: pushedBlobs,
-      conflicts: conflicts,
+      pushedFavorites: favoriteSummary.pushed,
+      conflicts: conflicts + favoriteSummary.conflicts,
       pulled: pulled,
+      pulledFavorites: favoriteSummary.pulled,
     );
   }
 
@@ -305,14 +317,202 @@ class ReadingSyncEngine {
       latestServerTime = _latest(latestServerTime, remoteBlob.serverUpdatedAt);
     }
 
+    var pushedFavorites = 0;
+    var pulledFavorites = 0;
+    try {
+      await repository.seedFavoritesFromEntries(userId);
+      var localFavorite = await repository.getFavoriteRecord(userId, canonical);
+      if (localFavorite != null && localFavorite.dirty) {
+        var localDto = repository.favoriteToDto(localFavorite);
+        for (var attempt = 0; attempt < 3; attempt++) {
+          final result = await api.putFavorite(localDto);
+          latestServerTime =
+              _latest(latestServerTime, result.favorite.serverUpdatedAt);
+          if (!result.conflict) {
+            final synced = await repository.markFavoriteSynced(
+              userId,
+              result.favorite.copyWith(itemId: canonical),
+            );
+            await repository.applyFavoriteToEntry(canonical, synced.isFavorite);
+            pushedFavorites++;
+            break;
+          }
+          conflicts++;
+          final resolved = await repository.resolveFavoriteConflict(
+            userId: userId,
+            local: localDto,
+            server: result.favorite.copyWith(itemId: canonical),
+          );
+          localFavorite = await repository.getFavoriteRecord(userId, canonical);
+          if (localFavorite == null || !localFavorite.dirty) {
+            await repository.applyFavoriteToEntry(
+              canonical,
+              resolved.isFavorite,
+            );
+            pulledFavorites++;
+            break;
+          }
+          localDto = resolved;
+        }
+      } else {
+        final remoteFavorite = await api.getFavorite(canonical);
+        if (remoteFavorite != null) {
+          final synced = await repository.markFavoriteSynced(
+            userId,
+            remoteFavorite.copyWith(itemId: canonical),
+          );
+          await repository.applyFavoriteToEntry(canonical, synced.isFavorite);
+          pulledFavorites++;
+          latestServerTime =
+              _latest(latestServerTime, remoteFavorite.serverUpdatedAt);
+        }
+      }
+    } on AnnotationApiException catch (error) {
+      if (!_favoritesUnsupported(error)) rethrow;
+    }
+
     return ReadingSyncSummary(
       serverTime: latestServerTime ?? _clock(),
       pushedProgress: pushedProgress,
       pushedBlobs: pushedBlobs,
+      pushedFavorites: pushedFavorites,
       conflicts: conflicts,
       pulled: pulled,
+      pulledFavorites: pulledFavorites,
     );
   }
+
+  Future<
+      ({
+        int pushed,
+        int pulled,
+        int conflicts,
+        DateTime? serverTime,
+      })> _syncPendingFavorites(String userId) async {
+    var pushed = 0;
+    var pulled = 0;
+    var conflicts = 0;
+    DateTime? latest;
+    try {
+      await repository.seedFavoritesFromEntries(userId);
+      final pending = await repository.pendingFavorites(userId);
+      for (final chunk in _chunks(pending, 100)) {
+        final entries = chunk.map(repository.favoriteToDto).toList();
+        final response = await api.putFavoriteBatch(entries);
+        final localById = <String, FavoriteDto>{
+          for (final entry in entries) canonicalItemId(entry.itemId): entry,
+        };
+        final retry = <FavoriteDto>[];
+        for (final result in response.results) {
+          final resultId = canonicalItemId(result.itemId);
+          latest = _latest(latest, result.favorite.serverUpdatedAt);
+          final local = localById[resultId];
+          final serverFavorite = result.favorite.copyWith(itemId: resultId);
+          if (!result.conflict) {
+            await repository.markFavoriteSynced(userId, serverFavorite);
+            await repository.applyFavoriteToEntry(
+              resultId,
+              serverFavorite.isFavorite,
+            );
+            pushed++;
+            continue;
+          }
+          conflicts++;
+          if (local == null) continue;
+          final resolved = await repository.resolveFavoriteConflict(
+            userId: userId,
+            local: local,
+            server: serverFavorite,
+          );
+          final stillDirty = (await repository.pendingFavorites(
+            userId,
+            itemId: resultId,
+          ))
+              .isNotEmpty;
+          if (stillDirty) {
+            retry.add(resolved);
+          } else {
+            await repository.applyFavoriteToEntry(
+              resultId,
+              resolved.isFavorite,
+            );
+            pulled++;
+          }
+        }
+
+        if (retry.isNotEmpty) {
+          final retryResponse = await api.putFavoriteBatch(retry);
+          final retryById = <String, FavoriteDto>{
+            for (final entry in retry) canonicalItemId(entry.itemId): entry,
+          };
+          for (final result in retryResponse.results) {
+            final resultId = canonicalItemId(result.itemId);
+            latest = _latest(latest, result.favorite.serverUpdatedAt);
+            final serverFavorite = result.favorite.copyWith(itemId: resultId);
+            if (!result.conflict) {
+              await repository.markFavoriteSynced(userId, serverFavorite);
+              await repository.applyFavoriteToEntry(
+                resultId,
+                serverFavorite.isFavorite,
+              );
+              pushed++;
+            } else {
+              conflicts++;
+              final local = retryById[resultId];
+              if (local != null) {
+                final resolved = await repository.resolveFavoriteConflict(
+                  userId: userId,
+                  local: local,
+                  server: serverFavorite,
+                );
+                final pending = await repository.pendingFavorites(
+                  userId,
+                  itemId: resultId,
+                );
+                if (pending.isEmpty) {
+                  await repository.applyFavoriteToEntry(
+                    resultId,
+                    resolved.isFavorite,
+                  );
+                  pulled++;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      final remote = await api.getFavorites();
+      for (final item in remote) {
+        final resultId = canonicalItemId(item.itemId);
+        latest = _latest(latest, item.serverUpdatedAt);
+        final local = await repository.getFavoriteRecord(userId, resultId);
+        if (local != null && local.dirty) continue;
+        final changed = local == null || local.isFavorite != item.isFavorite;
+        final synced = await repository.markFavoriteSynced(
+          userId,
+          item.copyWith(itemId: resultId),
+        );
+        await repository.applyFavoriteToEntry(resultId, synced.isFavorite);
+        if (changed) pulled++;
+      }
+    } on AnnotationApiException catch (error) {
+      if (!_favoritesUnsupported(error)) rethrow;
+    }
+    return (
+      pushed: pushed,
+      pulled: pulled,
+      conflicts: conflicts,
+      serverTime: latest,
+    );
+  }
+
+  bool _favoritesUnsupported(AnnotationApiException error) =>
+      error.kind == AnnotationApiErrorKind.pluginUnavailable ||
+      error.kind == AnnotationApiErrorKind.notFound ||
+      error.kind == AnnotationApiErrorKind.invalidResponse ||
+      (error.kind == AnnotationApiErrorKind.serverError &&
+          error.errorCode == 'module_disabled');
 
   DateTime? _latest(DateTime? current, DateTime candidate) {
     final utc = candidate.toUtc();

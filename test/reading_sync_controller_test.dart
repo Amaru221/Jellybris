@@ -4,6 +4,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/favorite_dto.dart';
+import 'package:jellybris/models/favorite_local.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/sync_error_record.dart';
@@ -31,6 +33,7 @@ class _FakeReadingSyncApi extends ReadingSyncApi {
 
   final Map<String, ReadingProgressDto> progress = {};
   final Map<String, ClientDataBlobDto> blobs = {};
+  final Map<String, FavoriteDto> favorites = {};
   final List<String> calls = [];
   bool unavailable = false;
   DateTime now = DateTime.utc(2026, 12, 16, 10, 5);
@@ -161,6 +164,65 @@ class _FakeReadingSyncApi extends ReadingSyncApi {
     return ClientDataBlobBatchResponse(
         applied: applied, conflicts: conflicts, results: results);
   }
+
+  FavoriteWriteResult _putFavorite(FavoriteDto incoming) {
+    final existing = favorites[incoming.itemId];
+    if (existing != null && existing.updatedAt.isAfter(incoming.updatedAt)) {
+      return FavoriteWriteResult(favorite: existing, conflict: true);
+    }
+    final saved = incoming.copyWith(
+      userId: _user,
+      itemId: incoming.itemId,
+      deviceId: incoming.deviceId.isEmpty ? 'server-device' : incoming.deviceId,
+      serverUpdatedAt: now,
+      revision: (existing?.revision ?? 0) + 1,
+    );
+    favorites[incoming.itemId] = saved;
+    return FavoriteWriteResult(favorite: saved, conflict: false);
+  }
+
+  @override
+  Future<List<FavoriteDto>> getFavorites({dynamic cancelToken}) async {
+    _check('getFavorites');
+    return favorites.values.toList();
+  }
+
+  @override
+  Future<FavoriteDto?> getFavorite(String itemId, {dynamic cancelToken}) async {
+    _check('getFavorite:$itemId');
+    return favorites[itemId];
+  }
+
+  @override
+  Future<FavoriteWriteResult> putFavorite(FavoriteDto favorite,
+      {dynamic cancelToken}) async {
+    _check('putFavorite:${favorite.itemId}');
+    return _putFavorite(favorite);
+  }
+
+  @override
+  Future<FavoriteBatchResponse> putFavoriteBatch(List<FavoriteDto> changes,
+      {dynamic cancelToken}) async {
+    _check('putFavoriteBatch:${changes.length}');
+    var applied = 0;
+    var conflicts = 0;
+    final results = <FavoriteBatchResult>[];
+    for (final change in changes) {
+      final res = _putFavorite(change);
+      if (res.conflict) {
+        conflicts++;
+      } else {
+        applied++;
+      }
+      results.add(FavoriteBatchResult(
+        itemId: change.itemId,
+        conflict: res.conflict,
+        favorite: res.favorite,
+      ));
+    }
+    return FavoriteBatchResponse(
+        applied: applied, conflicts: conflicts, results: results);
+  }
 }
 
 void main() {
@@ -178,7 +240,12 @@ void main() {
     tempDir =
         await Directory.systemTemp.createTemp('jb_reading_sync_controller');
     isar = await Isar.open(
-      [ReadingProgressLocalSchema, ClientDataBlobLocalSchema, EntrySchema],
+      [
+        ReadingProgressLocalSchema,
+        ClientDataBlobLocalSchema,
+        FavoriteLocalSchema,
+        EntrySchema
+      ],
       directory: tempDir.path,
     );
   });
@@ -193,6 +260,7 @@ void main() {
       await isar.readingProgressLocals.clear();
       await isar.clientDataBlobLocals.clear();
       await isar.entrys.clear();
+      await isar.favoriteLocals.clear();
     });
     now = DateTime.utc(2026, 12, 16, 12);
     repository = ReadingSyncRepository(isar, clock: () => now);

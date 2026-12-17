@@ -14,6 +14,7 @@ import 'package:jellybris/providers/updateLike.dart';
 import 'package:jellybris/screens/EditScreen.dart';
 import 'package:jellybris/screens/downloaderScreen.dart';
 import 'package:jellybris/screens/readingScreen.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -117,7 +118,8 @@ class _InfoScreenState extends State<InfoScreen> {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) => ReadingScreen(title: entry.title, comicId: entry.id),
+        builder: (context) =>
+            ReadingScreen(title: entry.title, comicId: entry.id),
       ),
     );
     if (!mounted) return;
@@ -153,6 +155,14 @@ class _InfoScreenState extends State<InfoScreen> {
     final newValue = !entry.isFavorited;
     setState(() => entry.isFavorited = newValue);
     await _saveEntry();
+    try {
+      await ReadingSyncController.instance.onFavoriteChanged(
+        itemId: entry.id,
+        isFavorite: newValue,
+      );
+    } catch (e) {
+      logger.w('Could not queue favorite sync: $e');
+    }
     if (!widget.offline) {
       try {
         await updateLike(entry.id);
@@ -173,7 +183,8 @@ class _InfoScreenState extends State<InfoScreen> {
     final result = await Navigator.push<Entry>(
       context,
       MaterialPageRoute(
-          builder: (context) => EditScreen(entry: entry, offline: widget.offline)),
+          builder: (context) =>
+              EditScreen(entry: entry, offline: widget.offline)),
     );
     if (result != null && mounted) setState(() => entry = result);
   }
@@ -237,7 +248,8 @@ class _InfoScreenState extends State<InfoScreen> {
                       size: 15, color: theme.colorScheme.onSurfaceVariant),
                   const SizedBox(width: 5),
                   Text(entry.releaseDate,
-                      style: TextStyle(color: theme.colorScheme.onSurfaceVariant)),
+                      style:
+                          TextStyle(color: theme.colorScheme.onSurfaceVariant)),
                 ],
               ),
             if (entry.rating >= 0)
@@ -264,16 +276,16 @@ class _InfoScreenState extends State<InfoScreen> {
               ),
             if (entry.downloaded)
               Chip(
-                avatar: const Icon(Icons.offline_pin, size: 17, color: Colors.green),
-                label: Text(
-                    loc?.availableOffline ?? 'Available offline'),
+                avatar: const Icon(Icons.offline_pin,
+                    size: 17, color: Colors.green),
+                label: Text(loc?.availableOffline ?? 'Available offline'),
                 visualDensity: VisualDensity.compact,
               ),
             if (entry.progress > 0 && entry.progress < 100)
               Chip(
-                label: Text(loc?.percentRead(
-                        entry.progress.clamp(0, 100).round()) ??
-                    '${entry.progress.toStringAsFixed(0)}% read'),
+                label: Text(
+                    loc?.percentRead(entry.progress.clamp(0, 100).round()) ??
+                        '${entry.progress.toStringAsFixed(0)}% read'),
                 visualDensity: VisualDensity.compact,
               ),
           ],
@@ -407,8 +419,7 @@ class _InfoScreenState extends State<InfoScreen> {
                       ],
                     ),
                     selectable: true,
-                    styleSheet:
-                        MarkdownStyleSheet.fromTheme(theme).copyWith(
+                    styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
                       p: const TextStyle(
                           inherit: true, fontSize: 15, height: 1.55),
                       pPadding: const EdgeInsets.only(bottom: 6),
@@ -465,9 +476,10 @@ class _InfoScreenState extends State<InfoScreen> {
                                       author.roles.join(', '),
                                       maxLines: 2,
                                       overflow: TextOverflow.ellipsis,
-                                      style: theme.textTheme.bodySmall?.copyWith(
-                                          color:
-                                              theme.colorScheme.onSurfaceVariant),
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                              color: theme.colorScheme
+                                                  .onSurfaceVariant),
                                     ),
                                   ],
                                 ),

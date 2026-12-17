@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
+import 'package:jellybris/models/favorite_local.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/services/reading_sync_merge.dart';
 import 'package:jellybris/services/reading_sync_repository.dart';
@@ -24,7 +25,12 @@ void main() {
     await ensureIsarNativeLibrary();
     tempDir = await Directory.systemTemp.createTemp('jb_reading_sync_repo');
     isar = await Isar.open(
-      [ReadingProgressLocalSchema, ClientDataBlobLocalSchema, EntrySchema],
+      [
+        ReadingProgressLocalSchema,
+        ClientDataBlobLocalSchema,
+        FavoriteLocalSchema,
+        EntrySchema
+      ],
       directory: tempDir.path,
     );
   });

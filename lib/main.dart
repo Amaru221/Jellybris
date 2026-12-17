@@ -10,6 +10,7 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/annotation_conflict.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/models/favorite_local.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
 import 'dart:async';
@@ -141,7 +142,8 @@ Future<void> main() async {
     BookAnnotationSchema,
     AnnotationConflictSchema,
     ReadingProgressLocalSchema,
-    ClientDataBlobLocalSchema
+    ClientDataBlobLocalSchema,
+    FavoriteLocalSchema
   ], directory: dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
 

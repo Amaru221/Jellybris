@@ -9,6 +9,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:jellybris/models/favorite_dto.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -17,6 +18,7 @@ const String readingProgressBasePath = '/Jellybris/Progress';
 const String readingBlobsBasePath = '/Jellybris/Blobs';
 const String readingSessionsBasePath = '/Jellybris/Sessions';
 const String readingStatisticsBasePath = '/Jellybris/Statistics';
+const String favoritesBasePath = '/Jellybris/Favorites';
 
 const String readingPluginUnavailableMessage =
     'El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.';
@@ -294,6 +296,99 @@ class ReadingSyncApi {
     );
     return _parseResponse(
       () => ReadingStatisticsDto.fromJson(_asMap(response.data)),
+    );
+  }
+
+  /// GET /Jellybris/Favorites. Returns every record for the user, including
+  /// unfavorited tombstones.
+  Future<List<FavoriteDto>> getFavorites({CancelToken? cancelToken}) async {
+    final response = await _send(
+      () => _dio.get<dynamic>(
+        _url(favoritesBasePath),
+        options: _options(),
+        cancelToken: cancelToken,
+      ),
+      notFoundIsPluginUnavailable: true,
+    );
+    return _parseResponse(
+      () => FavoriteListResponse.fromJson(_asMap(response.data)).items,
+    );
+  }
+
+  /// GET /Jellybris/Favorites/{itemId}; null when no record exists yet.
+  Future<FavoriteDto?> getFavorite(
+    String itemId, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _send(
+        () => _dio.get<dynamic>(
+          _url(favoritesBasePath, '/${Uri.encodeComponent(itemId)}'),
+          options: _options(),
+          cancelToken: cancelToken,
+        ),
+      );
+      return _parseResponse(
+        () => FavoriteDto.fromJson(_asMap(response.data)),
+      );
+    } on AnnotationApiException catch (error) {
+      if (error.kind == AnnotationApiErrorKind.notFound) return null;
+      rethrow;
+    }
+  }
+
+  /// PUT /Jellybris/Favorites/{itemId}; 409 returns the current server state.
+  Future<FavoriteWriteResult> putFavorite(
+    FavoriteDto favorite, {
+    CancelToken? cancelToken,
+  }) async {
+    try {
+      final response = await _dio.put<dynamic>(
+        _url(
+          favoritesBasePath,
+          '/${Uri.encodeComponent(favorite.itemId)}',
+        ),
+        data: favorite.toRequestJson(),
+        options: _options(),
+        cancelToken: cancelToken,
+      );
+      return FavoriteWriteResult(
+        favorite: _parseResponse(
+          () => FavoriteDto.fromJson(_asMap(response.data)),
+        ),
+        conflict: false,
+      );
+    } on DioException catch (error) {
+      if (error.response?.statusCode == 409) {
+        return FavoriteWriteResult(
+          favorite: _parseResponse(
+            () => FavoriteDto.fromJson(_asMap(error.response?.data)),
+          ),
+          conflict: true,
+        );
+      }
+      throw _mapWriteDioException(error);
+    }
+  }
+
+  /// PUT /Jellybris/Favorites/batch.
+  Future<FavoriteBatchResponse> putFavoriteBatch(
+    List<FavoriteDto> changes, {
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _send(
+      () => _dio.put<dynamic>(
+        _url(favoritesBasePath, '/batch'),
+        data: <String, dynamic>{
+          'changes': [for (final change in changes) change.toBatchEntryJson()],
+        },
+        options: _options(),
+        cancelToken: cancelToken,
+      ),
+      notFoundIsPluginUnavailable: true,
+    );
+    return _parseResponse(
+      () => FavoriteBatchResponse.fromJson(_asMap(response.data)),
     );
   }
 
