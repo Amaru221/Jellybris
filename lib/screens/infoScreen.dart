@@ -265,12 +265,15 @@ class _InfoScreenState extends State<InfoScreen> {
             if (entry.downloaded)
               Chip(
                 avatar: const Icon(Icons.offline_pin, size: 17, color: Colors.green),
-                label: const Text('Available offline'),
+                label: Text(
+                    loc?.availableOffline ?? 'Available offline'),
                 visualDensity: VisualDensity.compact,
               ),
             if (entry.progress > 0 && entry.progress < 100)
               Chip(
-                label: Text('${entry.progress.toStringAsFixed(0)}% read'),
+                label: Text(loc?.percentRead(
+                        entry.progress.clamp(0, 100).round()) ??
+                    '${entry.progress.toStringAsFixed(0)}% read'),
                 visualDensity: VisualDensity.compact,
               ),
           ],
@@ -287,7 +290,7 @@ class _InfoScreenState extends State<InfoScreen> {
                     ? Icons.headphones_rounded
                     : Icons.menu_book_rounded),
                 label: Text(entry.type == EntryType.audiobook
-                    ? 'Listen'
+                    ? (loc?.listen ?? 'Listen')
                     : (loc?.read ?? 'Read')),
               )
             else
@@ -300,13 +303,13 @@ class _InfoScreenState extends State<InfoScreen> {
               OutlinedButton.icon(
                 onPressed: null,
                 icon: const Icon(Icons.cloud_off),
-                label: const Text('Offline'),
+                label: Text(loc?.offline ?? 'Offline'),
               ),
             if (entry.downloaded)
               OutlinedButton.icon(
                 onPressed: null,
                 icon: const Icon(Icons.download_done_rounded),
-                label: const Text('Downloaded'),
+                label: Text(loc?.downloaded ?? 'Downloaded'),
               ),
             OutlinedButton.icon(
               onPressed: _toggleFavorite,
@@ -314,20 +317,25 @@ class _InfoScreenState extends State<InfoScreen> {
                 entry.isFavorited ? Icons.favorite : Icons.favorite_border,
                 color: entry.isFavorited ? Colors.redAccent : null,
               ),
-              label: Text(entry.isFavorited ? 'Favorited' : 'Favorite'),
+              label: Text(entry.isFavorited
+                  ? (loc?.favorited ?? 'Favorited')
+                  : (loc?.favorite ?? 'Favorite')),
             ),
             OutlinedButton.icon(
               onPressed: _toggleRead,
               icon: Icon(entry.progress >= 100
                   ? Icons.check_circle
                   : Icons.check_circle_outline),
-              label: Text(entry.progress >= 100 ? 'Read' : 'Mark as read'),
+              label: Text(entry.progress >= 100
+                  ? (loc?.readCompleted ?? 'Read')
+                  : (loc?.markAsRead ?? 'Mark as read')),
             ),
             if (entry.downloaded)
               OutlinedButton.icon(
                 onPressed: _deleteDownload,
                 icon: const Icon(Icons.delete_outline),
-                label: Text(loc?.delete ?? 'Delete download'),
+                label: Text(
+                    loc?.deleteDownload ?? loc?.delete ?? 'Delete download'),
               ),
             OutlinedButton.icon(
               onPressed: _edit,
@@ -382,7 +390,9 @@ class _InfoScreenState extends State<InfoScreen> {
                   const Divider(),
                   const SizedBox(height: 14),
                   Text(
-                    'About this ${entry.type == EntryType.audiobook ? 'audiobook' : 'book'}',
+                    entry.type == EntryType.audiobook
+                        ? (loc?.aboutThisAudiobook ?? 'About this audiobook')
+                        : (loc?.aboutThisBook ?? 'About this book'),
                     style: theme.textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),

@@ -15,7 +15,7 @@ void main() {
     tester,
   ) async {
     final engine = FakeTtsEngine();
-    final controller = TtsController(engine: engine);
+    final controller = TtsController(engine: engine, pauseWaiter: (_) async {});
     await controller.initialize();
     addTearDown(controller.dispose);
 
@@ -73,7 +73,7 @@ void main() {
   testWidgets('TtsPanel shows a clear message when TTS is unavailable', (
     tester,
   ) async {
-    final controller = TtsController(engine: UnsupportedTtsEngine());
+    final controller = TtsController(engine: UnsupportedTtsEngine(), pauseWaiter: (_) async {});
     await controller.initialize();
     addTearDown(controller.dispose);
 
@@ -92,7 +92,7 @@ void main() {
     tester,
   ) async {
     final engine = FakeTtsEngine();
-    final controller = TtsController(engine: engine);
+    final controller = TtsController(engine: engine, pauseWaiter: (_) async {});
     await controller.initialize();
     addTearDown(controller.dispose);
     var opened = false;

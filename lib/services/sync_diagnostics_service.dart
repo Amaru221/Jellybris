@@ -11,6 +11,7 @@ import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/annotation_conflict_repository.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum SyncPluginStatus { available, unavailable, outdated, unknown }
@@ -380,7 +381,10 @@ class SyncDiagnosticsService {
     final entries = await isar.entrys.where().findAll();
     final titles = <String, String>{
       for (final entry in entries)
-        if (entry.title.trim().isNotEmpty) entry.id: entry.title,
+        if (entry.title.trim().isNotEmpty) ...{
+          entry.id: entry.title,
+          canonicalItemId(entry.id): entry.title,
+        },
     };
 
     final builders = <String, _PendingBuilder>{};
@@ -406,9 +410,11 @@ class SyncDiagnosticsService {
     final pendingBooks = builders.values
         .map((b) => SyncPendingBook(
               itemId: b.itemId,
-              title: titles[b.itemId]?.trim().isNotEmpty == true
-                  ? titles[b.itemId]!
-                  : b.itemId,
+              title: titles[canonicalItemId(b.itemId)]?.trim().isNotEmpty == true
+                  ? titles[canonicalItemId(b.itemId)]!
+                  : (titles[b.itemId]?.trim().isNotEmpty == true
+                      ? titles[b.itemId]!
+                      : b.itemId),
               progressCount: b.progress,
               blobCount: b.blobs,
               annotationCount: b.annotations,

@@ -348,7 +348,8 @@ class _EditScreenState extends State<EditScreen> {
     );
   }
 
-  Widget _buildMarkdownToolbar() {
+  Widget _buildMarkdownToolbar(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     Widget tool(IconData icon, String tooltip, VoidCallback onPressed) {
       return IconButton(
         icon: Icon(icon),
@@ -367,12 +368,17 @@ class _EditScreenState extends State<EditScreen> {
       child: Wrap(
         alignment: WrapAlignment.spaceEvenly,
         children: <Widget>[
-          tool(Icons.format_bold, 'Bold', () => _insertText('**', '**')),
-          tool(Icons.format_italic, 'Italic', () => _insertText('_', '_')),
-          tool(Icons.link, 'Link', () => _insertText('[', '](url)')),
-          tool(Icons.looks_one, 'Heading', () => _insertText('# ', '')),
-          tool(Icons.list, 'List', () => _insertText('\n- ', '')),
-          tool(Icons.code, 'Code', () => _insertText('`', '`')),
+          tool(Icons.format_bold, loc?.bold ?? 'Bold',
+              () => _insertText('**', '**')),
+          tool(Icons.format_italic, loc?.italic ?? 'Italic',
+              () => _insertText('_', '_')),
+          tool(Icons.link, loc?.link ?? 'Link',
+              () => _insertText('[', '](url)')),
+          tool(Icons.looks_one, loc?.heading ?? 'Heading',
+              () => _insertText('# ', '')),
+          tool(Icons.list, loc?.list ?? 'List',
+              () => _insertText('\n- ', '')),
+          tool(Icons.code, loc?.code ?? 'Code', () => _insertText('`', '`')),
         ],
       ),
     );
@@ -405,7 +411,8 @@ class _EditScreenState extends State<EditScreen> {
       initialDate: safeInitial,
       firstDate: firstDate,
       lastDate: lastDate,
-      helpText: 'Release Date',
+      helpText: AppLocalizations.of(context)?.releaseDateTitle ??
+          'Release Date',
       builder: (context, child) => KeyedSubtree(
         key: const Key('editReleaseDateDialog'),
         child: child ?? const SizedBox.shrink(),
@@ -458,7 +465,8 @@ class _EditScreenState extends State<EditScreen> {
     );
   }
 
-  Widget _buildRatingRow({required bool interactive}) {
+  Widget _buildRatingRow(BuildContext context, {required bool interactive}) {
+    final loc = AppLocalizations.of(context);
     final rating = CustomRating(
       max: 5,
       score: entry.rating / 2,
@@ -481,7 +489,7 @@ class _EditScreenState extends State<EditScreen> {
       spacing: 8,
       runSpacing: 4,
       children: [
-        const Text('Rating: ', style: TextStyle(fontSize: 18)),
+        Text(loc?.rating ?? 'Rating: ', style: const TextStyle(fontSize: 18)),
         if (interactive) rating else IgnorePointer(child: rating),
       ],
     );
@@ -492,6 +500,7 @@ class _EditScreenState extends State<EditScreen> {
     required bool wide,
     required bool compact,
   }) {
+    final loc = AppLocalizations.of(context);
     final titleStyle = TextStyle(fontSize: compact ? 18 : 20);
     final dateButton = TextButton(
       key: const Key('editReleaseDateButton'),
@@ -503,7 +512,8 @@ class _EditScreenState extends State<EditScreen> {
       spacing: 8,
       runSpacing: 4,
       children: [
-        Text('Release Date:', style: TextStyle(fontSize: compact ? 18 : 20)),
+        Text(loc?.releaseDate ?? 'Release Date: ',
+            style: TextStyle(fontSize: compact ? 18 : 20)),
         if (editMode) dateButton else Text(entry.releaseDate),
       ],
     );
@@ -517,9 +527,9 @@ class _EditScreenState extends State<EditScreen> {
             style: titleStyle,
             controller: _titleController,
             focusNode: _titleFocusNode,
-            decoration: const InputDecoration(
-              labelText: 'Title',
-              border: OutlineInputBorder(),
+            decoration: InputDecoration(
+              labelText: loc?.title ?? 'Title',
+              border: const OutlineInputBorder(),
             ),
             onChanged: (value) {
               entry.title = value;
@@ -535,7 +545,7 @@ class _EditScreenState extends State<EditScreen> {
         const SizedBox(height: 12),
         dateRow,
         const SizedBox(height: 8),
-        _buildRatingRow(interactive: editMode),
+        _buildRatingRow(context, interactive: editMode),
       ],
     );
   }
@@ -565,6 +575,7 @@ class _EditScreenState extends State<EditScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -574,10 +585,14 @@ class _EditScreenState extends State<EditScreen> {
             Navigator.pop(context, entry);
           },
         ),
-        title: Text(editMode ? 'Edit' : 'Preview'),
+        title: Text(editMode
+            ? (loc?.edit ?? 'Edit')
+            : (loc?.preview ?? 'Preview')),
         actions: [
           IconButton(
-            tooltip: editMode ? 'Preview' : 'Edit',
+            tooltip: editMode
+                ? (loc?.preview ?? 'Preview')
+                : (loc?.edit ?? 'Edit'),
             icon: Icon(editMode ? Icons.visibility : Icons.edit),
             onPressed: () {
               setState(() {
@@ -631,19 +646,24 @@ class _EditScreenState extends State<EditScreen> {
                         _buildFields(context, wide: false, compact: true),
                       ],
                       const SizedBox(height: 20),
-                      const Text(
-                        'Description:',
-                        style: TextStyle(fontSize: 20),
+                      Text(
+                        loc?.description ?? 'Description: ',
+                        style: const TextStyle(fontSize: 20),
                       ),
                       const SizedBox(height: 8),
                       if (!editMode) ...[
                         _buildDescriptionPreview(),
                         if (tags.isNotEmpty) ...[
                           const SizedBox(height: 12),
+                          Text(
+                            loc?.tags ?? 'Tags',
+                            style: const TextStyle(fontSize: 18),
+                          ),
+                          const SizedBox(height: 6),
                           _buildTagsPreview(),
                         ],
                       ] else ...[
-                        _buildMarkdownToolbar(),
+                        _buildMarkdownToolbar(context),
                         const SizedBox(height: 10),
                         TextField(
                           key: const Key('editDescriptionField'),
@@ -657,10 +677,15 @@ class _EditScreenState extends State<EditScreen> {
                           onChanged: (_) => changed = true,
                         ),
                         const SizedBox(height: 12),
+                        Text(
+                          loc?.tags ?? 'Tags',
+                          style: const TextStyle(fontSize: 18),
+                        ),
+                        const SizedBox(height: 6),
                         TextField(
                           controller: _tagController,
                           decoration: InputDecoration(
-                            labelText: 'Add a tag',
+                            labelText: loc?.addTag ?? 'Add a tag',
                             suffixIcon: IconButton(
                               icon: const Icon(Icons.add),
                               onPressed: () {
@@ -730,13 +755,15 @@ class _EditScreenState extends State<EditScreen> {
                             OutlinedButton(
                               key: const Key('editSaveDeviceButton'),
                               onPressed: saveToDevice,
-                              child: const Text('Save to device'),
+                              child: Text(loc?.saveToDevice ??
+                                  'Save to device'),
                             ),
                             if (!offline)
                               FilledButton(
                                 key: const Key('editSaveServerButton'),
                                 onPressed: saveToServer,
-                                child: const Text('Save to server'),
+                                child: Text(loc?.saveToServer ??
+                                    'Save to server'),
                               ),
                           ],
                         ),

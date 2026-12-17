@@ -25,6 +25,12 @@ void main() {
       expect(js, contains("call('onChapterText'"));
       expect(js, contains('requestChapterText: requestChapterText'));
       expect(js, contains('getCurrentChapterText: getCurrentChapterText'));
+      expect(js, contains('async function ttsHighlightSentence'));
+      expect(js, contains('function clearTtsHighlight'));
+      expect(js, contains('jb-tts-highlight'));
+      expect(js, contains('ttsHighlightSentence: ttsHighlightSentence'));
+      expect(source, contains('_onTtsChanged'));
+      expect(source, contains('ttsHighlightSentence'));
     });
 
     test('PDF context menu exposes dictionary, translation, TTS and panel', () {
@@ -37,6 +43,9 @@ void main() {
       expect(source, contains('_speakPdfSelection'));
       expect(source, contains('pdfTtsButton'));
       expect(source, contains('showLookupDialog'));
+      expect(source, contains('_updatePdfTtsHighlight'));
+      expect(source, contains('_ttsHighlightRects'));
+      expect(source, contains('onActivate: () => _goTo(pageNumber)'));
     });
 
     test('legacy EPUB menu also exposes the lookup actions', () {

@@ -764,10 +764,12 @@ class DownloadManager extends ChangeNotifier {
     } else {
       // 200: server ignored Range or this is a fresh download.
       if (offset > 0) {
-        // Cannot resume with this server; discard the partial file and start
-        // over from a clean temporary file.
-        if (await tempFile.exists()) await tempFile.delete();
-        await tempFile.create(recursive: true);
+        // Cannot resume with this server; truncate the partial file and start
+        // over. Reopening in write mode avoids Windows file-lock races that
+        // deleting immediately after closing may hit.
+        final reset = await tempFile.open(mode: FileMode.write);
+        await reset.truncate(0);
+        await reset.close();
         offset = 0;
       }
       task.supportsRange = acceptRanges != 'none';

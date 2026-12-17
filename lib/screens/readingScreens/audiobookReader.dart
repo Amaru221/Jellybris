@@ -258,10 +258,20 @@ class _AudioBookReaderState extends State<AudioBookReader> {
           value: _duration > Duration.zero
               ? _position.inMilliseconds / _duration.inMilliseconds
               : 0,
+          loading: _loading,
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  loc?.loadingComic ?? 'Cargando tu libro...',
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium,
+                ),
+              ),
+            )
           : _error != null
               ? Center(
                   child: Padding(

@@ -95,5 +95,21 @@ void main() {
       expect(tooLow.value, -1);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('acts as an indeterminate loader while loading', (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            bottom: const ReaderProgressBar(value: 0.25, loading: true),
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 50));
+      final indicator = tester.widget<LinearProgressIndicator>(
+          find.byKey(const Key('readerProgressBar')));
+      expect(indicator.value, isNull);
+      expect(indicator.semanticsLabel, 'Cargando libro');
+      expect(tester.takeException(), isNull);
+    });
   });
 }

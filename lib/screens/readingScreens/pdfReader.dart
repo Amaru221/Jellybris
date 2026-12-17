@@ -26,6 +26,7 @@ import 'package:jellybris/services/tts_service.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/pdf_annotation_utils.dart';
+import 'package:jellybris/utils/tts_text_highlight.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
@@ -86,6 +87,10 @@ class _PdfReaderState extends State<PdfReader> {
   List<BookAnnotation> _annotations = [];
   int _lastAnnotationSyncGeneration = 0;
   final TtsController _ttsController = TtsController();
+  final Map<int, PdfPageRawText?> _pdfRawTextCache = {};
+  String _lastTtsHighlightKey = '';
+  int _ttsHighlightPage = 0;
+  List<double> _ttsHighlightRects = const [];
 
   late PdfPageLayoutStrategy _layoutStrategy;
   PdfPaging? _paging;
@@ -99,6 +104,7 @@ class _PdfReaderState extends State<PdfReader> {
     _lastAnnotationSyncGeneration =
         AnnotationSyncController.instance.syncGeneration;
     AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
+    _ttsController.addListener(_onTtsChanged);
     _layoutStrategy = const SequentialPagesLayout(fitMode: PdfFitMode.fit);
     _searcher = PdfTextSearcher(_controller);
     _searcher.addListener(_onSearchChanged);
@@ -201,6 +207,7 @@ class _PdfReaderState extends State<PdfReader> {
   void dispose() {
     AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
     unawaited(ReadingSessionTracker.instance.endSession());
+    _ttsController.removeListener(_onTtsChanged);
     _ttsController.dispose();
     _searcher.removeListener(_onSearchChanged);
     _searcher.dispose();
@@ -461,15 +468,95 @@ class _PdfReaderState extends State<PdfReader> {
     );
   }
 
-  Future<String> _pdfPageText(int pageNumber) async {
+  Future<PdfPageRawText?> _loadPdfRawText(int pageNumber) async {
+    if (_pdfRawTextCache.containsKey(pageNumber)) {
+      return _pdfRawTextCache[pageNumber];
+    }
     try {
       final pages = _controller.pages;
-      if (pageNumber < 1 || pageNumber > pages.length) return '';
+      if (pageNumber < 1 || pageNumber > pages.length) return null;
       final raw = await pages[pageNumber - 1].loadText();
-      return (raw?.fullText ?? '').trim();
+      _pdfRawTextCache[pageNumber] = raw;
+      return raw;
     } catch (e) {
       logger.w('Could not extract PDF page text: $e');
-      return '';
+      _pdfRawTextCache[pageNumber] = null;
+      return null;
+    }
+  }
+
+  Future<String> _pdfPageText(int pageNumber) async {
+    final raw = await _loadPdfRawText(pageNumber);
+    return (raw?.fullText ?? '').trim();
+  }
+
+  void _onTtsChanged() {
+    if (!mounted) return;
+    final controller = _ttsController;
+    if (!controller.isActive || controller.currentUtterance == null) {
+      if (_lastTtsHighlightKey.isNotEmpty) {
+        _lastTtsHighlightKey = '';
+        if (_ttsHighlightRects.isNotEmpty || _ttsHighlightPage != 0) {
+          setState(() {
+            _ttsHighlightPage = 0;
+            _ttsHighlightRects = const [];
+          });
+        }
+      }
+      return;
+    }
+    final utterance = controller.currentUtterance!;
+    final key =
+        '${controller.currentTitle}|${utterance.sentenceIndex}|${utterance.sentenceText}';
+    if (key == _lastTtsHighlightKey) return;
+    _lastTtsHighlightKey = key;
+    unawaited(_updatePdfTtsHighlight(key, utterance.sentenceText));
+  }
+
+  Future<void> _updatePdfTtsHighlight(String key, String sentence) async {
+    final target = sentence.trim();
+    final total = _totalPages;
+    if (target.isEmpty || total <= 0) return;
+    final order = <int>[
+      for (var page = _page; page <= total; page++) page,
+      for (var page = 1; page < _page; page++) page,
+    ];
+    for (final pageNumber in order) {
+      if (!mounted || _lastTtsHighlightKey != key) return;
+      final raw = await _loadPdfRawText(pageNumber);
+      if (raw == null || raw.fullText.isEmpty) continue;
+      final match = findNormalizedTextMatch(raw.fullText, target);
+      if (match == null) continue;
+      final pages = _controller.pages;
+      if (pageNumber < 1 || pageNumber > pages.length) continue;
+      final page = pages[pageNumber - 1];
+      final boxes = <PdfCharBox>[];
+      for (final rect in raw.charRects) {
+        boxes.add((
+          left: rect.left,
+          top: rect.top,
+          right: rect.right,
+          bottom: rect.bottom,
+        ));
+      }
+      final rects = buildHighlightRectsFromCharBoxes(
+        boxes: boxes,
+        start: match.start,
+        end: match.end,
+        pageWidth: page.width,
+        pageHeight: page.height,
+      );
+      if (rects.isEmpty) continue;
+      if (!mounted || _lastTtsHighlightKey != key) return;
+      if (pageNumber != _page) {
+        await _goTo(pageNumber);
+        if (!mounted || _lastTtsHighlightKey != key) return;
+      }
+      setState(() {
+        _ttsHighlightPage = pageNumber;
+        _ttsHighlightRects = rects;
+      });
+      return;
     }
   }
 
@@ -490,6 +577,7 @@ class _PdfReaderState extends State<PdfReader> {
       segments.add(TtsSegment(
         title: 'Página $pageNumber',
         loadText: () => _pdfPageText(pageNumber),
+        onActivate: () => _goTo(pageNumber),
       ));
     }
     return segments;
@@ -1343,6 +1431,31 @@ class _PdfReaderState extends State<PdfReader> {
   ) {
     final overlays = <Widget>[];
     final localPageRect = Rect.fromLTWH(0, 0, pageRect.width, pageRect.height);
+    if (_ttsHighlightPage == page.pageNumber &&
+        _ttsHighlightRects.isNotEmpty) {
+      final highlightColor = Colors.amber.withOpacity(0.38);
+      for (var offset = 0;
+          offset + 3 < _ttsHighlightRects.length;
+          offset += 4) {
+        final rect = pdfNormalizedRectAt(
+          _ttsHighlightRects,
+          offset,
+          pageRect: localPageRect,
+        );
+        if (rect.isEmpty) continue;
+        overlays.add(Positioned.fromRect(
+          rect: rect,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: highlightColor,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+        ));
+      }
+    }
     final bookmarks = _annotations.where((a) =>
         a.page == page.pageNumber &&
         a.kind == AnnotationKind.bookmark &&
@@ -1556,10 +1669,20 @@ class _PdfReaderState extends State<PdfReader> {
           ],
           bottom: ReaderProgressBar(
             value: _totalPages > 0 ? _page / _totalPages : 0,
+            loading: _loading,
           ),
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Text(
+                    loc?.loadingComic ?? 'Cargando tu libro...',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                ),
+              )
             : _error != null
                 ? Center(
                     child: Padding(

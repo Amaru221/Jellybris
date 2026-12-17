@@ -12,6 +12,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/services/annotation_conflict_repository.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
+import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 enum AnnotationConflictAction { keepLocal, keepRemote, keepBoth, markResolved }
@@ -43,6 +44,23 @@ IconData annotationConflictIcon(AnnotationKind kind) {
     case AnnotationKind.bookmark:
       return Icons.bookmark;
   }
+}
+
+/// Resolves the display title for an annotation conflict. Jellyfin library
+/// entries use compact 32-hex ids while conflicts/annotations use canonical
+/// dashed GUIDs, so both sides are compared in canonical form.
+String resolveAnnotationConflictTitle(
+  AnnotationConflict conflict, {
+  String Function(String itemId)? titleResolver,
+  required Map<String, String> titlesByCanonicalId,
+}) {
+  final custom = titleResolver?.call(conflict.itemId);
+  if (custom != null && custom.trim().isNotEmpty) return custom;
+  final canonical = canonicalItemId(conflict.itemId);
+  final stored = titlesByCanonicalId[canonical] ??
+      titlesByCanonicalId[conflict.itemId];
+  if (stored != null && stored.trim().isNotEmpty) return stored;
+  return conflict.itemId;
 }
 
 class AnnotationConflictsScreen extends StatefulWidget {
@@ -86,8 +104,8 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
   }
 
   Future<void> _ensureDefaults() async {
-    if (widget.conflictsLoader != null && widget.onResolve != null) return;
     _isar ??= Isar.getInstance();
+    if (widget.conflictsLoader != null && widget.onResolve != null) return;
     if (_isar == null) return;
     if (_userId.isEmpty) {
       final prefs = await SharedPreferences.getInstance();
@@ -117,11 +135,11 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
               : <AnnotationConflict>[]);
       final titles = <String, String>{};
       if (_isar != null) {
-        for (final itemId in conflicts.map((c) => c.itemId).toSet()) {
-          final entry =
-              await _isar!.entrys.where().idEqualTo(itemId).findFirst();
-          if (entry != null && entry.title.trim().isNotEmpty) {
-            titles[itemId] = entry.title;
+        final entries = await _isar!.entrys.where().findAll();
+        for (final entry in entries) {
+          if (entry.title.trim().isNotEmpty) {
+            titles[canonicalItemId(entry.id)] = entry.title;
+            titles[entry.id] = entry.title;
           }
         }
       }
@@ -196,11 +214,11 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
   }
 
   String _titleFor(AnnotationConflict conflict) {
-    final custom = widget.titleResolver?.call(conflict.itemId);
-    if (custom != null && custom.isNotEmpty) return custom;
-    final stored = _titles[conflict.itemId];
-    if (stored != null && stored.isNotEmpty) return stored;
-    return conflict.itemId;
+    return resolveAnnotationConflictTitle(
+      conflict,
+      titleResolver: widget.titleResolver,
+      titlesByCanonicalId: _titles,
+    );
   }
 
   @override

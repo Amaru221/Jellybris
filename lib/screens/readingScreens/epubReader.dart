@@ -7,7 +7,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -106,6 +105,7 @@ class _EpubReaderState extends State<EpubReader> {
   final Map<int, Completer<String>> _chapterTextRequests = {};
   final Map<String, String> _chapterTextCache = {};
   int _nextChapterTextRequestId = 0;
+  String _lastTtsHighlightKey = '';
 
   @override
   void initState() {
@@ -113,6 +113,7 @@ class _EpubReaderState extends State<EpubReader> {
     _lastAnnotationSyncGeneration =
         AnnotationSyncController.instance.syncGeneration;
     AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
+    _ttsController.addListener(_onTtsChanged);
     if (Platform.isLinux) {
       // D-10: Linux keeps the classic reader until a CEF/WebView backend is
       // integrated.
@@ -137,6 +138,7 @@ class _EpubReaderState extends State<EpubReader> {
       if (!pending.isCompleted) pending.complete('');
     }
     _chapterTextRequests.clear();
+    _ttsController.removeListener(_onTtsChanged);
     _ttsController.dispose();
     super.dispose();
   }
@@ -332,9 +334,8 @@ class _EpubReaderState extends State<EpubReader> {
     final isar = Isar.getInstance();
     if (isar == null) return;
     entry.epubCfi = _pendingCfi;
-    if (_pendingProgress > 0) {
-      entry.progress = math.max(entry.progress, _pendingProgress * 100);
-    }
+    entry.progress =
+        (_pendingProgress * 100).clamp(0.0, 100.0).toDouble();
     await isar.writeTxn(() async {
       await isar.entrys.put(entry);
     });
@@ -1136,6 +1137,28 @@ class _EpubReaderState extends State<EpubReader> {
     return '';
   }
 
+  void _onTtsChanged() {
+    if (!mounted) return;
+    final controller = _ttsController;
+    if (!controller.isActive || controller.currentUtterance == null) {
+      if (_lastTtsHighlightKey.isNotEmpty) {
+        _lastTtsHighlightKey = '';
+        unawaited(_callJs('window.JellybrisReader.clearTtsHighlight();'));
+      }
+      return;
+    }
+    final utterance = controller.currentUtterance!;
+    final key =
+        '${controller.currentTitle}|${utterance.sentenceIndex}|${utterance.sentenceText}';
+    if (key == _lastTtsHighlightKey) return;
+    _lastTtsHighlightKey = key;
+    final sentence = utterance.sentenceText.trim();
+    if (sentence.isEmpty || _webViewController == null) return;
+    unawaited(_callJs(
+      'window.JellybrisReader.ttsHighlightSentence(${jsonEncode(sentence)});',
+    ));
+  }
+
   List<TtsSegment> _buildTtsSegments() {
     final segments = <TtsSegment>[];
     final selection = _pendingSelection;
@@ -1152,6 +1175,7 @@ class _EpubReaderState extends State<EpubReader> {
       segments.add(TtsSegment(
         title: label,
         loadText: () => _fetchChapterText(href),
+        onActivate: () => _goToHref(href),
       ));
     }
     if (segments.isEmpty) {
@@ -1216,7 +1240,7 @@ class _EpubReaderState extends State<EpubReader> {
             _chapterTitle.isNotEmpty ? _chapterTitle : widget.title,
             overflow: TextOverflow.ellipsis,
           ),
-          bottom: ReaderProgressBar(value: _progress),
+          bottom: ReaderProgressBar(value: _progress, loading: _loading),
           actions: [
             IconButton(
               tooltip: 'Índice',
@@ -1401,13 +1425,13 @@ class _EpubReaderState extends State<EpubReader> {
   Widget _buildBody(BuildContext context, AppLocalizations? loc) {
     if (_loading) {
       return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircularProgressIndicator(),
-            const SizedBox(height: 16),
-            Text(loc?.loadingComic ?? 'Abriendo tu libro...'),
-          ],
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            loc?.loadingComic ?? 'Cargando tu libro...',
+            textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
         ),
       );
     }

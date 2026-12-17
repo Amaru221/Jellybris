@@ -4,6 +4,10 @@ import 'package:flutter/material.dart';
 /// reader's [AppBar]. It spans the full width of the navigation bar.
 class ReaderProgressBar extends StatelessWidget implements PreferredSizeWidget {
   final double? value;
+
+  /// When true the bar is shown as an indeterminate loader while the book
+  /// content is loading; once loaded it returns to the normal progress mode.
+  final bool loading;
   final Color? color;
   final Color? backgroundColor;
   final double height;
@@ -11,6 +15,7 @@ class ReaderProgressBar extends StatelessWidget implements PreferredSizeWidget {
   const ReaderProgressBar({
     super.key,
     required this.value,
+    this.loading = false,
     this.color,
     this.backgroundColor,
     this.height = 3,
@@ -30,13 +35,13 @@ class ReaderProgressBar extends StatelessWidget implements PreferredSizeWidget {
       height: height,
       child: LinearProgressIndicator(
         key: const Key('readerProgressBar'),
-        value: progress,
+        value: loading ? null : progress,
         minHeight: height,
         color: color ?? theme.colorScheme.primary,
         backgroundColor: backgroundColor ??
             theme.colorScheme.primary.withOpacity(0.18),
-        semanticsLabel: 'Progreso de lectura',
-        semanticsValue: '${(progress * 100).round()}%',
+        semanticsLabel: loading ? 'Cargando libro' : 'Progreso de lectura',
+        semanticsValue: loading ? null : '${(progress * 100).round()}%',
       ),
     );
   }

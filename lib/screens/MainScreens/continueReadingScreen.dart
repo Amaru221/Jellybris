@@ -60,17 +60,19 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
     if (mounted) _reload();
   }
 
-  String _progressLabel(Entry entry) {
+  String _progressLabel(AppLocalizations? loc, Entry entry) {
     if (entry.type == EntryType.audiobook) {
       final total = Duration(milliseconds: entry.pageNum);
       final h = total.inHours;
       final m = total.inMinutes.remainder(60);
-      return h > 0 ? 'Saved position: ${h}h ${m}m' : 'Saved position: ${m}m';
+      final time = h > 0 ? '${h}h ${m}m' : '${m}m';
+      return loc?.savedPosition(time) ?? 'Saved position: $time';
     }
     if (entry.epubCfi.isNotEmpty && entry.progress <= 0) {
-      return 'In progress';
+      return loc?.inProgress ?? 'In progress';
     }
-    return '${entry.progress.clamp(0, 100).toStringAsFixed(0)}% read';
+    final percent = entry.progress.clamp(0, 100).round();
+    return loc?.percentRead(percent) ?? '$percent% read';
   }
 
   @override
@@ -117,7 +119,8 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Downloaded books you start reading will appear here.',
+                      loc?.downloadedBooksHere ??
+                          'Downloaded books you start reading will appear here.',
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -174,7 +177,7 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
                                   ),
                                   const SizedBox(height: 4),
                                   Text(
-                                    _progressLabel(entry),
+                                    _progressLabel(loc, entry),
                                     style: theme.textTheme.bodySmall?.copyWith(
                                         color:
                                             theme.colorScheme.onSurfaceVariant),
@@ -199,7 +202,9 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
                               icon: Icon(isAudio
                                   ? Icons.headphones_rounded
                                   : Icons.play_arrow_rounded),
-                              label: Text(isAudio ? 'Listen' : 'Continue'),
+                              label: Text(isAudio
+                                  ? (loc?.listen ?? 'Listen')
+                                  : (loc?.continueAction ?? 'Continue')),
                             ),
                           ],
                         ),

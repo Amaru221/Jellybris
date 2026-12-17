@@ -52,6 +52,44 @@ AnnotationConflict _conflict() => AnnotationConflict(
     );
 
 void main() {
+  test('resolves titles across compact and canonical GUID forms', () {
+    final conflict = _conflict();
+    expect(
+      resolveAnnotationConflictTitle(
+        conflict,
+        titlesByCanonicalId: {
+          'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa': 'La bailarina cuántica',
+        },
+      ),
+      'La bailarina cuántica',
+    );
+    // Entry ids are compact 32-hex in Isar; the screen maps them to canonical
+    // ids before calling the resolver. Exact raw itemId keys also work.
+    expect(
+      resolveAnnotationConflictTitle(
+        conflict,
+        titlesByCanonicalId: {
+          conflict.itemId: '1984',
+        },
+      ),
+      '1984',
+    );
+    // Custom resolver still takes precedence.
+    expect(
+      resolveAnnotationConflictTitle(
+        conflict,
+        titleResolver: (_) => 'Custom title',
+        titlesByCanonicalId: const {},
+      ),
+      'Custom title',
+    );
+    // Falls back to item id only when no title exists.
+    expect(
+      resolveAnnotationConflictTitle(conflict, titlesByCanonicalId: const {}),
+      conflict.itemId,
+    );
+  });
+
   testWidgets('shows side-by-side versions, book title, count and actions',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 900);

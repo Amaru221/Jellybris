@@ -217,6 +217,72 @@
   "@download": {},
   "tableOfContents": "Table of contents",
   "@tableOfContents": {},
-  "translator": "Translator",
-  "@translator": {}
+  "translator": "Traductor",
+  "@translator": {},
+  "continueAction": "Continuar",
+  "@continueAction": {},
+  "listen": "Escuchar",
+  "@listen": {},
+  "inProgress": "En progreso",
+  "@inProgress": {},
+  "savedPosition": "Posición guardada: {time}",
+  "@savedPosition": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "percentRead": "{percent}% leído",
+  "@percentRead": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadedBooksHere": "Los libros descargados que empieces a leer aparecerán aquí.",
+  "@downloadedBooksHere": {},
+  "availableOffline": "Disponible sin conexión",
+  "@availableOffline": {},
+  "offline": "Sin conexión",
+  "@offline": {},
+  "downloaded": "Descargado",
+  "@downloaded": {},
+  "favorite": "Añadir a favoritos",
+  "@favorite": {},
+  "favorited": "En favoritos",
+  "@favorited": {},
+  "markAsRead": "Marcar como leído",
+  "@markAsRead": {},
+  "readCompleted": "Leído",
+  "@readCompleted": {},
+  "aboutThisBook": "Acerca de este libro",
+  "@aboutThisBook": {},
+  "aboutThisAudiobook": "Acerca de este audiolibro",
+  "@aboutThisAudiobook": {},
+  "title": "Título",
+  "@title": {},
+  "tags": "Etiquetas",
+  "@tags": {},
+  "addTag": "Añadir una etiqueta",
+  "@addTag": {},
+  "preview": "Vista previa",
+  "@preview": {},
+  "releaseDateTitle": "Fecha de publicación",
+  "@releaseDateTitle": {},
+  "bold": "Negrita",
+  "@bold": {},
+  "italic": "Cursiva",
+  "@italic": {},
+  "link": "Enlace",
+  "@link": {},
+  "heading": "Encabezado",
+  "@heading": {},
+  "list": "Lista",
+  "@list": {},
+  "code": "Código",
+  "@code": {},
+  "deleteDownload": "Eliminar descarga",
+  "@deleteDownload": {}
 }

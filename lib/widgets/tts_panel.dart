@@ -32,7 +32,15 @@ class TtsSegment {
   final String title;
   final Future<String> Function() loadText;
 
-  const TtsSegment({required this.title, required this.loadText});
+  /// Optional callback run before speaking (for example navigating to the
+  /// selected EPUB chapter or PDF page so highlighting/page-turn can follow).
+  final Future<void> Function()? onActivate;
+
+  const TtsSegment({
+    required this.title,
+    required this.loadText,
+    this.onActivate,
+  });
 }
 
 Future<void> showTtsPanel(
@@ -104,6 +112,11 @@ class _TtsPanelState extends State<TtsPanel> {
         });
         return;
       }
+      final onActivate = segment.onActivate;
+      if (onActivate != null) {
+        await onActivate();
+      }
+      if (!mounted) return;
       await widget.controller.speakText(text, title: segment.title);
     } catch (e) {
       if (!mounted) return;

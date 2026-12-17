@@ -40,8 +40,8 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
   bash -lc "rm -rf build dist && chmod +x linux/tools/7zz scripts/*.sh && flutter pub get && flutter test && bash scripts/package_linux.sh"
 ```
 
-Versión del paquete: se lee de `pubspec.yaml` (`version: 2.5.1+13` →
-`jellybris_2.5.1+13_amd64.deb`). Para publicar una versión nueva basta con
+Versión del paquete: se lee de `pubspec.yaml` (`version: 2.5.2+14` →
+`jellybris_2.5.2+14_amd64.deb`). Para publicar una versión nueva basta con
 actualizar `pubspec.yaml`.
 
 ## Instalación portable (tar.gz)
@@ -72,9 +72,9 @@ usuario. `./uninstall.sh --purge` elimina además la base de datos local
 ## Instalación .deb
 
 ```bash
-sudo apt install ./jellybris_2.5.1+13_amd64.deb
+sudo apt install ./jellybris_2.5.2+14_amd64.deb
 # o, si no hay red para resolver dependencias:
-sudo dpkg -i jellybris_2.5.1+13_amd64.deb
+sudo dpkg -i jellybris_2.5.2+14_amd64.deb
 sudo apt-get -f install
 ```
 

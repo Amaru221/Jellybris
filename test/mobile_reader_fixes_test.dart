@@ -50,5 +50,38 @@ void main() {
       expect(legacy, isNot(contains('entry.progress = 1;')));
       expect(legacy, contains('progressPercent: progress * 100'));
     });
+
+    test('reading progress can go backwards when returning to the start', () {
+      final modern = File('lib/screens/readingScreens/epubReader.dart')
+          .readAsStringSync();
+      final legacy = File('lib/screens/readingScreens/legacyEpubReader.dart')
+          .readAsStringSync();
+      expect(modern, isNot(contains('math.max(entry.progress')));
+      expect(modern, contains('entry.progress ='));
+      expect(modern, contains('(_pendingProgress * 100).clamp(0.0, 100.0)'));
+      expect(legacy, isNot(contains('clampedProgress > entry.progress')));
+      expect(legacy, contains('entry.progress = progressPercent.clamp'));
+    });
+
+    test('readers use the reading progress bar as loading indicator', () {
+      for (final name in [
+        'epubReader.dart',
+        'legacyEpubReader.dart',
+        'pdfReader.dart',
+        'cbrCbzReader.dart',
+        'audiobookReader.dart',
+      ]) {
+        final source =
+            File('lib/screens/readingScreens/$name').readAsStringSync();
+        expect(
+          source,
+          anyOf(contains('loading: _loading'), contains('loading: true')),
+          reason: '$name must show the progress bar while loading',
+        );
+      }
+      final bar = File('lib/widgets/reader_progress_bar.dart').readAsStringSync();
+      expect(bar, contains('this.loading = false'));
+      expect(bar, contains('value: loading ? null : progress'));
+    });
   });
 }

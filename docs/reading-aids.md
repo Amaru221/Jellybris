@@ -48,11 +48,18 @@ Implementada en `lib/services/tts_service.dart` con la interfaz independiente
   controles rápidos.
 - **Estado en la UI**: «Listo para leer», «Reproduciendo n/total · título»,
   «En pausa», con el fragmento actual y errores del motor.
-- **Modo audiolibro**: antes de enviar texto al motor, `splitTextForTts` y
-  `sanitizeTextForSpeech` (`lib/services/tts_service.dart`) preparan el texto
-  para voz:
-  - trocean por párrafos y frases (cada frase es una locución con su pausa
-    natural) y respetan límites de palabras (`maxChars` 240 por defecto);
+- **Modo audiolibro**: antes de enviar texto al motor, `buildTtsUtterances`,
+  `splitTextForTts` y `sanitizeTextForSpeech` (`lib/services/tts_service.dart`)
+  preparan el texto para voz:
+  - generan locuciones (`TtsUtterance`) con el texto original de la frase
+    (`sentenceText`) para resaltarla y el texto limpio (`speechText`) para el
+    motor;
+  - trocean por párrafos, frases y cláusulas (coma, punto y coma, dos puntos,
+    raya) y respetan límites de palabras (`maxChars` 240 por defecto);
+  - insertan pausas reales entre locuciones: coma 170 ms, punto y coma 280 ms,
+    final de frase 360 ms y final de párrafo 520 ms (`pauseAfter`), escaladas
+    con la velocidad de reproducción; el controlador espera la pausa antes de
+    reproducir la siguiente locución;
   - eliminan puntos, comas, comillas, paréntesis, corchetes, guiones, signos
     de apertura/cierre, barras, asteriscos y cualquier símbolo que el motor
     pudiera vocalizar como «punto», «coma», «comillas» o «llave»;
@@ -66,6 +73,19 @@ Implementada en `lib/services/tts_service.dart` con la interfaz independiente
     guiones de partición de línea y caracteres invisibles;
   - el texto visible del lector y las anotaciones no se modifican: la
     limpieza solo afecta a lo que recibe el motor TTS.
+- **Resaltado y cambio de página automático**:
+  - EPUB: `window.JellybrisReader.ttsHighlightSentence(texto)` busca la frase
+    original en el documento del capítulo, la envuelve en
+    `span.jb-tts-highlight` con fondo ámbar, y avanza/retrocede páginas con
+    `rendition.next()`/`prev()` hasta que el resaltado queda visible;
+    `clearTtsHighlight()` lo limpia al detener o terminar. El lector EPUB
+    escucha al controlador TTS y llama a estas funciones al cambiar de frase.
+  - PDF: `lib/utils/tts_text_highlight.dart` localiza la frase en el texto
+    extraído de la página (`findNormalizedTextMatch`), agrupa los rectángulos
+    de caracteres en líneas normalizadas y el lector navega a la página
+    correspondiente y dibuja el resaltado ámbar como overlay.
+  - Al iniciar un capítulo o página desde el panel TTS se navega primero a esa
+    sección (`TtsSegment.onActivate`).
 - El panel avisa de que está en modo audiolibro y de que se omiten los signos
   de puntuación; si tras limpiar no queda texto (por ejemplo un `{}` suelto),
   se informa de que no hay texto para leer en lugar de vocalizar símbolos.

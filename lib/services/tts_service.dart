@@ -59,6 +59,52 @@ class TtsVoice {
 
 enum TtsPlaybackState { idle, speaking, paused }
 
+enum TtsPauseKind { none, comma, semicolon, sentence, paragraph }
+
+const Duration ttsCommaPause = Duration(milliseconds: 170);
+const Duration ttsSemicolonPause = Duration(milliseconds: 280);
+const Duration ttsSentencePause = Duration(milliseconds: 360);
+const Duration ttsParagraphPause = Duration(milliseconds: 520);
+
+Duration ttsPauseDuration(TtsPauseKind kind) {
+  switch (kind) {
+    case TtsPauseKind.none:
+      return Duration.zero;
+    case TtsPauseKind.comma:
+      return ttsCommaPause;
+    case TtsPauseKind.semicolon:
+      return ttsSemicolonPause;
+    case TtsPauseKind.sentence:
+      return ttsSentencePause;
+    case TtsPauseKind.paragraph:
+      return ttsParagraphPause;
+  }
+}
+
+/// One spoken utterance produced from book text.
+///
+/// [speechText] is the sanitised text sent to the TTS engine (no punctuation),
+/// [sentenceText] is the original sentence used to highlight it in the reader,
+/// and [pauseAfter] is the pause inserted after this utterance so commas,
+/// semicolons, sentence endings and paragraph breaks sound natural.
+class TtsUtterance {
+  final String speechText;
+  final String sentenceText;
+  final int sentenceIndex;
+  final int paragraphIndex;
+  final TtsPauseKind pauseKind;
+  final Duration pauseAfter;
+
+  const TtsUtterance({
+    required this.speechText,
+    required this.sentenceText,
+    required this.sentenceIndex,
+    required this.paragraphIndex,
+    required this.pauseKind,
+    required this.pauseAfter,
+  });
+}
+
 String _decodeHtmlEntities(String input) {
   return input.replaceAllMapped(
     RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);'),
@@ -281,7 +327,82 @@ String sanitizeTextForSpeech(String text, {String language = 'es'}) {
   return _finishSpeechText(_prepareSpeechText(text, language));
 }
 
-List<String> _splitSpeechSentences(String paragraph) {
+const Set<String> _abbrevTokensWithoutBoundary = {
+  'sr',
+  'sra',
+  'srta',
+  'dr',
+  'dra',
+  'ud',
+  'uds',
+  'vd',
+  'vds',
+  'p',
+  'ej',
+  'n',
+  'núm',
+  'num',
+  'pág',
+  'pag',
+  'cap',
+  'vol',
+  'art',
+  'fig',
+  'aprox',
+  'máx',
+  'max',
+  'mín',
+  'min',
+  'avda',
+  'av',
+  'tel',
+  'ee',
+  'uu',
+  'mr',
+  'mrs',
+  'ms',
+  'prof',
+  'st',
+  'jr',
+  'vs',
+  'e',
+  'g',
+  'i',
+};
+
+String _normalizeSourceForSegmentation(String input) {
+  return input
+      .replaceAll('\r\n', '\n')
+      .replaceAll('\r', '\n')
+      .replaceAll('\u00A0', ' ')
+      .replaceAll('\u202F', ' ')
+      .replaceAll('\u2007', ' ')
+      .replaceAll('\u2009', ' ')
+      .replaceAll('\u200A', ' ')
+      .replaceAll(RegExp(r'[\u00AD\u200B-\u200D\u2060\uFEFF]'), '');
+}
+
+bool _isAbbreviationBeforeDot(String paragraph, int dotIndex) {
+  var start = dotIndex - 1;
+  while (start >= 0) {
+    final ch = paragraph[start];
+    if (RegExp(r'[A-Za-zÁÉÍÓÚÜÑáéíóúüñ]').hasMatch(ch)) {
+      start--;
+    } else {
+      break;
+    }
+  }
+  final token = paragraph.substring(start + 1, dotIndex);
+  if (token.isEmpty) return false;
+  if (token.length == 1 && RegExp(r'[A-ZÁÉÍÓÚÜÑ]').hasMatch(token)) {
+    return true;
+  }
+  return _abbrevTokensWithoutBoundary.contains(token.toLowerCase());
+}
+
+/// Splits a paragraph into raw sentences while preserving the original
+/// punctuation and text (used for highlighting in the reader).
+List<String> _splitRawSentences(String paragraph) {
   final result = <String>[];
   final buffer = StringBuffer();
   var i = 0;
@@ -298,8 +419,17 @@ List<String> _splitSpeechSentences(String paragraph) {
         buffer.write(paragraph[j]);
         j++;
       }
-      final boundary =
+      var boundary =
           j >= paragraph.length || RegExp(r'\s').hasMatch(paragraph[j]);
+      if (ch == '.' && boundary) {
+        final prev = i > 0 ? paragraph[i - 1] : '';
+        final next = j < paragraph.length ? paragraph[j] : '';
+        if (RegExp(r'\d').hasMatch(prev) && RegExp(r'\d').hasMatch(next)) {
+          boundary = false;
+        } else if (_isAbbreviationBeforeDot(paragraph, i)) {
+          boundary = false;
+        }
+      }
       if (boundary) {
         final text = buffer.toString().trim();
         if (text.isNotEmpty) result.add(text);
@@ -315,108 +445,156 @@ List<String> _splitSpeechSentences(String paragraph) {
   return result;
 }
 
-List<String> _splitSpeechClauses(String sentence) {
-  final parts = <String>[];
+typedef _RawClause = ({String text, TtsPauseKind pause});
+
+List<_RawClause> _splitRawClauses(String sentence) {
+  final parts = <_RawClause>[];
   final buffer = StringBuffer();
   for (var i = 0; i < sentence.length; i++) {
     final ch = sentence[i];
     buffer.write(ch);
-    if (ch == ',' || ch == ';' || ch == ':' || ch == '—' || ch == '–') {
+    var delimiter = ch == ',' ||
+        ch == ';' ||
+        ch == ':' ||
+        ch == '—' ||
+        ch == '–';
+    if (delimiter && i > 0 && i + 1 < sentence.length) {
+      final prev = sentence[i - 1];
+      final next = sentence[i + 1];
+      if (RegExp(r'\d').hasMatch(prev) && RegExp(r'\d').hasMatch(next)) {
+        // Decimal comma, thousands separator or time: not a clause break.
+        delimiter = false;
+      }
+    }
+    if (delimiter) {
       final text = buffer.toString().trim();
-      if (text.isNotEmpty) parts.add(text);
+      if (text.isNotEmpty) {
+        parts.add((
+          text: text,
+          pause: ch == ';' || ch == ':'
+              ? TtsPauseKind.semicolon
+              : TtsPauseKind.comma,
+        ));
+      }
       buffer.clear();
     }
   }
   final rest = buffer.toString().trim();
-  if (rest.isNotEmpty) parts.add(rest);
-  return parts.isEmpty ? [sentence] : parts;
+  if (rest.isNotEmpty) {
+    parts.add((text: rest, pause: TtsPauseKind.none));
+  }
+  return parts;
 }
 
-/// Splits book text into audiobook-style speech chunks: paragraphs and
-/// sentences become separate utterances (giving natural pauses) and each
-/// chunk is sanitised with [sanitizeTextForSpeech].
+List<String> _splitSpeechWords(String cleanText, int limit) {
+  if (cleanText.isEmpty) return const [];
+  if (cleanText.length <= limit) return [cleanText];
+  final pieces = <String>[];
+  final words = cleanText.split(' ');
+  var buffer = StringBuffer();
+  for (final word in words) {
+    if (word.length > limit) {
+      if (buffer.isNotEmpty) {
+        pieces.add(buffer.toString());
+        buffer = StringBuffer();
+      }
+      var rest = word;
+      while (rest.length > limit) {
+        pieces.add(rest.substring(0, limit));
+        rest = rest.substring(limit);
+      }
+      buffer.write(rest);
+      continue;
+    }
+    if (buffer.isEmpty) {
+      buffer.write(word);
+    } else if (buffer.length + 1 + word.length <= limit) {
+      buffer.write(' ');
+      buffer.write(word);
+    } else {
+      pieces.add(buffer.toString());
+      buffer = StringBuffer(word);
+    }
+  }
+  if (buffer.isNotEmpty) pieces.add(buffer.toString());
+  return pieces;
+}
+
+/// Builds audiobook-style utterances from book text:
+/// - paragraphs and sentences preserve boundary pauses,
+/// - commas/semicolons/colons/dashes create shorter pauses inside sentences,
+/// - every utterance keeps the original sentence for highlighting and the
+///   sanitised text sent to the TTS engine.
+List<TtsUtterance> buildTtsUtterances(
+  String text, {
+  int maxChars = 240,
+  String language = 'es',
+}) {
+  final source = _normalizeSourceForSegmentation(text);
+  if (source.trim().isEmpty) return const [];
+  final limit = maxChars < 40 ? 40 : maxChars;
+  final paragraphs = source
+      .split(RegExp(r'\n\s*\n'))
+      .map((p) => p.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim())
+      .where((p) => p.isNotEmpty)
+      .toList();
+  final utterances = <TtsUtterance>[];
+  var sentenceIndex = 0;
+  for (var pIdx = 0; pIdx < paragraphs.length; pIdx++) {
+    final paragraph = paragraphs[pIdx];
+    final sentences = _splitRawSentences(paragraph);
+    for (var sIdx = 0; sIdx < sentences.length; sIdx++) {
+      final rawSentence = sentences[sIdx].trim();
+      if (rawSentence.isEmpty) continue;
+      final currentSentenceIndex = sentenceIndex++;
+      final clauses = _splitRawClauses(rawSentence);
+      final isLastSentence = sIdx == sentences.length - 1;
+      final isLastParagraph = pIdx == paragraphs.length - 1;
+      for (var cIdx = 0; cIdx < clauses.length; cIdx++) {
+        final clause = clauses[cIdx];
+        final cleanClause = _finishSpeechText(
+            _prepareSpeechText(clause.text, language));
+        if (cleanClause.isEmpty) continue;
+        TtsPauseKind kind;
+        if (cIdx < clauses.length - 1) {
+          kind = clause.pause;
+        } else if (!isLastSentence) {
+          kind = TtsPauseKind.sentence;
+        } else if (!isLastParagraph) {
+          kind = TtsPauseKind.paragraph;
+        } else {
+          kind = TtsPauseKind.sentence;
+        }
+        final pieces = _splitSpeechWords(cleanClause, limit);
+        for (var k = 0; k < pieces.length; k++) {
+          final isLastPiece = k == pieces.length - 1;
+          final pieceKind = isLastPiece ? kind : TtsPauseKind.none;
+          utterances.add(TtsUtterance(
+            speechText: pieces[k],
+            sentenceText: rawSentence,
+            sentenceIndex: currentSentenceIndex,
+            paragraphIndex: pIdx,
+            pauseKind: pieceKind,
+            pauseAfter: ttsPauseDuration(pieceKind),
+          ));
+        }
+      }
+    }
+  }
+  return utterances;
+}
+
+/// Splits book text into audiobook-style speech chunks (sanitised text only).
 List<String> splitTextForTts(
   String text, {
   int maxChars = 240,
   String language = 'es',
 }) {
-  final prepared = _prepareSpeechText(text, language);
-  if (prepared.trim().isEmpty) return const [];
-  final limit = maxChars < 40 ? 40 : maxChars;
-  final chunks = <String>[];
-
-  void addLongChunk(String raw) {
-    final clean = _finishSpeechText(raw);
-    if (clean.isEmpty) return;
-    if (clean.length <= limit) {
-      chunks.add(clean);
-      return;
-    }
-    final words = clean.split(' ');
-    var buffer = StringBuffer();
-    for (final word in words) {
-      if (word.length > limit) {
-        if (buffer.isNotEmpty) {
-          chunks.add(buffer.toString());
-          buffer = StringBuffer();
-        }
-        var rest = word;
-        while (rest.length > limit) {
-          chunks.add(rest.substring(0, limit));
-          rest = rest.substring(limit);
-        }
-        buffer.write(rest);
-        continue;
-      }
-      if (buffer.isEmpty) {
-        buffer.write(word);
-      } else if (buffer.length + 1 + word.length <= limit) {
-        buffer.write(' ');
-        buffer.write(word);
-      } else {
-        chunks.add(buffer.toString());
-        buffer = StringBuffer(word);
-      }
-    }
-    if (buffer.isNotEmpty) chunks.add(buffer.toString());
-  }
-
-  final paragraphs = prepared
-      .split(RegExp(r'\n\s*\n'))
-      .map((p) => p.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim())
-      .where((p) => p.isNotEmpty);
-
-  for (final paragraph in paragraphs) {
-    final sentences = _splitSpeechSentences(paragraph);
-    for (final sentence in sentences) {
-      final cleanLength = _finishSpeechText(sentence).length;
-      if (cleanLength == 0) continue;
-      if (cleanLength <= limit) {
-        chunks.add(_finishSpeechText(sentence));
-        continue;
-      }
-      final clauses = _splitSpeechClauses(sentence);
-      var buffer = StringBuffer();
-      for (final clause in clauses) {
-        final candidate = buffer.isEmpty ? clause : '$buffer $clause';
-        if (_finishSpeechText(candidate).length <= limit) {
-          buffer = StringBuffer(candidate);
-        } else {
-          if (buffer.isNotEmpty) {
-            addLongChunk(buffer.toString());
-            buffer = StringBuffer();
-          }
-          if (_finishSpeechText(clause).length <= limit) {
-            buffer.write(clause);
-          } else {
-            addLongChunk(clause);
-          }
-        }
-      }
-      if (buffer.isNotEmpty) addLongChunk(buffer.toString());
-    }
-  }
-  return chunks;
+  return buildTtsUtterances(
+    text,
+    maxChars: maxChars,
+    language: language,
+  ).map((u) => u.speechText).toList(growable: false);
 }
 
 abstract class TtsEngine {
@@ -589,11 +767,16 @@ class FlutterTtsEngine implements TtsEngine {
 }
 
 class TtsController extends ChangeNotifier {
-  TtsController({TtsEngine? engine, bool autoInitialize = true})
-      : _engine = engine ??
+  TtsController({
+    TtsEngine? engine,
+    bool autoInitialize = true,
+    Future<void> Function(Duration)? pauseWaiter,
+  })  : _engine = engine ??
             (PlatformTtsHelper.isLinux
                 ? UnsupportedTtsEngine()
-                : FlutterTtsEngine()) {
+                : FlutterTtsEngine()),
+        _pauseWaiter =
+            pauseWaiter ?? ((duration) => Future<void>.delayed(duration)) {
     _engine.setCompletionHandler(_handleEngineComplete);
     _engine.setErrorHandler(_handleEngineError);
     if (autoInitialize) {
@@ -602,6 +785,8 @@ class TtsController extends ChangeNotifier {
   }
 
   final TtsEngine _engine;
+  final Future<void> Function(Duration) _pauseWaiter;
+  int _playbackGeneration = 0;
 
   TtsPlaybackState state = TtsPlaybackState.idle;
   bool initialized = false;
@@ -611,13 +796,20 @@ class TtsController extends ChangeNotifier {
   double rate = ttsDefaultRate;
   String? selectedVoice;
   List<TtsVoice> voices = const [];
-  List<String> chunks = const [];
+  List<TtsUtterance> utterances = const [];
+  List<String> get chunks =>
+      utterances.map((u) => u.speechText).toList(growable: false);
   int currentIndex = 0;
   String currentTitle = '';
-  String get currentText =>
-      chunks.isNotEmpty && currentIndex < chunks.length
-          ? chunks[currentIndex]
-          : '';
+  TtsUtterance? get currentUtterance =>
+      utterances.isNotEmpty &&
+              currentIndex >= 0 &&
+              currentIndex < utterances.length
+          ? utterances[currentIndex]
+          : null;
+  String get currentSentenceText =>
+      currentUtterance?.sentenceText ?? '';
+  String get currentText => currentUtterance?.speechText ?? '';
 
   bool get isSpeaking => state == TtsPlaybackState.speaking;
   bool get isPaused => state == TtsPlaybackState.paused;
@@ -723,15 +915,16 @@ class TtsController extends ChangeNotifier {
       _notify();
       return;
     }
-    final parts = splitTextForTts(text, language: language);
+    final parts = buildTtsUtterances(text, language: language);
     if (parts.isEmpty) {
       state = TtsPlaybackState.idle;
       error = 'No hay texto para leer en voz alta.';
       _notify();
       return;
     }
+    _playbackGeneration++;
     await _engine.stop();
-    chunks = parts;
+    utterances = parts;
     currentIndex = 0;
     currentTitle = title;
     error = null;
@@ -741,7 +934,7 @@ class TtsController extends ChangeNotifier {
   }
 
   Future<void> _speakCurrent() async {
-    if (chunks.isEmpty || currentIndex >= chunks.length) {
+    if (utterances.isEmpty || currentIndex >= utterances.length) {
       state = TtsPlaybackState.idle;
       _notify();
       return;
@@ -749,7 +942,7 @@ class TtsController extends ChangeNotifier {
     state = TtsPlaybackState.speaking;
     _notify();
     try {
-      await _engine.speak(chunks[currentIndex]);
+      await _engine.speak(utterances[currentIndex].speechText);
     } catch (e) {
       error = 'No se pudo reproducir la voz: $e';
       state = TtsPlaybackState.idle;
@@ -759,6 +952,7 @@ class TtsController extends ChangeNotifier {
 
   Future<void> pause() async {
     if (state != TtsPlaybackState.speaking) return;
+    _playbackGeneration++;
     state = TtsPlaybackState.paused;
     _notify();
     try {
@@ -768,6 +962,7 @@ class TtsController extends ChangeNotifier {
 
   Future<void> resume() async {
     if (state != TtsPlaybackState.paused) return;
+    _playbackGeneration++;
     state = TtsPlaybackState.speaking;
     _notify();
     // Most TTS engines cannot resume a paused utterance; restart the current
@@ -776,6 +971,7 @@ class TtsController extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    _playbackGeneration++;
     state = TtsPlaybackState.idle;
     error = null;
     currentIndex = 0;
@@ -786,18 +982,20 @@ class TtsController extends ChangeNotifier {
   }
 
   Future<void> skipNext() async {
-    if (chunks.isEmpty) return;
-    if (currentIndex >= chunks.length - 1) {
+    if (utterances.isEmpty) return;
+    if (currentIndex >= utterances.length - 1) {
       await stop();
       return;
     }
+    _playbackGeneration++;
     currentIndex++;
     await _engine.stop();
     await _speakCurrent();
   }
 
   Future<void> skipPrevious() async {
-    if (chunks.isEmpty) return;
+    if (utterances.isEmpty) return;
+    _playbackGeneration++;
     if (currentIndex > 0) currentIndex--;
     await _engine.stop();
     await _speakCurrent();
@@ -813,14 +1011,37 @@ class TtsController extends ChangeNotifier {
 
   void _handleEngineComplete() {
     if (state != TtsPlaybackState.speaking) return;
-    if (currentIndex < chunks.length - 1) {
-      currentIndex++;
-      unawaited(_speakCurrent());
-    } else {
+    if (utterances.isEmpty || currentIndex >= utterances.length - 1) {
       state = TtsPlaybackState.idle;
       currentIndex = 0;
       _notify();
+      return;
     }
+    final generation = ++_playbackGeneration;
+    final pause = currentUtterance?.pauseAfter ?? Duration.zero;
+    currentIndex++;
+    // Notify immediately so the highlight advances to the next sentence even
+    // while the punctuation pause is elapsing.
+    _notify();
+    unawaited(_continueAfterPause(pause, generation));
+  }
+
+  Duration _effectivePause(Duration pause) {
+    if (pause <= Duration.zero) return Duration.zero;
+    final divisor = rate <= 0 ? 1.0 : rate;
+    return Duration(microseconds: (pause.inMicroseconds / divisor).round());
+  }
+
+  Future<void> _continueAfterPause(Duration pause, int generation) async {
+    final effective = _effectivePause(pause);
+    if (effective > Duration.zero) {
+      await _pauseWaiter(effective);
+    }
+    if (generation != _playbackGeneration ||
+        state != TtsPlaybackState.speaking) {
+      return;
+    }
+    await _speakCurrent();
   }
 
   void _handleEngineError(String message) {
@@ -838,6 +1059,7 @@ class TtsController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _playbackGeneration++;
     try {
       _engine.stop();
     } catch (_) {}

@@ -865,6 +865,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         ],
         bottom: ReaderProgressBar(
           value: _pages.isNotEmpty ? (_currentIndex + 1) / _pages.length : 0,
+          loading: _loading,
         ),
       ),
       body: _buildBody(loc),
@@ -873,7 +874,19 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
 
   Widget _buildBody(AppLocalizations? loc) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Text(
+            loc?.loadingComic ?? 'Cargando tu libro...',
+            textAlign: TextAlign.center,
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(color: Colors.white),
+          ),
+        ),
+      );
     }
     if (_error != null) {
       return Center(

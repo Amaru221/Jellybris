@@ -219,5 +219,71 @@
   "tableOfContents": "Table of contents",
   "@tableOfContents": {},
   "translator": "Translator",
-  "@translator": {}
+  "@translator": {},
+  "continueAction": "Continue",
+  "@continueAction": {},
+  "listen": "Listen",
+  "@listen": {},
+  "inProgress": "In progress",
+  "@inProgress": {},
+  "savedPosition": "Saved position: {time}",
+  "@savedPosition": {
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "percentRead": "{percent}% read",
+  "@percentRead": {
+    "placeholders": {
+      "percent": {
+        "type": "int"
+      }
+    }
+  },
+  "downloadedBooksHere": "Downloaded books you start reading will appear here.",
+  "@downloadedBooksHere": {},
+  "availableOffline": "Available offline",
+  "@availableOffline": {},
+  "offline": "Offline",
+  "@offline": {},
+  "downloaded": "Downloaded",
+  "@downloaded": {},
+  "favorite": "Favorite",
+  "@favorite": {},
+  "favorited": "Favorited",
+  "@favorited": {},
+  "markAsRead": "Mark as read",
+  "@markAsRead": {},
+  "readCompleted": "Read",
+  "@readCompleted": {},
+  "aboutThisBook": "About this book",
+  "@aboutThisBook": {},
+  "aboutThisAudiobook": "About this audiobook",
+  "@aboutThisAudiobook": {},
+  "title": "Title",
+  "@title": {},
+  "tags": "Tags",
+  "@tags": {},
+  "addTag": "Add a tag",
+  "@addTag": {},
+  "preview": "Preview",
+  "@preview": {},
+  "releaseDateTitle": "Release Date",
+  "@releaseDateTitle": {},
+  "bold": "Bold",
+  "@bold": {},
+  "italic": "Italic",
+  "@italic": {},
+  "link": "Link",
+  "@link": {},
+  "heading": "Heading",
+  "@heading": {},
+  "list": "List",
+  "@list": {},
+  "code": "Code",
+  "@code": {},
+  "deleteDownload": "Delete download",
+  "@deleteDownload": {}
 }

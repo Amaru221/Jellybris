@@ -60,7 +60,7 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
         expect(find.text('La bailarina cuántica'), findsOneWidget);
-        expect(find.text('Description:'), findsOneWidget);
+        expect(find.text('Descripción: '), findsOneWidget);
       });
     }
 

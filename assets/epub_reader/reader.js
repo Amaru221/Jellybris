@@ -884,6 +884,214 @@
     }
   }
 
+  var ttsHighlightToken = 0;
+
+  function normalizeSearchText(value) {
+    return stripWordJoiners(String(value || ''))
+      .replace(/\u00AD/g, '')
+      .replace(/[\u00A0\u2000-\u200B\u202F\u205F\u3000]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function clearTtsHighlightInDocument(doc) {
+    if (!doc) return;
+    try {
+      var marks = doc.querySelectorAll('span.jb-tts-highlight');
+      for (var i = 0; i < marks.length; i++) {
+        var mark = marks[i];
+        var parent = mark.parentNode;
+        if (!parent) continue;
+        while (mark.firstChild) parent.insertBefore(mark.firstChild, mark);
+        parent.removeChild(mark);
+        if (parent.normalize) parent.normalize();
+      }
+    } catch (e) {}
+  }
+
+  function clearAllTtsHighlights(advanceToken) {
+    if (advanceToken !== false) ttsHighlightToken++;
+    try {
+      if (rendition) {
+        rendition.getContents().forEach(function (contents) {
+          var doc = contents && contents.document ? contents.document : contents;
+          clearTtsHighlightInDocument(doc);
+        });
+      }
+    } catch (e) {}
+  }
+
+  function collectSearchableText(doc) {
+    var map = [];
+    var chars = [];
+    var lastWasSpace = true;
+    if (!doc || !doc.body) return { text: '', map: map };
+    try {
+      var walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_TEXT, null);
+      var node;
+      while ((node = walker.nextNode())) {
+        var parent = node.parentNode;
+        if (!parent) continue;
+        if (parent.closest && parent.closest(
+          'script, style, noscript, svg, canvas, template, nav, [hidden], [aria-hidden="true"], .jb-tts-highlight'
+        )) {
+          continue;
+        }
+        var text = node.nodeValue || '';
+        for (var i = 0; i < text.length; i++) {
+          var ch = text.charAt(i);
+          var code = ch.charCodeAt(0);
+          if (code === 0x00AD || code === 0x200B || code === 0x200C ||
+              code === 0x200D || code === 0x2060 || code === 0xFEFF) {
+            continue;
+          }
+          if (/\s/.test(ch) || code === 0x00A0) {
+            if (!lastWasSpace) {
+              chars.push(' ');
+              map.push({ node: node, offset: i });
+              lastWasSpace = true;
+            }
+          } else {
+            chars.push(ch);
+            map.push({ node: node, offset: i });
+            lastWasSpace = false;
+          }
+        }
+      }
+    } catch (e) {
+      console.warn('collectSearchableText error: ' + e);
+    }
+    return { text: chars.join(''), map: map };
+  }
+
+  function wrapSearchRangeWithHighlight(doc, map, start, end) {
+    if (start < 0 || end > map.length || start >= end) return [];
+    var groups = [];
+    var current = null;
+    for (var i = start; i < end; i++) {
+      var m = map[i];
+      if (!m || !m.node) continue;
+      if (!current || current.node !== m.node) {
+        current = { node: m.node, start: m.offset, end: m.offset + 1 };
+        groups.push(current);
+      } else {
+        current.end = m.offset + 1;
+      }
+    }
+    var marks = [];
+    for (var g = groups.length - 1; g >= 0; g--) {
+      var group = groups[g];
+      var node = group.node;
+      var parent = node.parentNode;
+      if (!parent || !node.nodeValue) continue;
+      var startOffset = Math.max(0, group.start);
+      var endOffset = Math.min(node.nodeValue.length, group.end);
+      if (endOffset <= startOffset) continue;
+      var targetNode = node;
+      try {
+        if (startOffset > 0) targetNode = targetNode.splitText(startOffset);
+        var length = endOffset - startOffset;
+        if (length < targetNode.nodeValue.length) targetNode.splitText(length);
+        var span = doc.createElement('span');
+        span.className = 'jb-tts-highlight';
+        span.style.backgroundColor = 'rgba(255, 193, 7, 0.45)';
+        span.style.borderRadius = '2px';
+        span.style.boxShadow = '0 0 0 1px rgba(255, 193, 7, 0.25)';
+        span.style.transition = 'background-color 120ms ease';
+        parent.insertBefore(span, targetNode);
+        span.appendChild(targetNode);
+        marks.push(span);
+      } catch (e) {
+        console.warn('wrapSearchRangeWithHighlight error: ' + e);
+      }
+    }
+    return marks;
+  }
+
+  function highlightTargetInDocument(doc, target) {
+    var search = normalizeSearchText(target);
+    if (!search) return [];
+    var data = collectSearchableText(doc);
+    if (!data.text) return [];
+    var index = data.text.indexOf(search);
+    if (index < 0) {
+      var lowerText = data.text.toLowerCase();
+      var lowerSearch = search.toLowerCase();
+      if (lowerText.length === data.text.length) {
+        index = lowerText.indexOf(lowerSearch);
+      }
+    }
+    if (index < 0) return [];
+    return wrapSearchRangeWithHighlight(doc, data.map, index, index + search.length);
+  }
+
+  async function makeTtsHighlightVisible(mark, token) {
+    if (!mark || !rendition) return;
+    var doc = mark.ownerDocument;
+    var win = doc && doc.defaultView;
+    if (!win) return;
+    for (var attempt = 0; attempt < 24 && token === ttsHighlightToken; attempt++) {
+      var rect = mark.getBoundingClientRect();
+      var width = win.innerWidth || doc.documentElement.clientWidth || 0;
+      var height = win.innerHeight || doc.documentElement.clientHeight || 0;
+      if (width <= 0 || height <= 0 || (rect.width === 0 && rect.height === 0)) {
+        await new Promise(function (resolve) { setTimeout(resolve, 30); });
+        continue;
+      }
+      var visible = rect.bottom > 0 && rect.top < height &&
+        rect.right > 0 && rect.left < width;
+      if (visible) return;
+      var before = rendition.location && rendition.location.start
+        ? rendition.location.start.cfi
+        : '';
+      try {
+        if (rect.left >= width || rect.top >= height) {
+          await rendition.next();
+        } else {
+          await rendition.prev();
+        }
+      } catch (e) {
+        return;
+      }
+      var after = rendition.location && rendition.location.start
+        ? rendition.location.start.cfi
+        : '';
+      if (after === before && attempt > 1) return;
+      await new Promise(function (resolve) { setTimeout(resolve, 30); });
+    }
+  }
+
+  async function ttsHighlightSentence(text) {
+    if (!rendition) return;
+    var token = ++ttsHighlightToken;
+    clearAllTtsHighlights(false);
+    var target = normalizeSearchText(text);
+    if (!target) return;
+    var marks = [];
+    for (var attempt = 0; attempt < 15 && token === ttsHighlightToken; attempt++) {
+      clearAllTtsHighlights(false);
+      try {
+        var contents = rendition.getContents();
+        for (var i = 0; i < contents.length; i++) {
+          var entry = contents[i];
+          var doc = entry && entry.document ? entry.document : entry;
+          marks = highlightTargetInDocument(doc, target);
+          if (marks.length) break;
+        }
+      } catch (e) {
+        console.warn('ttsHighlightSentence error: ' + e);
+      }
+      if (marks.length) break;
+      await new Promise(function (resolve) { setTimeout(resolve, 120); });
+    }
+    if (!marks.length || token !== ttsHighlightToken) return;
+    await makeTtsHighlightVisible(marks[0], token);
+  }
+
+  function clearTtsHighlight() {
+    clearAllTtsHighlights(true);
+  }
+
   window.JellybrisReader = {
     next: next,
     prev: prev,
@@ -897,7 +1105,9 @@
     setFontScale: setFontScale,
     setReadingColors: setReadingColors,
     requestChapterText: requestChapterText,
-    getCurrentChapterText: getCurrentChapterText
+    getCurrentChapterText: getCurrentChapterText,
+    ttsHighlightSentence: ttsHighlightSentence,
+    clearTtsHighlight: clearTtsHighlight
   };
 
   window.addEventListener('keydown', onKeyDown);

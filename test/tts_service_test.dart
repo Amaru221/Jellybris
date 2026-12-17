@@ -136,6 +136,68 @@ void main() {
       expect(chunks, ['Primera frase', 'Segunda frase', 'Tercera frase']);
     });
 
+    test('builds pause metadata for commas, semicolons and sentence ends', () {
+      final utterances = buildTtsUtterances(
+        'Hola, mundo; adiós. Nueva frase.\n\nOtro párrafo.',
+      );
+      expect(utterances.map((u) => u.speechText).toList(),
+          ['Hola', 'mundo', 'adiós', 'Nueva frase', 'Otro párrafo']);
+      expect(utterances.map((u) => u.pauseKind).toList(), [
+        TtsPauseKind.comma,
+        TtsPauseKind.semicolon,
+        TtsPauseKind.sentence,
+        TtsPauseKind.paragraph,
+        TtsPauseKind.sentence,
+      ]);
+      expect(utterances[0].pauseAfter, ttsCommaPause);
+      expect(utterances[1].pauseAfter, ttsSemicolonPause);
+      expect(utterances[2].pauseAfter, ttsSentencePause);
+      expect(utterances[3].pauseAfter, ttsParagraphPause);
+      // Clauses of the same sentence share the highlight sentence text/index.
+      expect(utterances[0].sentenceText, 'Hola, mundo; adiós.');
+      expect(utterances[1].sentenceText, 'Hola, mundo; adiós.');
+      expect(utterances[0].sentenceIndex, utterances[2].sentenceIndex);
+      expect(utterances[3].sentenceIndex, greaterThan(utterances[2].sentenceIndex));
+      expect(utterances[4].paragraphIndex, greaterThan(utterances[3].paragraphIndex));
+    });
+
+    test('keeps decimal commas and abbreviations in one sentence', () {
+      final utterances = buildTtsUtterances(
+        'La Sra. García pagó 3,14 €. EE. UU. y el Dr. Pérez.',
+      );
+      expect(utterances.map((u) => u.speechText).toList(), [
+        'La señora García pagó 3 coma 14 euros',
+        'Estados Unidos y el doctor Pérez',
+      ]);
+      expect(utterances[0].sentenceText, 'La Sra. García pagó 3,14 €.');
+      expect(utterances[1].sentenceText, 'EE. UU. y el Dr. Pérez.');
+    });
+
+    test('controller waits the punctuation pause before the next utterance',
+        () async {
+      final engine = FakeTtsEngine();
+      final waits = <Duration>[];
+      final controller = TtsController(
+        engine: engine,
+        autoInitialize: false,
+        pauseWaiter: (d) async => waits.add(d),
+      );
+      await controller.initialize();
+      await controller.speakText('Hola, mundo. Adiós.');
+      expect(engine.spoken, ['Hola']);
+      engine.complete();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(waits, [ttsCommaPause]);
+      expect(engine.spoken, ['Hola', 'mundo']);
+      engine.complete();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(waits, [ttsCommaPause, ttsSentencePause]);
+      expect(engine.spoken, ['Hola', 'mundo', 'Adiós']);
+      controller.dispose();
+    });
+
     test('splits long text into chunks of at most maxChars without symbols',
         () {
       final sentence = 'Esta es una frase de prueba con varias palabras. ';
@@ -179,7 +241,7 @@ void main() {
   group('TtsController', () {
     test('initializes with language, rate and voices', () async {
       final engine = FakeTtsEngine();
-      final controller = TtsController(engine: engine);
+      final controller = TtsController(engine: engine, pauseWaiter: (_) async {});
       await controller.initialize();
       expect(controller.supported, true);
       expect(controller.voices.length, 2);
@@ -189,7 +251,7 @@ void main() {
     });
 
     test('reports unsupported platform clearly', () async {
-      final controller = TtsController(engine: UnsupportedTtsEngine());
+      final controller = TtsController(engine: UnsupportedTtsEngine(), pauseWaiter: (_) async {});
       await controller.initialize();
       expect(controller.supported, false);
       await controller.speakText('Hola');
@@ -201,7 +263,7 @@ void main() {
     test('speaks text in chunks and advances on completion', () async {
       final engine = FakeTtsEngine();
       final controller =
-          TtsController(engine: engine, autoInitialize: false);
+          TtsController(engine: engine, autoInitialize: false, pauseWaiter: (_) async {});
       await controller.initialize();
       final text = List.filled(30, 'Frase de prueba para la voz. ').join();
       await controller.speakText(text, title: 'Capítulo 1');
@@ -230,7 +292,7 @@ void main() {
     test('pause, resume, skip and stop control playback', () async {
       final engine = FakeTtsEngine();
       final controller =
-          TtsController(engine: engine, autoInitialize: false);
+          TtsController(engine: engine, autoInitialize: false, pauseWaiter: (_) async {});
       await controller.initialize();
       var text = '';
       for (var i = 0; i < 12; i++) {
@@ -260,7 +322,7 @@ void main() {
     test('changes language, voice and rate and clamps rate', () async {
       final engine = FakeTtsEngine();
       final controller =
-          TtsController(engine: engine, autoInitialize: false);
+          TtsController(engine: engine, autoInitialize: false, pauseWaiter: (_) async {});
       await controller.initialize();
       await controller.setLanguage('en-US');
       expect(controller.language, 'en-US');
@@ -281,7 +343,7 @@ void main() {
     test('handles engine errors and empty text', () async {
       final engine = FakeTtsEngine()..failSpeak = true;
       final controller =
-          TtsController(engine: engine, autoInitialize: false);
+          TtsController(engine: engine, autoInitialize: false, pauseWaiter: (_) async {});
       await controller.initialize();
       await controller.speakText('Hola mundo');
       expect(controller.state, TtsPlaybackState.idle);
@@ -292,14 +354,20 @@ void main() {
     test('sends sanitized speech text to the engine', () async {
       final engine = FakeTtsEngine();
       final controller =
-          TtsController(engine: engine, autoInitialize: false);
+          TtsController(engine: engine, autoInitialize: false, pauseWaiter: (_) async {});
       await controller.initialize();
       await controller.speakText('«Hola, mundo!» —dijo ella.');
-      expect(controller.chunks, ['Hola mundo', 'dijo ella']);
-      expect(engine.spoken.first, 'Hola mundo');
+      expect(controller.chunks, ['Hola', 'mundo', 'dijo ella']);
+      expect(controller.currentUtterance!.sentenceText, '«Hola, mundo!»');
+      expect(engine.spoken.first, 'Hola');
       engine.complete();
       await Future<void>.delayed(Duration.zero);
-      expect(engine.spoken, ['Hola mundo', 'dijo ella']);
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.spoken, ['Hola', 'mundo']);
+      engine.complete();
+      await Future<void>.delayed(Duration.zero);
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.spoken, ['Hola', 'mundo', 'dijo ella']);
       await controller.speakText('{}');
       expect(controller.state, TtsPlaybackState.idle);
       expect(controller.error, contains('No hay texto'));

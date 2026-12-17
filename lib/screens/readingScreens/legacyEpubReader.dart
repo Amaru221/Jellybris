@@ -201,10 +201,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     await isar!.writeTxn(() async {
       entry.epubCfi = epubCfi;
       if (progressPercent != null && progressPercent.isFinite) {
-        final clampedProgress = progressPercent.clamp(0.0, 100.0).toDouble();
-        if (clampedProgress > entry.progress) {
-          entry.progress = clampedProgress;
-        }
+        entry.progress = progressPercent.clamp(0.0, 100.0).toDouble();
       }
       await isar.entrys.put(entry);
     });
@@ -749,15 +746,18 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     final loc = AppLocalizations.of(context);
     if (_loading) {
       return Scaffold(
-        appBar: AppBar(title: Text(widget.title)),
+        appBar: AppBar(
+          title: Text(widget.title),
+          bottom: ReaderProgressBar(value: _progress, loading: true),
+        ),
         body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const CircularProgressIndicator(),
-              const SizedBox(height: 16),
-              Text(loc?.loadingComic ?? 'Opening your book...'),
-            ],
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text(
+              loc?.loadingComic ?? 'Cargando tu libro...',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
           ),
         ),
       );
@@ -818,7 +818,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
               overflow: TextOverflow.ellipsis,
             ),
           ),
-          bottom: ReaderProgressBar(value: _progress),
+          bottom: ReaderProgressBar(value: _progress, loading: _loading),
           actions: [
             IconButton(
               tooltip: bookmark.isEmpty ? 'Añadir marcador' : 'Quitar marcador',
