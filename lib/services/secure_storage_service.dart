@@ -43,4 +43,81 @@ class SecureStorageService {
   static Future<void> delete(String key) => _storage.delete(key: key);
 
   static Future<void> deleteAll() => _storage.deleteAll();
+
+  static String _profileKey(String profileId, String key) =>
+      'profile:$profileId:$key';
+
+  /// Saves one profile's credentials independently from other profiles.
+  static Future<void> saveProfileSession(
+    String profileId, {
+    required String server,
+    required String username,
+    required String password,
+    required String accessToken,
+    required String serverId,
+    required String userId,
+    required String client,
+    required String device,
+    required String deviceId,
+    required String version,
+  }) async {
+    final values = <String, String>{
+      'server': server,
+      'username': username,
+      'password': password,
+      'accessToken': accessToken,
+      'ServerId': serverId,
+      'UserId': userId,
+      'client': client,
+      'device': device,
+      'deviceId': deviceId,
+      'version': version,
+    };
+    for (final entry in values.entries) {
+      await _storage.write(
+        key: _profileKey(profileId, entry.key),
+        value: entry.value,
+      );
+    }
+  }
+
+  static Future<Map<String, String>> readProfileSession(
+      String profileId) async {
+    const keys = <String>[
+      'server',
+      'username',
+      'password',
+      'accessToken',
+      'ServerId',
+      'UserId',
+      'client',
+      'device',
+      'deviceId',
+      'version',
+    ];
+    final result = <String, String>{};
+    for (final key in keys) {
+      final value = await _storage.read(key: _profileKey(profileId, key));
+      if (value != null) result[key] = value;
+    }
+    return result;
+  }
+
+  static Future<void> deleteProfileSession(String profileId) async {
+    const keys = <String>[
+      'server',
+      'username',
+      'password',
+      'accessToken',
+      'ServerId',
+      'UserId',
+      'client',
+      'device',
+      'deviceId',
+      'version',
+    ];
+    for (final key in keys) {
+      await _storage.delete(key: _profileKey(profileId, key));
+    }
+  }
 }

@@ -24,6 +24,7 @@ import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
 import 'package:jellybris/services/download_manager.dart';
+import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/update_installer.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -135,16 +136,11 @@ Future<void> main() async {
   // the user's Documents folder only contains the library they chose.
   final Directory dataDir = await getAppDataDirectory();
   await dataDir.create(recursive: true);
-  final isar = await Isar.open([
-    EntrySchema,
-    FolderSchema,
-    LoginSchema,
-    BookAnnotationSchema,
-    AnnotationConflictSchema,
-    ReadingProgressLocalSchema,
-    ClientDataBlobLocalSchema,
-    FavoriteLocalSchema
-  ], directory: dataDir.path);
+  await ProfileManager.instance.initialize(
+    baseDataDir: dataDir.path,
+    prefs: prefs,
+  );
+  final isar = await ProfileManager.instance.openActiveDatabase(dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
 
   // Resume queued/incomplete downloads from the previous session.

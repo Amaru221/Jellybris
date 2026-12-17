@@ -146,19 +146,8 @@ class LoginProvider {
         logger.w("Secure storage unavailable, using preferences only: $e");
       }
 
-      // Save the login for automatic sign-in, replacing any previous account.
-      final isar = Isar.getInstance();
-      if (isar != null) {
-        final previous = await isar.logins.where().findAll();
-        await isar.writeTxn(() async {
-          await isar.logins.deleteAll(previous.map((e) => e.isarId).toList());
-          await isar.logins.put(Login(
-            serverUrl: _url,
-            username: username.trim(),
-            password: password,
-          ));
-        });
-      }
+      // The Login entry is persisted by ProfileManager inside the profile's
+      // isolated database after the login screen succeeds.
       logger.d("Login successful");
       return "true";
     }

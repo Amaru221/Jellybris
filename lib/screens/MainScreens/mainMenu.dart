@@ -13,6 +13,7 @@ import 'package:jellybris/providers/fetchCategories.dart';
 import 'package:jellybris/screens/MainScreens/searchScreen.dart';
 import 'package:jellybris/screens/collectionScreen.dart';
 import 'package:jellybris/screens/loginScreen.dart';
+import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/library_grid_metrics.dart';
 import 'package:jellybris/variables.dart';
@@ -187,11 +188,11 @@ class _MainMenuState extends State<MainMenu> {
       ),
     );
     if (confirmed != true || !mounted) return;
+    final prefs = await SharedPreferences.getInstance();
+    await ProfileManager.instance.signOutActive(prefs);
     final isar = Isar.getInstance();
     if (isar != null) {
-      final List<Login> logins = await isar.logins.where().findAll();
       await isar.writeTxn(() async {
-        isar.logins.deleteAll(logins.map((e) => e.isarId).toList());
         // Keep downloaded entries so the offline reader still works.
         final entries = await isar.entrys.where().findAll();
         for (final entry in entries.where((e) => !e.downloaded)) {
@@ -199,9 +200,6 @@ class _MainMenuState extends State<MainMenu> {
         }
       });
     }
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('accessToken');
-    await prefs.remove('UserId');
     if (!mounted) return;
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (context) => const LoginScreen()),

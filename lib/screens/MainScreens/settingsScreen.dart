@@ -19,7 +19,9 @@ import 'package:jellybris/providers/updateProvider.dart';
 import 'package:jellybris/screens/annotation_backup_screen.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/screens/annotations_search_screen.dart';
+import 'package:jellybris/screens/profiles_screen.dart';
 import 'package:jellybris/screens/reading_statistics_screen.dart';
+import 'package:jellybris/screens/study_screen.dart';
 import 'package:jellybris/screens/sync_diagnostics_screen.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
@@ -226,6 +228,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   padding: EdgeInsets.all(compact ? 12 : 24),
                   children: [
                     _accountCard(theme),
+                    const SizedBox(height: 12),
+                    _profilesCard(theme),
                     const SizedBox(height: 16),
                     _readingSyncCard(theme),
                     const SizedBox(height: 12),
@@ -238,6 +242,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     _annotationSearchCard(theme),
                     const SizedBox(height: 12),
                     _annotationBackupCard(theme),
+                    const SizedBox(height: 12),
+                    _studyModeCard(theme),
                     const SizedBox(height: 12),
                     _readingAidsCard(theme),
                     const SizedBox(height: 24),
@@ -1218,6 +1224,103 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 2),
                     Text(
                       'Busca notas, subrayados y marcadores de todos tus libros.',
+                      softWrap: true,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: compact ? 12 : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _profilesCard(ThemeData theme) {
+    final compact = MediaQuery.sizeOf(context).width < 420;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('profilesEntry'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const ProfilesScreen()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.switch_account_rounded,
+                  color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Perfiles y cambio de cuenta',
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: compact ? 14 : 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Cambia entre cuentas guardadas sin cerrar sesión; cada perfil tiene datos y descargas aislados.',
+                      softWrap: true,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontSize: compact ? 12 : null,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right_rounded),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _studyModeCard(ThemeData theme) {
+    final compact = MediaQuery.sizeOf(context).width < 420;
+    return Card(
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: const Key('studyModeEntry'),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute(builder: (_) => const StudyScreen()),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(
+            children: [
+              Icon(Icons.school_rounded, color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Modo estudio (flashcards)',
+                      softWrap: true,
+                      style: TextStyle(
+                        fontSize: compact ? 14 : 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Crea mazos desde tus anotaciones, repasa con repetición espaciada y consulta tus estadísticas.',
                       softWrap: true,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,

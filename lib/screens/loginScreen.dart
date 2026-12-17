@@ -8,8 +8,10 @@ import 'package:jellybris/screens/homeScreen.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
+import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
+import 'package:jellybris/utils/app_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/variables.dart';
 
@@ -77,6 +79,24 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (!mounted) return;
     if (value == 'true') {
+      try {
+        final sharedPrefs = await SharedPreferences.getInstance();
+        final dataDir = await getAppDataDirectory();
+        await ProfileManager.instance.onLoginSuccess(
+          prefs: sharedPrefs,
+          baseDataDir: dataDir.path,
+          password: _password.text,
+          device: sharedPrefs.getString('device') ?? 'Jellybris',
+        );
+      } catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _error = 'No se pudo preparar el perfil local: $e';
+          _loading = false;
+        });
+        return;
+      }
+      if (!mounted) return;
       unawaited(AnnotationSyncController.instance.onLogin());
       unawaited(ReadingSyncController.instance.onLogin());
       unawaited(ReaderSettingsController.instance.onLogin());
