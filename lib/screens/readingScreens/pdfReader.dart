@@ -81,6 +81,7 @@ class _PdfReaderState extends State<PdfReader> {
   bool _dialogOpen = false;
   bool _showSearch = false;
   bool _showAnnotationsPanel = false;
+  DateTime? _lastWheelTurnAt;
   String _searchQuery = '';
   String? _lastJumpedAnnotationId;
   BookAnnotationRepository? _repository;
@@ -563,8 +564,8 @@ class _PdfReaderState extends State<PdfReader> {
   Future<List<TtsSegment>> _buildTtsSegments() async {
     final segments = <TtsSegment>[];
     if (_hasSelection && _viewerReady) {
-      final selected = await _pdfSelectionText(
-          _controller.textSelectionDelegate);
+      final selected =
+          await _pdfSelectionText(_controller.textSelectionDelegate);
       if (selected.isNotEmpty) {
         segments.add(TtsSegment(
           title: 'Texto seleccionado',
@@ -1431,8 +1432,7 @@ class _PdfReaderState extends State<PdfReader> {
   ) {
     final overlays = <Widget>[];
     final localPageRect = Rect.fromLTWH(0, 0, pageRect.width, pageRect.height);
-    if (_ttsHighlightPage == page.pageNumber &&
-        _ttsHighlightRects.isNotEmpty) {
+    if (_ttsHighlightPage == page.pageNumber && _ttsHighlightRects.isNotEmpty) {
       final highlightColor = Colors.amber.withOpacity(0.38);
       for (var offset = 0;
           offset + 3 < _ttsHighlightRects.length;
@@ -1528,23 +1528,49 @@ class _PdfReaderState extends State<PdfReader> {
 
   void _onViewerPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
-    if (!HardwareKeyboard.instance.isControlPressed) return;
     if (!_viewerReady || !_controller.isReady) return;
-    if (event.scrollDelta.dy == 0) return;
+    final delta =
+        event.scrollDelta.dy != 0 ? event.scrollDelta.dy : event.scrollDelta.dx;
+    if (delta == 0) return;
+    if (HardwareKeyboard.instance.isControlPressed) {
+      GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
+        final scroll = resolved as PointerScrollEvent;
+        if (scroll.scrollDelta.dy == 0) return;
+        final current = _controller.currentZoom;
+        final factor = scroll.scrollDelta.dy < 0 ? 1.1 : 1 / 1.1;
+        final target = (current * factor)
+            .clamp(_controller.minScale, _controller.maxScale)
+            .toDouble();
+        if ((target - current).abs() < 0.001) return;
+        _controller.setZoom(
+          scroll.localPosition,
+          target,
+          duration: const Duration(milliseconds: 0),
+        );
+      });
+      return;
+    }
+    // In paged layouts the mouse wheel turns pages; vertical mode keeps native
+    // scrolling through the document.
+    if (_isVertical || _dialogOpen || _hasSelection) return;
     GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
       final scroll = resolved as PointerScrollEvent;
-      if (scroll.scrollDelta.dy == 0) return;
-      final current = _controller.currentZoom;
-      final factor = scroll.scrollDelta.dy < 0 ? 1.1 : 1 / 1.1;
-      final target = (current * factor)
-          .clamp(_controller.minScale, _controller.maxScale)
-          .toDouble();
-      if ((target - current).abs() < 0.001) return;
-      _controller.setZoom(
-        scroll.localPosition,
-        target,
-        duration: const Duration(milliseconds: 0),
-      );
+      final wheelDelta = scroll.scrollDelta.dy != 0
+          ? scroll.scrollDelta.dy
+          : scroll.scrollDelta.dx;
+      if (wheelDelta == 0) return;
+      final now = DateTime.now();
+      if (_lastWheelTurnAt != null &&
+          now.difference(_lastWheelTurnAt!) <
+              const Duration(milliseconds: 320)) {
+        return;
+      }
+      _lastWheelTurnAt = now;
+      if (wheelDelta > 0) {
+        _next();
+      } else {
+        _previous();
+      }
     });
   }
 

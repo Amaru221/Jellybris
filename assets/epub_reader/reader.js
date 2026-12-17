@@ -436,6 +436,32 @@
     applyReadingColorsToAllContents();
   }
 
+  var lastWheelTurnAt = 0;
+
+  function handleWheelPaging(event) {
+    if (!rendition) return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    var dy = Number(event.deltaY || 0);
+    var dx = Number(event.deltaX || 0);
+    var delta = Math.abs(dy) >= Math.abs(dx) ? dy : dx;
+    if (!delta || Math.abs(delta) < 1) return;
+    event.preventDefault();
+    var now = Date.now();
+    if (now - lastWheelTurnAt < 380) return;
+    lastWheelTurnAt = now;
+    if (delta > 0) {
+      next();
+    } else {
+      prev();
+    }
+  }
+
+  function attachWheelPaging(doc) {
+    if (!doc || doc.__jellybrisWheelAttached) return;
+    doc.__jellybrisWheelAttached = true;
+    doc.addEventListener('wheel', handleWheelPaging, { passive: false });
+  }
+
   function attachSwipePaging(doc, win) {
     if (!doc || doc.__jellybrisSwipeAttached) return;
     doc.__jellybrisSwipeAttached = true;
@@ -498,6 +524,7 @@
       applyReadingColorsToDocument(doc);
       centerStandaloneImages(doc);
       attachSwipePaging(doc, contents.window);
+      attachWheelPaging(doc);
       doc.addEventListener('copy', function (event) {
         try {
           var selection = contents.window.getSelection();

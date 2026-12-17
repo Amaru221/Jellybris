@@ -1251,6 +1251,28 @@ class _EpubReaderState extends State<EpubReader> {
             loading: _loading || _contentLoading,
           ),
           actions: [
+            if (!compactLayout) ...[
+              IconButton(
+                key: const Key('epubPreviousPageButton'),
+                tooltip: 'Página anterior',
+                icon: const Icon(Icons.chevron_left),
+                onPressed: _loading || _contentLoading
+                    ? null
+                    : () => unawaited(
+                          _callJs('window.JellybrisReader.prev();'),
+                        ),
+              ),
+              IconButton(
+                key: const Key('epubNextPageButton'),
+                tooltip: 'Página siguiente',
+                icon: const Icon(Icons.chevron_right),
+                onPressed: _loading || _contentLoading
+                    ? null
+                    : () => unawaited(
+                          _callJs('window.JellybrisReader.next();'),
+                        ),
+              ),
+            ],
             IconButton(
               tooltip: 'Índice',
               icon: const Icon(Icons.toc_rounded),

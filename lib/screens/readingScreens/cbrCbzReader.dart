@@ -8,6 +8,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
@@ -86,6 +87,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   final Set<int> _pageSizeLoading = {};
   bool _annotatingArea = false;
   bool _showAnnotationsPanel = false;
+  DateTime? _lastWheelTurnAt;
   String? _lastJumpedAnnotationId;
   Offset? _areaDragStart;
   Offset? _areaDragCurrent;
@@ -972,114 +974,145 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     );
   }
 
+  void _onPointerSignal(PointerSignalEvent event) {
+    if (event is! PointerScrollEvent) return;
+    if (_annotatingArea || _scale > 1.01) return;
+    final delta =
+        event.scrollDelta.dy != 0 ? event.scrollDelta.dy : event.scrollDelta.dx;
+    if (delta == 0) return;
+    GestureBinding.instance.pointerSignalResolver.register(event, (resolved) {
+      final scroll = resolved as PointerScrollEvent;
+      final wheelDelta = scroll.scrollDelta.dy != 0
+          ? scroll.scrollDelta.dy
+          : scroll.scrollDelta.dx;
+      if (wheelDelta == 0) return;
+      final now = DateTime.now();
+      if (_lastWheelTurnAt != null &&
+          now.difference(_lastWheelTurnAt!) <
+              const Duration(milliseconds: 320)) {
+        return;
+      }
+      _lastWheelTurnAt = now;
+      if (wheelDelta > 0) {
+        _next();
+      } else {
+        _previous();
+      }
+    });
+  }
+
   Widget _buildPaged() {
-    return Stack(
-      children: [
-        PageView.builder(
-          controller: _pageController,
-          reverse: _isRtl,
-          physics:
-              _annotatingArea ? const NeverScrollableScrollPhysics() : null,
-          itemCount: _pages.length,
-          onPageChanged: _onPageChanged,
-          itemBuilder: (context, index) {
-            final active = index == _currentIndex;
-            return InteractiveViewer(
-              transformationController: active ? _transformController : null,
-              minScale: 1,
-              maxScale: 4,
-              panEnabled: active && !_annotatingArea && _scale > 1.01,
-              scaleEnabled: !_annotatingArea,
-              boundaryMargin: const EdgeInsets.all(120),
-              onInteractionUpdate: active
-                  ? (_) {
-                      final scale =
-                          _transformController.value.getMaxScaleOnAxis();
-                      if ((scale - _scale).abs() > 0.02) {
-                        setState(() => _scale = scale);
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerSignal: _onPointerSignal,
+      child: Stack(
+        children: [
+          PageView.builder(
+            controller: _pageController,
+            reverse: _isRtl,
+            physics:
+                _annotatingArea ? const NeverScrollableScrollPhysics() : null,
+            itemCount: _pages.length,
+            onPageChanged: _onPageChanged,
+            itemBuilder: (context, index) {
+              final active = index == _currentIndex;
+              return InteractiveViewer(
+                transformationController: active ? _transformController : null,
+                minScale: 1,
+                maxScale: 4,
+                panEnabled: active && !_annotatingArea && _scale > 1.01,
+                scaleEnabled: !_annotatingArea,
+                boundaryMargin: const EdgeInsets.all(120),
+                onInteractionUpdate: active
+                    ? (_) {
+                        final scale =
+                            _transformController.value.getMaxScaleOnAxis();
+                        if ((scale - _scale).abs() > 0.02) {
+                          setState(() => _scale = scale);
+                        }
                       }
-                    }
-                  : null,
-              child: SizedBox.expand(
-                  child: _buildPageContent(index, vertical: false)),
-            );
-          },
-        ),
-        // Click zones for turning pages (automatically hidden when zoomed or
-        // while selecting an area).
-        if (_scale <= 1.01 && !_annotatingArea) ...[
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 64,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _isRtl ? _next : _previous,
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 150),
-                    opacity: _currentIndex > 0 ? 0.55 : 0.0,
-                    child: Container(
-                      margin: const EdgeInsets.only(left: 10),
-                      padding: const EdgeInsets.all(7),
-                      decoration: const BoxDecoration(
-                        color: Colors.black54,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        _isRtl
-                            ? Icons.chevron_right_rounded
-                            : Icons.chevron_left_rounded,
-                        color: Colors.white,
-                        size: 28,
+                    : null,
+                child: SizedBox.expand(
+                    child: _buildPageContent(index, vertical: false)),
+              );
+            },
+          ),
+          // Click zones for turning pages (automatically hidden when zoomed or
+          // while selecting an area).
+          if (_scale <= 1.01 && !_annotatingArea) ...[
+            Positioned(
+              left: 0,
+              top: 0,
+              bottom: 0,
+              width: 64,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: _isRtl ? _next : _previous,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 150),
+                      opacity: _currentIndex > 0 ? 0.55 : 0.0,
+                      child: Container(
+                        margin: const EdgeInsets.only(left: 10),
+                        padding: const EdgeInsets.all(7),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          _isRtl
+                              ? Icons.chevron_right_rounded
+                              : Icons.chevron_left_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            right: 0,
-            top: 0,
-            bottom: 0,
-            width: 64,
-            child: MouseRegion(
-              cursor: SystemMouseCursors.click,
-              child: GestureDetector(
-                behavior: HitTestBehavior.translucent,
-                onTap: _isRtl ? _previous : _next,
-                child: Align(
-                  alignment: Alignment.centerRight,
-                  child: AnimatedOpacity(
-                    duration: const Duration(milliseconds: 150),
-                    opacity: _currentIndex < _pages.length - 1 ? 0.55 : 0.0,
-                    child: Container(
-                      margin: const EdgeInsets.only(right: 10),
-                      padding: const EdgeInsets.all(7),
-                      decoration: const BoxDecoration(
-                        color: Colors.black54,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        _isRtl
-                            ? Icons.chevron_left_rounded
-                            : Icons.chevron_right_rounded,
-                        color: Colors.white,
-                        size: 28,
+            Positioned(
+              right: 0,
+              top: 0,
+              bottom: 0,
+              width: 64,
+              child: MouseRegion(
+                cursor: SystemMouseCursors.click,
+                child: GestureDetector(
+                  behavior: HitTestBehavior.translucent,
+                  onTap: _isRtl ? _previous : _next,
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 150),
+                      opacity: _currentIndex < _pages.length - 1 ? 0.55 : 0.0,
+                      child: Container(
+                        margin: const EdgeInsets.only(right: 10),
+                        padding: const EdgeInsets.all(7),
+                        decoration: const BoxDecoration(
+                          color: Colors.black54,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Icon(
+                          _isRtl
+                              ? Icons.chevron_left_rounded
+                              : Icons.chevron_right_rounded,
+                          color: Colors.white,
+                          size: 28,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
+          ],
         ],
-      ],
+      ),
     );
   }
 
