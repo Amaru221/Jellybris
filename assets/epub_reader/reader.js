@@ -662,37 +662,135 @@
     }
   }
 
-  async function getChapterText(href) {
-    if (!book) return '';
-    var target = href ? String(href).trim() : '';
+  function normalizeExtractedText(text) {
+    return String(text || '')
+      .replace(/\r\n?/g, '\n')
+      .replace(/[\u00AD\u200B-\u200D\u2060\uFEFF]/g, '')
+      .replace(/\u00A0/g, ' ')
+      .replace(/[ \t\f\v]+/g, ' ')
+      .replace(/\n[ \t]+/g, '\n')
+      .replace(/[ \t]+\n/g, '\n')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
+  function extractReadableTextFromDocument(doc) {
+    if (!doc) return '';
+    var root = doc.body || doc.documentElement || doc;
+    if (!root) return '';
+    var clone = root;
     try {
-      if (target) {
-        var loaded = await book.load(target);
-        var doc = loaded && loaded.document ? loaded.document : loaded;
-        if (doc && doc.body) {
-          var textFromDoc = (doc.body.innerText || doc.body.textContent || '');
-          if (textFromDoc && textFromDoc.trim().length > 0) {
-            return textFromDoc.trim();
-          }
+      clone = root.cloneNode(true);
+    } catch (e) {
+      clone = root;
+    }
+    try {
+      if (clone.querySelectorAll) {
+        var ignored = clone.querySelectorAll(
+          'script, style, noscript, svg, canvas, template, nav, [hidden], [aria-hidden="true"]'
+        );
+        for (var i = 0; i < ignored.length; i++) {
+          if (ignored[i].parentNode) ignored[i].parentNode.removeChild(ignored[i]);
         }
       }
-    } catch (e) {
-      console.warn('getChapterText load error: ' + e);
+    } catch (e) {}
+    var text = '';
+    try {
+      text = clone.innerText || '';
+    } catch (e) {}
+    if (!text || !text.trim()) {
+      try {
+        text = clone.textContent || '';
+      } catch (e) {}
     }
-    var out = [];
+    return normalizeExtractedText(text);
+  }
+
+  function extractCurrentTextFromRendition() {
+    var pieces = [];
     try {
       if (rendition) {
         rendition.getContents().forEach(function (contents) {
           var doc = contents && contents.document ? contents.document : contents;
-          if (doc && doc.body) {
-            out.push(doc.body.innerText || doc.body.textContent || '');
-          }
+          var piece = extractReadableTextFromDocument(doc);
+          if (piece) pieces.push(piece);
         });
       }
     } catch (e) {
-      console.warn('getChapterText current error: ' + e);
+      console.warn('extractCurrentTextFromRendition error: ' + e);
     }
-    return out.join('\n\n').trim();
+    return pieces.join('\n\n').trim();
+  }
+
+  // Synchronous accessor for the currently rendered chapter. Useful as a
+  // fallback because evaluateJavascript cannot serialize Promises.
+  function getCurrentChapterText() {
+    return extractCurrentTextFromRendition();
+  }
+
+  function findSpineSection(target) {
+    if (!book || !book.spine) return null;
+    try {
+      var direct = book.spine.get(target);
+      if (direct) return direct;
+    } catch (e) {}
+    try {
+      var clean = String(target || '').split('#')[0];
+      var items = book.spine.spineItems || [];
+      for (var i = 0; i < items.length; i++) {
+        var item = items[i];
+        var href = String(item.href || item.url || item.canonical || '').split('#')[0];
+        if (!href) continue;
+        if (href === clean || href.endsWith('/' + clean) || clean.endsWith('/' + href)) {
+          return item;
+        }
+      }
+    } catch (e) {}
+    return null;
+  }
+
+  async function requestChapterText(requestId, href) {
+    var rawTarget = href ? String(href).trim() : '';
+    var cleanTarget = rawTarget;
+    var hashIndex = cleanTarget.indexOf('#');
+    if (hashIndex >= 0) cleanTarget = cleanTarget.substring(0, hashIndex);
+    cleanTarget = cleanTarget.trim();
+
+    var text = '';
+    try {
+      var doc = null;
+      if (cleanTarget) {
+        try {
+          var loaded = await book.load(cleanTarget);
+          if (loaded) {
+            if (loaded.document) doc = loaded.document;
+            else if (loaded.content && loaded.content.document) doc = loaded.content.document;
+            else doc = loaded;
+          }
+        } catch (e) {
+          console.warn('requestChapterText book.load error: ' + e);
+        }
+        if (!doc) {
+          try {
+            var section = findSpineSection(cleanTarget) || findSpineSection(rawTarget);
+            if (section && typeof section.load === 'function') {
+              var contents = await section.load(book.load.bind(book));
+              if (contents) doc = contents.document ? contents.document : contents;
+            }
+          } catch (e) {
+            console.warn('requestChapterText spine load error: ' + e);
+          }
+        }
+      }
+      if (doc) {
+        text = extractReadableTextFromDocument(doc);
+      } else if (!cleanTarget) {
+        text = extractCurrentTextFromRendition();
+      }
+    } catch (e) {
+      console.warn('requestChapterText error: ' + e);
+    }
+    call('onChapterText', { id: requestId, text: text || '' });
   }
 
   function setDoublePage(enabled) {
@@ -798,7 +896,8 @@
     setFontFamily: setFontFamily,
     setFontScale: setFontScale,
     setReadingColors: setReadingColors,
-    getChapterText: getChapterText
+    requestChapterText: requestChapterText,
+    getCurrentChapterText: getCurrentChapterText
   };
 
   window.addEventListener('keydown', onKeyDown);

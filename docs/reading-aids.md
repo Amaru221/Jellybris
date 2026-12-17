@@ -21,8 +21,22 @@ Implementada en `lib/services/tts_service.dart` con la interfaz independiente
 
 - **EPUB**: botón TTS en la barra superior que abre el panel con selección de
   capítulo (índice del libro), texto seleccionado si existe y texto del
-  capítulo actual. El texto se extrae con
-  `window.JellybrisReader.getChapterText(href)` en `assets/epub_reader/reader.js`.
+  capítulo actual.
+  - El texto de un capítulo del índice se pide con
+    `window.JellybrisReader.requestChapterText(id, href)`. Como cargar el
+    capítulo es asíncrono, `reader.js` no devuelve un `Promise` por
+    `evaluateJavascript` (WebView2 lo serializaría como `"{}"`), sino que
+    responde mediante el handler `onChapterText`; Dart espera un `Completer`
+    con timeout de 15 s, valida que el resultado no sea `{}`/`undefined`/solo
+    signos y lo cachea por `href`.
+  - El capítulo actual se obtiene de forma síncrona con
+    `window.JellybrisReader.getCurrentChapterText()`.
+  - La extracción (`extractReadableTextFromDocument`) clona el documento,
+    elimina `script`, `style`, `noscript`, `svg`, `canvas`, `template`, `nav`
+    y elementos ocultos, y normaliza espacios y caracteres invisibles. Si
+    `book.load()` falla se intenta cargar la sección desde el `spine`.
+  - Si un capítulo no tiene texto legible se muestra «No se encontró texto
+    para leer en esta sección» en lugar de leer caracteres basura.
 - **PDF**: botón TTS en la barra superior con selección de página y texto
   seleccionado; el texto de cada página se obtiene con
   `PdfPage.loadText()` de pdfrx.
@@ -34,9 +48,27 @@ Implementada en `lib/services/tts_service.dart` con la interfaz independiente
   controles rápidos.
 - **Estado en la UI**: «Listo para leer», «Reproduciendo n/total · título»,
   «En pausa», con el fragmento actual y errores del motor.
-- El texto se trocea en fragmentos de hasta ~320 caracteres respetando
-  párrafos, frases y palabras (`splitTextForTts`), y se avanza
-  automáticamente al terminar cada fragmento.
+- **Modo audiolibro**: antes de enviar texto al motor, `splitTextForTts` y
+  `sanitizeTextForSpeech` (`lib/services/tts_service.dart`) preparan el texto
+  para voz:
+  - trocean por párrafos y frases (cada frase es una locución con su pausa
+    natural) y respetan límites de palabras (`maxChars` 240 por defecto);
+  - eliminan puntos, comas, comillas, paréntesis, corchetes, guiones, signos
+    de apertura/cierre, barras, asteriscos y cualquier símbolo que el motor
+    pudiera vocalizar como «punto», «coma», «comillas» o «llave»;
+  - convierten decimales y separadores de miles a palabras (`3,14` → «3 coma
+    14», `1.000` → «1000», `2.5` → «2 point 5» en inglés), así como `%`, `&`,
+    `+`, `°`, `€`, `$`, `=`, `×`, `÷`, etc.;
+  - expanden abreviaturas comunes en español e inglés (`Sra.`, `Dr.`,
+    `EE. UU.`, `p. ej.`, `etc.`, `Mr.`, `e.g.`, `i.e.`…);
+  - eliminan URLs, correos (se sustituyen por «enlace»/«correo electrónico»),
+    marcadores de notas `[1]`, enlaces Markdown, ligaduras, entidades HTML,
+    guiones de partición de línea y caracteres invisibles;
+  - el texto visible del lector y las anotaciones no se modifican: la
+    limpieza solo afecta a lo que recibe el motor TTS.
+- El panel avisa de que está en modo audiolibro y de que se omiten los signos
+  de puntuación; si tras limpiar no queda texto (por ejemplo un `{}` suelto),
+  se informa de que no hay texto para leer en lugar de vocalizar símbolos.
 - Preferencias guardadas en `SharedPreferences`: `ttsSpeechRate`,
   `ttsLanguage`, `ttsVoice`.
 
@@ -89,9 +121,11 @@ clásico de Linux) aparecen:
 
 ### Pruebas
 
-- `test/tts_service_test.dart`: troceado de texto, inicialización, estado no
-  soportado, avance por fragmentos, pausa/reanudación, saltos, detener,
-  idioma/voz/velocidad y errores del motor.
+- `test/tts_service_test.dart`: troceado de texto y modo audiolibro
+  (puntuación, comillas, decimales, símbolos, abreviaturas, URLs, entidades,
+  iniciales), inicialización, estado no soportado, avance por fragmentos,
+  pausa/reanudación, saltos, detener, idioma/voz/velocidad, errores del motor
+  y envío al motor ya saneado (incluido `{}` vacío).
 - `test/tts_panel_test.dart`: panel TTS (selección de capítulo, controles,
   estado), aviso de no disponible y barra compacta.
 - `test/reading_lookup_service_test.dart`: ajustes, definición, traducción,

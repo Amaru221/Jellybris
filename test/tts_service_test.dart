@@ -58,28 +58,98 @@ class FakeTtsEngine implements TtsEngine {
 }
 
 void main() {
+  group('sanitizeTextForSpeech', () {
+    final punctuation = RegExp(r'''[!"#$%&()*+,\-./:;<=>?@\[\\\]^_{|}~¡¿«»“”„‟‹›°ºª·•…—–―−©®™¬¦¨]''');
+
+    test('removes quotes, dashes, brackets and punctuation', () {
+      const input = '«Hola, mundo!» —dijo ella... (después) [1] {ok}';
+      final clean = sanitizeTextForSpeech(input);
+      expect(clean, 'Hola mundo dijo ella después ok');
+      expect(punctuation.hasMatch(clean), false);
+    });
+
+    test('never returns the raw WebView Promise "{}"', () {
+      final clean = sanitizeTextForSpeech('{}');
+      expect(clean, isEmpty);
+      expect(sanitizeTextForSpeech('[object Object]'), 'object Object');
+    });
+
+    test('normalizes Spanish numbers, decimals and symbols', () {
+      final clean = sanitizeTextForSpeech(
+        r'El 3,14 % de 1.000 personas pagó 5 € y 2 $; & 10-20 °C.',
+      );
+      expect(clean, contains('3 coma 14 por ciento'));
+      expect(clean, contains('1000 personas'));
+      expect(clean, contains('5 euros'));
+      expect(clean, contains('2 dólares'));
+      expect(clean, contains('y'));
+      expect(clean, contains('10 a 20 grados C'));
+      expect(punctuation.hasMatch(clean), false);
+    });
+
+    test('expands common abbreviations and removes URLs/emails', () {
+      final clean = sanitizeTextForSpeech(
+        'La Sra. García y el Dr. Pérez visitaron EE. UU. Visita https://example.com o escribe a a@b.com.',
+      );
+      expect(clean, contains('señora García'));
+      expect(clean, contains('doctor Pérez'));
+      expect(clean, contains('Estados Unidos'));
+      expect(clean, contains('enlace'));
+      expect(clean, contains('correo electrónico'));
+      expect(clean.contains('http'), false);
+      expect(clean.contains('.'), false);
+    });
+
+    test('supports English abbreviations and decimal numbers', () {
+      final clean = sanitizeTextForSpeech(
+        'Mr. Smith paid 1,000 dollars and 2.5 euros, e.g. today.',
+        language: 'en-US',
+      );
+      expect(clean, contains('Mister Smith'));
+      expect(clean, contains('1000 dollars'));
+      expect(clean, contains('2 point 5 euros'));
+      expect(clean, contains('for example'));
+      expect(punctuation.hasMatch(clean), false);
+    });
+
+    test('removes invisible characters, entities and markdown links', () {
+      final clean = sanitizeTextForSpeech(
+        'Ca\u00ADsa\u2060 &amp; [texto](https://x.y) \u00A0 fin\u200B.',
+      );
+      expect(clean, 'Casa y texto fin');
+    });
+  });
+
   group('splitTextForTts', () {
     test('returns empty for blank text', () {
       expect(splitTextForTts('   \n\n  '), isEmpty);
     });
 
-    test('keeps short text in a single chunk', () {
-      expect(splitTextForTts('Hola mundo.'), ['Hola mundo.']);
+    test('keeps short text in a single chunk without punctuation', () {
+      expect(splitTextForTts('Hola mundo.'), ['Hola mundo']);
     });
 
-    test('splits long text at sentence boundaries without losing content',
+    test('splits sentences and paragraphs into audiobook chunks', () {
+      final chunks = splitTextForTts(
+        '«Primera frase!» ¿Segunda frase?\n\nTercera frase…',
+      );
+      expect(chunks, ['Primera frase', 'Segunda frase', 'Tercera frase']);
+    });
+
+    test('splits long text into chunks of at most maxChars without symbols',
         () {
       final sentence = 'Esta es una frase de prueba con varias palabras. ';
       final text = List.filled(40, sentence).join();
       final chunks = splitTextForTts(text, maxChars: 120);
-      expect(chunks.length, greaterThan(1));
+      expect(chunks.length, 40);
       for (final chunk in chunks) {
-        expect(chunk.length, lessThanOrEqualTo(121));
+        expect(chunk.length, lessThanOrEqualTo(120));
         expect(chunk.trim(), isNotEmpty);
+        expect(chunk.contains('.'), false);
+        expect(chunk.contains(','), false);
       }
       expect(chunks.join(' ').replaceAll(RegExp(r'\s+'), ' ').trim(),
-          text.replaceAll(RegExp(r'\s+'), ' ').trim());
-      expect(chunks.every((c) => c.endsWith('.')), true);
+          text.replaceAll('.', '').replaceAll(RegExp(r'\s+'), ' ').trim());
     });
 
     test('normalizes whitespace and prefers word boundaries', () {
@@ -89,6 +159,19 @@ void main() {
       for (final chunk in chunks) {
         expect(chunk.length, lessThanOrEqualTo(50));
         expect(chunk.startsWith(' '), false);
+      }
+    });
+
+    test('long sentence with clauses is split only when it exceeds limit', () {
+      final chunks = splitTextForTts(
+        'Uno, dos, tres, cuatro, cinco, seis, siete, ocho, nueve, diez.',
+        maxChars: 40,
+      );
+      expect(chunks.length, greaterThan(1));
+      for (final chunk in chunks) {
+        expect(chunk.length, lessThanOrEqualTo(40));
+        expect(RegExp(r'[,\d]').hasMatch(chunk.replaceAll(RegExp(r'\d'), '')),
+            false);
       }
     });
   });
@@ -203,6 +286,23 @@ void main() {
       await controller.speakText('Hola mundo');
       expect(controller.state, TtsPlaybackState.idle);
       expect(controller.error, contains('No se pudo reproducir'));
+      controller.dispose();
+    });
+
+    test('sends sanitized speech text to the engine', () async {
+      final engine = FakeTtsEngine();
+      final controller =
+          TtsController(engine: engine, autoInitialize: false);
+      await controller.initialize();
+      await controller.speakText('«Hola, mundo!» —dijo ella.');
+      expect(controller.chunks, ['Hola mundo', 'dijo ella']);
+      expect(engine.spoken.first, 'Hola mundo');
+      engine.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(engine.spoken, ['Hola mundo', 'dijo ella']);
+      await controller.speakText('{}');
+      expect(controller.state, TtsPlaybackState.idle);
+      expect(controller.error, contains('No hay texto'));
       controller.dispose();
     });
   });

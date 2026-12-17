@@ -103,6 +103,9 @@ class _EpubReaderState extends State<EpubReader> {
   double _pendingProgress = 0;
   int _lastAnnotationSyncGeneration = 0;
   final TtsController _ttsController = TtsController();
+  final Map<int, Completer<String>> _chapterTextRequests = {};
+  final Map<String, String> _chapterTextCache = {};
+  int _nextChapterTextRequestId = 0;
 
   @override
   void initState() {
@@ -130,6 +133,10 @@ class _EpubReaderState extends State<EpubReader> {
       unawaited(_saveProgress());
     }
     unawaited(ReadingSessionTracker.instance.endSession());
+    for (final pending in _chapterTextRequests.values) {
+      if (!pending.isCompleted) pending.complete('');
+    }
+    _chapterTextRequests.clear();
     _ttsController.dispose();
     super.dispose();
   }
@@ -1033,20 +1040,100 @@ class _EpubReaderState extends State<EpubReader> {
     if (result != null && mounted) setState(() => _audioPath = result);
   }
 
-  Future<String> _fetchChapterText(String href) async {
+  void _handleChapterTextCallback(dynamic args) {
+    final data = _firstArg(args);
+    final rawId = data['id'];
+    final id = rawId is num ? rawId.toInt() : int.tryParse('$rawId');
+    if (id == null) return;
+    final completer = _chapterTextRequests.remove(id);
+    if (completer == null || completer.isCompleted) return;
+    completer.complete((data['text'] ?? '').toString());
+  }
+
+  bool _isUsableChapterText(String value) {
+    final text = value.trim();
+    if (text.isEmpty) return false;
+    if (text == '{}' ||
+        text == '[]' ||
+        text == 'null' ||
+        text == 'undefined' ||
+        text == 'Promise {}' ||
+        text == '[object Object]') {
+      return false;
+    }
+    // Reject strings made only of punctuation/brackets/quotes.
+    if (RegExp(r'''^[\s{}\[\]()<>"«»“”‘’.,;:!?…—–\-]+$''').hasMatch(text)) {
+      return false;
+    }
+    return true;
+  }
+
+  Future<String> _evaluateJsString(String source) async {
     final controller = _webViewController;
     if (controller == null) return '';
     try {
-      final result = await controller.evaluateJavascript(
-        source:
-            'window.JellybrisReader.getChapterText(${jsonEncode(href)});',
-      );
-      if (result is String) return result.trim();
-      return (result ?? '').toString().trim();
+      final result = await controller.evaluateJavascript(source: source);
+      if (result is String) return result;
+      return (result ?? '').toString();
     } catch (e) {
       logger.w('Could not extract EPUB chapter text: $e');
       return '';
     }
+  }
+
+  Future<String> _fetchChapterText(String href) async {
+    final controller = _webViewController;
+    if (controller == null) return '';
+    final key = href.trim();
+    final cached = _chapterTextCache[key];
+    if (cached != null && cached.isNotEmpty) return cached;
+
+    String text = '';
+    if (key.isEmpty) {
+      // Current rendered chapter: synchronous JS accessor, no Promise.
+      text = await _evaluateJsString(
+          'window.JellybrisReader.getCurrentChapterText();');
+    } else {
+      final id = ++_nextChapterTextRequestId;
+      final completer = Completer<String>();
+      _chapterTextRequests[id] = completer;
+      // The JS side is async, so it reports the text through the
+      // 'onChapterText' handler instead of returning a Promise (which
+      // WebView2 serializes as "{}").
+      unawaited(controller
+          .evaluateJavascript(
+            source:
+                'window.JellybrisReader.requestChapterText($id, ${jsonEncode(key)});',
+          )
+          .then<void>((_) {}, onError: (Object e) {
+        logger.w('Could not request EPUB chapter text: $e');
+      }));
+      try {
+        text = await completer.future
+            .timeout(const Duration(seconds: 15), onTimeout: () => '');
+      } catch (e) {
+        logger.w('Could not await EPUB chapter text: $e');
+        text = '';
+      }
+      _chapterTextRequests.remove(id);
+    }
+
+    text = text.trim();
+    if (_isUsableChapterText(text)) {
+      _chapterTextCache[key] = text;
+      return text;
+    }
+    if (key.isEmpty) {
+      // Last-resort fallback for the current chapter.
+      final fallback = await _evaluateJsString(
+          'window.JellybrisReader.getCurrentChapterText();');
+      if (_isUsableChapterText(fallback)) {
+        final cleaned = fallback.trim();
+        _chapterTextCache[key] = cleaned;
+        return cleaned;
+      }
+    }
+    return '';
   }
 
   List<TtsSegment> _buildTtsSegments() {
@@ -1443,6 +1530,13 @@ class _EpubReaderState extends State<EpubReader> {
                             handlerName: 'onSelectionMenu',
                             callback: (args) {
                               unawaited(_showSelectionContextMenu());
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onChapterText',
+                            callback: (args) {
+                              _handleChapterTextCallback(args);
                               return null;
                             },
                           );

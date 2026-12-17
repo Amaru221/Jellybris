@@ -44,7 +44,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('ttsStartButton')));
     await tester.pumpAndSettle();
-    expect(engine.spoken.last, 'Texto del primer capítulo.');
+    expect(engine.spoken.last, 'Texto del primer capítulo');
     expect(find.textContaining('Reproduciendo 1/1'), findsOneWidget);
 
     await tester.tap(find.byKey(const Key('ttsPlayPauseButton')));
@@ -67,7 +67,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ttsStartButton')));
     await tester.pumpAndSettle();
-    expect(engine.spoken.last, 'Texto del segundo capítulo.');
+    expect(engine.spoken.last, 'Texto del segundo capítulo');
   });
 
   testWidgets('TtsPanel shows a clear message when TTS is unavailable', (
@@ -107,7 +107,7 @@ void main() {
     ));
     expect(find.byKey(const Key('ttsMiniBar')), findsNothing);
 
-    await controller.speakText('Hola mundo.', title: 'Libro');
+    await controller.speakText('«Hola, mundo!»', title: 'Libro');
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ttsMiniBar')), findsOneWidget);
     expect(find.textContaining('Libro'), findsOneWidget);
@@ -120,7 +120,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('ttsMiniBar')), findsNothing);
 
-    await controller.speakText('Otra vez.', title: 'Libro');
+    await controller.speakText('Otra vez…', title: 'Libro');
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('ttsMiniBar')));
     expect(opened, true);

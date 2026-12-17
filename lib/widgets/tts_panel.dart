@@ -189,8 +189,14 @@ class _TtsPanelState extends State<TtsPanel> {
                   ),
                 ],
               ),
+              const SizedBox(height: 4),
+              Text(
+                'Modo audiolibro: lee frases completas sin vocalizar puntos, comas, comillas ni otros signos.',
+                style: theme.textTheme.bodySmall
+                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+              ),
               if (hasSegments) ...[
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Text('Capítulo / sección',
                     style: theme.textTheme.labelLarge),
                 const SizedBox(height: 6),
@@ -413,7 +419,8 @@ class _TtsPanelState extends State<TtsPanel> {
               const SizedBox(height: 8),
               Text(
                 'La lectura en voz alta usa la voz instalada en el dispositivo; '
-                'el texto no se envía a Internet.',
+                'el texto no se envía a Internet. Se omiten los signos de puntuación '
+                'para una experiencia tipo audiolibro.',
                 style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant),
               ),

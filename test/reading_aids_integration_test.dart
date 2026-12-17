@@ -15,9 +15,16 @@ void main() {
       expect(source, contains('showTtsPanel'));
       expect(source, contains('TtsMiniBar'));
       expect(source, contains("handlerName: 'onSelectionMenu'"));
+      expect(source, contains("handlerName: 'onChapterText'"));
+      expect(source, contains('_chapterTextRequests'));
+      expect(source, contains('requestChapterText'));
+      expect(source, isNot(contains('window.JellybrisReader.getChapterText')));
       final js = File('assets/epub_reader/reader.js').readAsStringSync();
-      expect(js, contains('function getChapterText'));
-      expect(js, contains('getChapterText: getChapterText'));
+      expect(js, contains('async function requestChapterText'));
+      expect(js, contains('function getCurrentChapterText'));
+      expect(js, contains("call('onChapterText'"));
+      expect(js, contains('requestChapterText: requestChapterText'));
+      expect(js, contains('getCurrentChapterText: getCurrentChapterText'));
     });
 
     test('PDF context menu exposes dictionary, translation, TTS and panel', () {

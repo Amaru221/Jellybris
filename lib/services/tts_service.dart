@@ -59,45 +59,362 @@ class TtsVoice {
 
 enum TtsPlaybackState { idle, speaking, paused }
 
-/// Splits long book text into speakable chunks without cutting words.
-List<String> splitTextForTts(String text, {int maxChars = 320}) {
-  final normalized = text
-      .replaceAll('\r\n', '\n')
-      .replaceAll(RegExp(r'[ \t]+'), ' ')
-      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
-      .trim();
-  if (normalized.isEmpty) return const [];
-  final limit = maxChars < 40 ? 40 : maxChars;
-  if (normalized.length <= limit) return [normalized];
+String _decodeHtmlEntities(String input) {
+  return input.replaceAllMapped(
+    RegExp(r'&(#x?[0-9a-fA-F]+|[a-zA-Z]+);'),
+    (match) {
+      final entity = match.group(1)!;
+      switch (entity.toLowerCase()) {
+        case 'nbsp':
+          return ' ';
+        case 'amp':
+          return '&';
+        case 'lt':
+          return '<';
+        case 'gt':
+          return '>';
+        case 'quot':
+          return '"';
+        case 'apos':
+          return "'";
+        default:
+          if (entity.startsWith('#x') || entity.startsWith('#X')) {
+            final code = int.tryParse(entity.substring(2), radix: 16);
+            if (code != null) return String.fromCharCode(code);
+          } else if (entity.startsWith('#')) {
+            final code = int.tryParse(entity.substring(1));
+            if (code != null) return String.fromCharCode(code);
+          }
+          return match.group(0)!;
+      }
+    },
+  );
+}
 
-  final chunks = <String>[];
-  var rest = normalized;
-  while (rest.isNotEmpty) {
-    if (rest.length <= limit) {
-      final tail = rest.trim();
-      if (tail.isNotEmpty) chunks.add(tail);
-      break;
+String _prepareSpeechText(String input, String language) {
+  var s = input.replaceAll('\r\n', '\n').replaceAll('\r', '\n');
+  s = _decodeHtmlEntities(s);
+  s = s
+      .replaceAll('\u00A0', ' ')
+      .replaceAll('\u202F', ' ')
+      .replaceAll('\u2007', ' ')
+      .replaceAll('\u2009', ' ')
+      .replaceAll('\u200A', ' ');
+  s = s.replaceAll(RegExp(r'[\u00AD\u200B-\u200D\u2060\uFEFF]'), '');
+
+  const ligatures = <String, String>{
+    '\uFB00': 'ff',
+    '\uFB01': 'fi',
+    '\uFB02': 'fl',
+    '\uFB03': 'ffi',
+    '\uFB04': 'ffl',
+    '\uFB05': 'st',
+    '\uFB06': 'st',
+  };
+  ligatures.forEach((from, to) => s = s.replaceAll(from, to));
+
+  const superscripts = <String, String>{
+    '\u2070': '0',
+    '\u00B9': '1',
+    '\u00B2': '2',
+    '\u00B3': '3',
+    '\u2074': '4',
+    '\u2075': '5',
+    '\u2076': '6',
+    '\u2077': '7',
+    '\u2078': '8',
+    '\u2079': '9',
+  };
+  superscripts.forEach((from, to) => s = s.replaceAll(from, to));
+
+  // De-hyphenate words split across lines.
+  s = s.replaceAllMapped(
+    RegExp(r'(\w)-\n(\w)'),
+    (m) => '${m.group(1)}${m.group(2)}',
+  );
+
+  // Markdown links/images: keep link text, drop URLs.
+  s = s.replaceAllMapped(
+      RegExp(r'!\[([^\]]*)\]\([^)]*\)'), (m) => m.group(1) ?? '');
+  s = s.replaceAllMapped(
+      RegExp(r'\[([^\]]+)\]\([^)]*\)'), (m) => m.group(1)!);
+
+  // URLs and e-mail addresses are not read symbol by symbol.
+  s = s.replaceAll(
+    RegExp(r'\b(?:https?://|ftp://|www\.)\S+', caseSensitive: false),
+    ' enlace ',
+  );
+  s = s.replaceAll(
+    RegExp(r'\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b'),
+    ' correo electrónico ',
+  );
+
+  // Footnote markers such as [1] or [2-4].
+  s = s.replaceAll(RegExp(r'\[\s*\d+(?:\s*[,–\-]\s*\d+)*\s*\]'), ' ');
+
+  final lang = language.toLowerCase();
+  final english = lang.startsWith('en');
+
+  if (lang.startsWith('es') || lang.startsWith('ca') || lang.startsWith('pt')) {
+    const spanishAbbreviations = <String, String>{
+      r'\bEE\.\s*UU\.': 'Estados Unidos',
+      r'\bEEUU\b': 'Estados Unidos',
+      r'\bSra\.': 'señora',
+      r'\bSrta\.': 'señorita',
+      r'\bSr\.': 'señor',
+      r'\bDra\.': 'doctora',
+      r'\bDr\.': 'doctor',
+      r'\bUds\.': 'ustedes',
+      r'\bUd\.': 'usted',
+      r'\bVds\.': 'ustedes',
+      r'\bVd\.': 'usted',
+      r'\bp\.\s*ej\.': 'por ejemplo',
+      r'\betc\.': 'etcétera',
+      r'\bn\.\s*[ºo°]': 'número',
+      r'\bnúm\.': 'número',
+      r'\bpág\.': 'página',
+      r'\bcap\.': 'capítulo',
+      r'\bvol\.': 'volumen',
+      r'\bart\.': 'artículo',
+      r'\bfig\.': 'figura',
+      r'\baprox\.': 'aproximadamente',
+      r'\bmáx\.': 'máximo',
+      r'\bmín\.': 'mínimo',
+      r'\bAvda\.': 'Avenida',
+      r'\bAv\.': 'Avenida',
+      r'\bTel\.': 'Teléfono',
+    };
+    spanishAbbreviations.forEach((pattern, replacement) {
+      s = s.replaceAll(
+          RegExp(pattern, caseSensitive: false), replacement);
+    });
+  } else if (english) {
+    const englishAbbreviations = <String, String>{
+      r'\bMr\.': 'Mister',
+      r'\bMrs\.': 'Misses',
+      r'\bMs\.': 'Miss',
+      r'\bDr\.': 'Doctor',
+      r'\bProf\.': 'Professor',
+      r'\bSt\.': 'Saint',
+      r'\bJr\.': 'Junior',
+      r'\bSr\.': 'Senior',
+      r'\be\.\s*g\.': 'for example',
+      r'\bi\.\s*e\.': 'that is',
+      r'\betc\.': 'etcetera',
+      r'\bvs\.': 'versus',
+      r'\bNo\.': 'Number',
+    };
+    englishAbbreviations.forEach((pattern, replacement) {
+      s = s.replaceAll(
+          RegExp(pattern, caseSensitive: false), replacement);
+    });
+  }
+
+  // Symbols with a clear spoken meaning.
+  s = s.replaceAll('%', english ? ' percent ' : ' por ciento ');
+  s = s.replaceAll('&', english ? ' and ' : ' y ');
+  s = s.replaceAll('+', english ? ' plus ' : ' más ');
+  s = s.replaceAll('°', english ? ' degrees ' : ' grados ');
+  s = s.replaceAll('€', ' euros ');
+  s = s.replaceAll('£', ' libras ');
+  s = s.replaceAll(r'$', english ? ' dollars ' : ' dólares ');
+  s = s.replaceAll('@', ' arroba ');
+  s = s.replaceAll('=', english ? ' equals ' : ' igual a ');
+  s = s.replaceAll('×', english ? ' times ' : ' por ');
+  s = s.replaceAll('÷', english ? ' divided by ' : ' entre ');
+  s = s.replaceAll('≈', english ? ' approximately ' : ' aproximadamente ');
+  s = s.replaceAll('±', english ? ' plus or minus ' : ' más menos ');
+  s = s.replaceAll('→', english ? ' to ' : ' hacia ');
+  s = s.replaceAll(RegExp(r'[•·●▪◦‣⁃]'), ' ');
+  // Initials such as "J. R. R." must not become separate one-letter sentences.
+  s = s.replaceAllMapped(
+    RegExp(r'\b([A-ZÁÉÍÓÚÑ])\.(?=\s*[A-ZÁÉÍÓÚÑ])'),
+    (m) => '${m.group(1)} ',
+  );
+
+  // Number separators: turn decimals into words before removing punctuation,
+  // and drop thousands separators. This keeps "3,14" as "3 coma 14" instead
+  // of "3 14".
+  if (english) {
+    s = s.replaceAllMapped(
+        RegExp(r'(?<=\d),(?=\d{3}(?!\d))'), (_) => '');
+    s = s.replaceAllMapped(
+        RegExp(r'(?<=\d)\.(?=\d)'), (_) => ' point ');
+    s = s.replaceAllMapped(
+        RegExp(r'(?<=\d),(?=\d)'), (_) => ' comma ');
+    s = s.replaceAllMapped(
+        RegExp(r'(?<=\d)-(?=\d)'), (_) => ' to ');
+  } else {
+    s = s.replaceAllMapped(
+        RegExp(r'(?<=\d)\.(?=\d{3}(?!\d))'), (_) => '');
+    s = s.replaceAllMapped(
+        RegExp(r'(?<=\d)\.(?=\d)'), (_) => ' punto ');
+    s = s.replaceAllMapped(
+        RegExp(r'(?<=\d),(?=\d)'), (_) => ' coma ');
+    s = s.replaceAllMapped(
+        RegExp(r'(?<=\d)-(?=\d)'), (_) => ' a ');
+  }
+  return s;
+}
+
+String _finishSpeechText(String input) {
+  var s = input;
+  // Apostrophes are removed without adding a space (don't -> dont).
+  s = s.replaceAll(RegExp(r"['’‘‚‛`´]"), '');
+  // Every remaining punctuation/symbol mark becomes a word separator.
+  s = s.replaceAll(
+    RegExp(
+      r'''[!"#$%&()*+,\-./:;<=>?@\[\\\]^_{|}~¡¿«»“”„‟‹›°ºª·•‣⁃…‐‑‒–—―−©®™¬¦¨§¶†‡]''',
+    ),
+    ' ',
+  );
+  s = s.replaceAll(RegExp(r'\s+'), ' ').trim();
+  return s;
+}
+
+/// Converts book text into speech-friendly text without punctuation marks,
+/// quotes, dashes or symbols that TTS engines may read aloud (e.g. "coma",
+/// "comillas", "llave que abre"). Numbers, decimals, abbreviations, URLs and
+/// common symbols are normalised to natural spoken words.
+String sanitizeTextForSpeech(String text, {String language = 'es'}) {
+  if (text.trim().isEmpty) return '';
+  return _finishSpeechText(_prepareSpeechText(text, language));
+}
+
+List<String> _splitSpeechSentences(String paragraph) {
+  final result = <String>[];
+  final buffer = StringBuffer();
+  var i = 0;
+  while (i < paragraph.length) {
+    final ch = paragraph[i];
+    buffer.write(ch);
+    if (ch == '.' || ch == '!' || ch == '?' || ch == '…') {
+      var j = i + 1;
+      while (j < paragraph.length && '.!?…'.contains(paragraph[j])) {
+        buffer.write(paragraph[j]);
+        j++;
+      }
+      while (j < paragraph.length && '”"»’\')]'.contains(paragraph[j])) {
+        buffer.write(paragraph[j]);
+        j++;
+      }
+      final boundary =
+          j >= paragraph.length || RegExp(r'\s').hasMatch(paragraph[j]);
+      if (boundary) {
+        final text = buffer.toString().trim();
+        if (text.isNotEmpty) result.add(text);
+        buffer.clear();
+      }
+      i = j;
+      continue;
     }
-    var cut = -1;
-    final window = rest.substring(0, limit + 1);
-    // Prefer paragraph/sentence/word boundaries, in that order.
-    for (final pattern in [
-      RegExp(r'\n\s*\n'),
-      RegExp(r'[.!?…](?=\s)'),
-      RegExp(r'[;:](?=\s)'),
-      RegExp(r'\s'),
-    ]) {
-      final matches = pattern.allMatches(window).toList();
-      if (matches.isNotEmpty) {
-        final match = matches.last;
-        cut = match.end;
-        break;
+    i++;
+  }
+  final rest = buffer.toString().trim();
+  if (rest.isNotEmpty) result.add(rest);
+  return result;
+}
+
+List<String> _splitSpeechClauses(String sentence) {
+  final parts = <String>[];
+  final buffer = StringBuffer();
+  for (var i = 0; i < sentence.length; i++) {
+    final ch = sentence[i];
+    buffer.write(ch);
+    if (ch == ',' || ch == ';' || ch == ':' || ch == '—' || ch == '–') {
+      final text = buffer.toString().trim();
+      if (text.isNotEmpty) parts.add(text);
+      buffer.clear();
+    }
+  }
+  final rest = buffer.toString().trim();
+  if (rest.isNotEmpty) parts.add(rest);
+  return parts.isEmpty ? [sentence] : parts;
+}
+
+/// Splits book text into audiobook-style speech chunks: paragraphs and
+/// sentences become separate utterances (giving natural pauses) and each
+/// chunk is sanitised with [sanitizeTextForSpeech].
+List<String> splitTextForTts(
+  String text, {
+  int maxChars = 240,
+  String language = 'es',
+}) {
+  final prepared = _prepareSpeechText(text, language);
+  if (prepared.trim().isEmpty) return const [];
+  final limit = maxChars < 40 ? 40 : maxChars;
+  final chunks = <String>[];
+
+  void addLongChunk(String raw) {
+    final clean = _finishSpeechText(raw);
+    if (clean.isEmpty) return;
+    if (clean.length <= limit) {
+      chunks.add(clean);
+      return;
+    }
+    final words = clean.split(' ');
+    var buffer = StringBuffer();
+    for (final word in words) {
+      if (word.length > limit) {
+        if (buffer.isNotEmpty) {
+          chunks.add(buffer.toString());
+          buffer = StringBuffer();
+        }
+        var rest = word;
+        while (rest.length > limit) {
+          chunks.add(rest.substring(0, limit));
+          rest = rest.substring(limit);
+        }
+        buffer.write(rest);
+        continue;
+      }
+      if (buffer.isEmpty) {
+        buffer.write(word);
+      } else if (buffer.length + 1 + word.length <= limit) {
+        buffer.write(' ');
+        buffer.write(word);
+      } else {
+        chunks.add(buffer.toString());
+        buffer = StringBuffer(word);
       }
     }
-    if (cut <= 0) cut = limit;
-    final chunk = rest.substring(0, cut).trim();
-    if (chunk.isNotEmpty) chunks.add(chunk);
-    rest = rest.substring(cut).trimLeft();
+    if (buffer.isNotEmpty) chunks.add(buffer.toString());
+  }
+
+  final paragraphs = prepared
+      .split(RegExp(r'\n\s*\n'))
+      .map((p) => p.replaceAll(RegExp(r'\s*\n\s*'), ' ').trim())
+      .where((p) => p.isNotEmpty);
+
+  for (final paragraph in paragraphs) {
+    final sentences = _splitSpeechSentences(paragraph);
+    for (final sentence in sentences) {
+      final cleanLength = _finishSpeechText(sentence).length;
+      if (cleanLength == 0) continue;
+      if (cleanLength <= limit) {
+        chunks.add(_finishSpeechText(sentence));
+        continue;
+      }
+      final clauses = _splitSpeechClauses(sentence);
+      var buffer = StringBuffer();
+      for (final clause in clauses) {
+        final candidate = buffer.isEmpty ? clause : '$buffer $clause';
+        if (_finishSpeechText(candidate).length <= limit) {
+          buffer = StringBuffer(candidate);
+        } else {
+          if (buffer.isNotEmpty) {
+            addLongChunk(buffer.toString());
+            buffer = StringBuffer();
+          }
+          if (_finishSpeechText(clause).length <= limit) {
+            buffer.write(clause);
+          } else {
+            addLongChunk(clause);
+          }
+        }
+      }
+      if (buffer.isNotEmpty) addLongChunk(buffer.toString());
+    }
   }
   return chunks;
 }
@@ -406,8 +723,9 @@ class TtsController extends ChangeNotifier {
       _notify();
       return;
     }
-    final parts = splitTextForTts(text);
+    final parts = splitTextForTts(text, language: language);
     if (parts.isEmpty) {
+      state = TtsPlaybackState.idle;
       error = 'No hay texto para leer en voz alta.';
       _notify();
       return;
