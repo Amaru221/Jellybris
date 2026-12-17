@@ -82,6 +82,12 @@ class _FakeReadingSyncApi extends ReadingSyncApi {
   }
 
   @override
+  Future<List<ReadingProgressDto>> getAllProgress({dynamic cancelToken}) async {
+    _check('getAllProgress');
+    return progress.values.toList();
+  }
+
+  @override
   Future<ReadingProgressDto?> getProgress(String itemId,
       {dynamic cancelToken}) async {
     _check('getProgress:$itemId');

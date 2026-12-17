@@ -114,6 +114,23 @@ class ReadingProgressDto {
   }
 }
 
+class ReadingProgressListResponse {
+  final List<ReadingProgressDto> items;
+
+  const ReadingProgressListResponse({this.items = const []});
+
+  factory ReadingProgressListResponse.fromJson(Map<String, dynamic> json) {
+    final rawItems = json['items'];
+    return ReadingProgressListResponse(
+      items: rawItems is List
+          ? rawItems
+              .map((e) => ReadingProgressDto.fromJson(_asMap(e, 'progress')))
+              .toList(growable: false)
+          : const [],
+    );
+  }
+}
+
 class ReadingProgressWriteResult {
   final ReadingProgressDto progress;
   final bool conflict;

@@ -47,6 +47,24 @@ class ReadingSyncApi {
     );
   }
 
+  /// GET /Jellybris/Progress. Returns every stored progress record for the
+  /// authenticated user so the "Continue reading" shelf can be synchronized.
+  Future<List<ReadingProgressDto>> getAllProgress({
+    CancelToken? cancelToken,
+  }) async {
+    final response = await _send(
+      () => _dio.get<dynamic>(
+        _url(readingProgressBasePath),
+        options: _options(),
+        cancelToken: cancelToken,
+      ),
+      notFoundIsPluginUnavailable: true,
+    );
+    return _parseResponse(
+      () => ReadingProgressListResponse.fromJson(_asMap(response.data)).items,
+    );
+  }
+
   /// GET /Jellybris/Progress/{itemId}. Returns null when the server answers
   /// 404 with `code=not_found` (no progress saved yet for this user/item).
   Future<ReadingProgressDto?> getProgress(

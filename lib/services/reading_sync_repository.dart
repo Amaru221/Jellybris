@@ -544,6 +544,14 @@ class ReadingSyncRepository {
     target.progress = progress.percentage.clamp(0.0, 100.0).toDouble();
     if (progress.position.isNotEmpty) {
       target.epubCfi = progress.position;
+      if (target.type == EntryType.audiobook &&
+          progress.totalPages == 0 &&
+          progress.currentPage == 0) {
+        final savedMs = int.tryParse(progress.position);
+        if (savedMs != null && savedMs > 0) {
+          target.pageNum = savedMs;
+        }
+      }
     }
     if (progress.totalPages > 0 || progress.currentPage > 0) {
       target.pageNum = progress.currentPage;

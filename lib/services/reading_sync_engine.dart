@@ -122,6 +122,27 @@ class ReadingSyncEngine {
       }
     }
 
+    // Pull every remote progress record so books started on another device
+    // appear in "Continue reading" even before they are opened here.
+    try {
+      final remoteProgress = await api.getAllProgress();
+      for (final item in remoteProgress) {
+        final resultId = canonicalItemId(item.itemId);
+        latestServerTime = _latest(latestServerTime, item.updatedAt);
+        final local = await repository.getProgressRecord(userId, resultId);
+        if (local != null && local.dirty) continue;
+        if (local != null && local.revision >= item.revision) continue;
+        final synced = await repository.markProgressSynced(
+          userId,
+          item.copyWith(itemId: resultId),
+        );
+        await repository.applyProgressToEntry(resultId, synced);
+        pulled++;
+      }
+    } on AnnotationApiException catch (error) {
+      if (!_optionalSyncUnsupported(error)) rethrow;
+    }
+
     final pendingBlobs = await repository.pendingBlobs(userId);
     for (final chunk in _chunks(pendingBlobs, 100)) {
       final entries = chunk.map(repository.blobToDto).toList();
@@ -368,7 +389,7 @@ class ReadingSyncEngine {
         }
       }
     } on AnnotationApiException catch (error) {
-      if (!_favoritesUnsupported(error)) rethrow;
+      if (!_optionalSyncUnsupported(error)) rethrow;
     }
 
     return ReadingSyncSummary(
@@ -497,7 +518,7 @@ class ReadingSyncEngine {
         if (changed) pulled++;
       }
     } on AnnotationApiException catch (error) {
-      if (!_favoritesUnsupported(error)) rethrow;
+      if (!_optionalSyncUnsupported(error)) rethrow;
     }
     return (
       pushed: pushed,
@@ -507,7 +528,7 @@ class ReadingSyncEngine {
     );
   }
 
-  bool _favoritesUnsupported(AnnotationApiException error) =>
+  bool _optionalSyncUnsupported(AnnotationApiException error) =>
       error.kind == AnnotationApiErrorKind.pluginUnavailable ||
       error.kind == AnnotationApiErrorKind.notFound ||
       error.kind == AnnotationApiErrorKind.invalidResponse ||

@@ -181,6 +181,22 @@ void main() {
     expect(await api.getProgress(_itemId), isNull);
   });
 
+  test('progress LIST returns all records for the Continue Reading shelf',
+      () async {
+    adapter.enqueue(200, <String, dynamic>{
+      'items': [
+        _progressJson(percentage: 55, revision: 2),
+        _progressJson(percentage: 10, revision: 1),
+      ],
+    });
+    final items = await api.getAllProgress();
+    expect(items, hasLength(2));
+    expect(items.first.percentage, 55);
+    expect(items.first.itemId, _itemId);
+    expect(adapter.requests.single.method, 'GET');
+    expect(adapter.requests.single.path, '/Jellybris/Progress');
+  });
+
   test('GET progress 404 without not_found code means plugin unavailable',
       () async {
     adapter.enqueue(404, 'Not Found');

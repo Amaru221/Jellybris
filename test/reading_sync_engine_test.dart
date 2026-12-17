@@ -82,6 +82,12 @@ class _FakeReadingSyncApi extends ReadingSyncApi {
   }
 
   @override
+  Future<List<ReadingProgressDto>> getAllProgress({dynamic cancelToken}) async {
+    _checkAvailable('getAllProgress');
+    return serverProgress.values.toList();
+  }
+
+  @override
   Future<ReadingProgressDto?> getProgress(String itemId,
       {dynamic cancelToken}) async {
     _checkAvailable('getProgress:$itemId');
@@ -491,6 +497,7 @@ void main() {
     expect(api.calls, [
       'putProgressBatch:2',
       'putProgressBatch:1',
+      'getAllProgress',
       'putBlobBatch:2',
       'putBlobBatch:1',
       'getFavorites',
@@ -509,7 +516,7 @@ void main() {
 
   test('empty pending sync makes no API calls', () async {
     final summary = await engine.syncPending(_user);
-    expect(api.calls, ['getFavorites']);
+    expect(api.calls, ['getAllProgress', 'getFavorites']);
     expect(summary.serverTime, now);
     expect(summary.pushedProgress, 0);
     expect(summary.pushedBlobs, 0);
@@ -559,11 +566,52 @@ void main() {
     expect(summary.pulledFavorites, 1);
     expect(api.serverFavorites[_item1]!.isFavorite, isTrue);
     expect(await repository.pendingCount(_user), 0);
-    expect(api.calls, ['putFavoriteBatch:1', 'getFavorites']);
+    expect(api.calls, ['getAllProgress', 'putFavoriteBatch:1', 'getFavorites']);
     final local1 = await isar.entrys.where().idEqualTo(_item1).findFirst();
     final local2 = await isar.entrys.where().idEqualTo(_item2).findFirst();
     expect(local1!.isFavorited, isTrue);
     expect(local2!.isFavorited, isTrue);
+  });
+
+  test(
+      'syncPending pulls progress started on another device for Continue Reading',
+      () async {
+    await isar.writeTxn(() => isar.entrys.put(Entry(
+          id: _item1,
+          title: 'Remote Book',
+          description: '',
+          imagePath: '',
+          releaseDate: '',
+          path: '',
+          url: '',
+          tags: const [],
+          rating: 0,
+          downloaded: false,
+        )));
+    api.serverProgress[_item1] = ReadingProgressDto(
+      userId: _user,
+      itemId: _item1,
+      percentage: 37,
+      position: 'remote-cfi',
+      currentPage: 4,
+      totalPages: 12,
+      lastReadAt: DateTime.utc(2026, 12, 16, 9),
+      updatedAt: DateTime.utc(2026, 12, 16, 9),
+      revision: 2,
+    );
+
+    final summary = await engine.syncPending(_user);
+
+    expect(summary.pulled, 1);
+    expect(api.calls, ['getAllProgress', 'getFavorites']);
+    final entry = await isar.entrys.where().idEqualTo(_item1).findFirst();
+    expect(entry!.progress, 37);
+    expect(entry.epubCfi, 'remote-cfi');
+    expect(entry.pageNum, 4);
+    expect(entry.downloaded, isFalse);
+    final local = await repository.getProgress(_user, _item1);
+    expect(local!.percentage, 37);
+    expect(await repository.pendingCount(_user), 0);
   });
 
   test('syncBook pushes a dirty unfavorite and applies the server state',
