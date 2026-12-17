@@ -78,6 +78,7 @@ class _EpubReaderState extends State<EpubReader> {
   InAppWebViewController? _webViewController;
   bool _useFallback = false;
   bool _loading = true;
+  bool _contentLoading = true;
   String? _error;
   String _epubBase64 = '';
   String _initialCfi = '';
@@ -224,6 +225,7 @@ class _EpubReaderState extends State<EpubReader> {
             : entry.epubCfi;
         _chapterTitle = widget.title;
         _loading = false;
+        _contentLoading = true;
       });
       unawaited(_syncAnnotationsOnOpen());
     } catch (e) {
@@ -231,6 +233,7 @@ class _EpubReaderState extends State<EpubReader> {
       setState(() {
         _error = '$e';
         _loading = false;
+        _contentLoading = false;
       });
     }
   }
@@ -318,6 +321,7 @@ class _EpubReaderState extends State<EpubReader> {
       setState(() {
         _progress = pct.clamp(0.0, 1.0);
         if (chapter.isNotEmpty) _chapterTitle = chapter;
+        _contentLoading = false;
       });
     }
     _scheduleSave();
@@ -334,8 +338,7 @@ class _EpubReaderState extends State<EpubReader> {
     final isar = Isar.getInstance();
     if (isar == null) return;
     entry.epubCfi = _pendingCfi;
-    entry.progress =
-        (_pendingProgress * 100).clamp(0.0, 100.0).toDouble();
+    entry.progress = (_pendingProgress * 100).clamp(0.0, 100.0).toDouble();
     await isar.writeTxn(() async {
       await isar.entrys.put(entry);
     });
@@ -884,7 +887,10 @@ class _EpubReaderState extends State<EpubReader> {
     final message = (data['message'] ?? 'Error desconocido').toString();
     logger.e('EPUB WebView error: $message');
     if (mounted) {
-      setState(() => _error = message);
+      setState(() {
+        _error = message;
+        _contentLoading = false;
+      });
     }
   }
 
@@ -1103,9 +1109,9 @@ class _EpubReaderState extends State<EpubReader> {
       // WebView2 serializes as "{}").
       unawaited(controller
           .evaluateJavascript(
-            source:
-                'window.JellybrisReader.requestChapterText($id, ${jsonEncode(key)});',
-          )
+        source:
+            'window.JellybrisReader.requestChapterText($id, ${jsonEncode(key)});',
+      )
           .then<void>((_) {}, onError: (Object e) {
         logger.w('Could not request EPUB chapter text: $e');
       }));
@@ -1240,7 +1246,10 @@ class _EpubReaderState extends State<EpubReader> {
             _chapterTitle.isNotEmpty ? _chapterTitle : widget.title,
             overflow: TextOverflow.ellipsis,
           ),
-          bottom: ReaderProgressBar(value: _progress, loading: _loading),
+          bottom: ReaderProgressBar(
+            value: _progress,
+            loading: _loading || _contentLoading,
+          ),
           actions: [
             IconButton(
               tooltip: 'Índice',
@@ -1466,6 +1475,7 @@ class _EpubReaderState extends State<EpubReader> {
                       setState(() {
                         _error = null;
                         _loading = true;
+                        _contentLoading = true;
                       });
                       _load();
                     },
@@ -1527,7 +1537,12 @@ class _EpubReaderState extends State<EpubReader> {
                           );
                           controller.addJavaScriptHandler(
                             handlerName: 'onReady',
-                            callback: (args) => null,
+                            callback: (args) {
+                              if (mounted && _contentLoading) {
+                                setState(() => _contentLoading = false);
+                              }
+                              return null;
+                            },
                           );
                           controller.addJavaScriptHandler(
                             handlerName: 'onToc',

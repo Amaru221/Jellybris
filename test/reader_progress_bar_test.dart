@@ -61,8 +61,7 @@ void main() {
         final size = tester.getSize(find.byType(ReaderProgressBar));
         expect(size.width, width);
         expect(size.height, 3);
-        final indicator =
-            tester.widget<LinearProgressIndicator>(bar);
+        final indicator = tester.widget<LinearProgressIndicator>(bar);
         expect(indicator.value, closeTo(0.42, 0.0001));
         expect(tester.getSize(bar).width, width);
       });
@@ -96,7 +95,8 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets('acts as an indeterminate loader while loading', (tester) async {
+    testWidgets('shows a horizontally sweeping loader while loading',
+        (tester) async {
       await tester.pumpWidget(MaterialApp(
         home: Scaffold(
           appBar: AppBar(
@@ -104,11 +104,44 @@ void main() {
           ),
         ),
       ));
-      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump();
+      expect(find.byKey(const Key('readerProgressBar')), findsOneWidget);
+      final sweep = find.byKey(const Key('readerProgressBarSweep'));
+      expect(sweep, findsOneWidget);
+      final first = tester.getTopLeft(sweep).dx;
+      await tester.pump(const Duration(milliseconds: 300));
+      final second = tester.getTopLeft(sweep).dx;
+      expect(second, greaterThan(first));
+      await tester.pump(const Duration(milliseconds: 300));
+      final third = tester.getTopLeft(sweep).dx;
+      expect(third, greaterThan(second));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('switches from sweeping loader back to determinate progress',
+        (tester) async {
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            bottom: const ReaderProgressBar(value: 0.5, loading: true),
+          ),
+        ),
+      ));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('readerProgressBarSweep')), findsOneWidget);
+
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          appBar: AppBar(
+            bottom: const ReaderProgressBar(value: 0.5, loading: false),
+          ),
+        ),
+      ));
+      await tester.pump();
+      expect(find.byKey(const Key('readerProgressBarSweep')), findsNothing);
       final indicator = tester.widget<LinearProgressIndicator>(
           find.byKey(const Key('readerProgressBar')));
-      expect(indicator.value, isNull);
-      expect(indicator.semanticsLabel, 'Cargando libro');
+      expect(indicator.value, 0.5);
       expect(tester.takeException(), isNull);
     });
   });

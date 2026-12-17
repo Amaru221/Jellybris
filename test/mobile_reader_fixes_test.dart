@@ -17,7 +17,10 @@ void main() {
       expect(readerJs, contains('attachSwipePaging(doc, contents.window)'));
       expect(readerJs, contains("doc.addEventListener('touchstart'"));
       expect(readerJs, contains("doc.addEventListener('touchend'"));
-      expect(readerJs, contains('if (dx < 0) {\n        next();\n      } else {\n        prev();\n      }'));
+      expect(
+          readerJs,
+          contains(
+              'if (dx < 0) {\n        next();\n      } else {\n        prev();\n      }'));
       expect(readerJs, contains('attachSwipePaging(document, window)'));
     });
 
@@ -42,8 +45,8 @@ void main() {
     });
 
     test('opening an EPUB does not force a synthetic 1% read progress', () {
-      final modern = File('lib/screens/readingScreens/epubReader.dart')
-          .readAsStringSync();
+      final modern =
+          File('lib/screens/readingScreens/epubReader.dart').readAsStringSync();
       final legacy = File('lib/screens/readingScreens/legacyEpubReader.dart')
           .readAsStringSync();
       expect(modern, isNot(contains('entry.progress = 1;')));
@@ -52,8 +55,8 @@ void main() {
     });
 
     test('reading progress can go backwards when returning to the start', () {
-      final modern = File('lib/screens/readingScreens/epubReader.dart')
-          .readAsStringSync();
+      final modern =
+          File('lib/screens/readingScreens/epubReader.dart').readAsStringSync();
       final legacy = File('lib/screens/readingScreens/legacyEpubReader.dart')
           .readAsStringSync();
       expect(modern, isNot(contains('math.max(entry.progress')));
@@ -79,9 +82,14 @@ void main() {
           reason: '$name must show the progress bar while loading',
         );
       }
-      final bar = File('lib/widgets/reader_progress_bar.dart').readAsStringSync();
+      final bar =
+          File('lib/widgets/reader_progress_bar.dart').readAsStringSync();
       expect(bar, contains('this.loading = false'));
-      expect(bar, contains('value: loading ? null : progress'));
+      expect(bar, contains('if (widget.loading)'));
+      expect(bar, contains('readerProgressBarSweep'));
+      final activeEpub =
+          File('lib/screens/readingScreens/epubReader.dart').readAsStringSync();
+      expect(activeEpub, contains('_contentLoading'));
     });
   });
 }
