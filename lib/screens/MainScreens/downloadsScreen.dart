@@ -1,4 +1,4 @@
-﻿// Downloaded books: read offline, inspect, or delete from disk.
+// Downloaded books: read offline, inspect, or delete from disk.
 
 import 'dart:async';
 import 'dart:io';
@@ -10,6 +10,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/deleteComic.dart';
 import 'package:jellybris/screens/infoScreen.dart';
 import 'package:jellybris/services/download_manager.dart';
+import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 
@@ -38,7 +39,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   }
 
   Future<List<Entry>> _load() async {
-    _libraryPath = await resolveLibraryDirectory();
+    _libraryPath = await SharedDownloadCache.instance.rootDirectory();
     final isar = Isar.getInstance();
     if (isar == null) return [];
     final list =
@@ -50,7 +51,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
   Future<void> _openLibraryFolder() async {
     final path = _libraryPath.isNotEmpty
         ? _libraryPath
-        : await resolveLibraryDirectory();
+        : await SharedDownloadCache.instance.rootDirectory();
     await Directory(path).create(recursive: true);
     try {
       if (Platform.isWindows) {
@@ -113,132 +114,138 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
           ),
           Expanded(
             child: FutureBuilder<List<Entry>>(
-        future: _entriesFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (snapshot.hasError) {
-            return Center(child: Text('${snapshot.error}'));
-          }
-          final entries = snapshot.data ?? [];
-          if (entries.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.download_for_offline_outlined,
-                        size: 64, color: theme.colorScheme.onSurfaceVariant),
-                    const SizedBox(height: 14),
-                    Text(
-                      loc?.noBooksFound ?? 'No books have been downloaded yet',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.titleMedium,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Open a book from your library and choose Download to read it offline.',
-                      textAlign: TextAlign.center,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1040),
-              child: ListView.separated(
-                padding: const EdgeInsets.all(22),
-                itemCount: entries.length,
-                separatorBuilder: (_, __) => const SizedBox(height: 10),
-                itemBuilder: (context, index) {
-                  final entry = entries[index];
-                  return Card(
-                    clipBehavior: Clip.antiAlias,
-                    child: InkWell(
-                      onTap: () async {
-                        await Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) => InfoScreen(entry: entry)),
-                        );
-                        if (mounted) _reload();
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: Row(
-                          children: [
-                            SizedBox(
-                              width: 58,
-                              child: RoundedImageWithShadow(
-                                imageUrl: entry.imagePath,
-                                radius: 8,
-                              ),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    entry.title,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w700),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    [
-                                      entry.type == EntryType.audiobook
-                                          ? 'Audiobook'
-                                          : 'Book',
-                                      if (entry.progress > 0)
-                                        '${entry.progress.toStringAsFixed(0)}% ${entry.type == EntryType.audiobook ? 'listened' : 'read'}',
-                                      if (entry.releaseDate.isNotEmpty &&
-                                          entry.releaseDate != 'null')
-                                        entry.releaseDate,
-                                    ].join('  ·  '),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                        color:
-                                            theme.colorScheme.onSurfaceVariant),
-                                  ),
-                                  if (entry.progress > 0) ...[
-                                    const SizedBox(height: 8),
-                                    ClipRRect(
-                                      borderRadius: BorderRadius.circular(4),
-                                      child: LinearProgressIndicator(
-                                        value: (entry.progress / 100)
-                                            .clamp(0.0, 1.0),
-                                        minHeight: 5,
-                                      ),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 12),
-                            IconButton(
-                              tooltip: loc?.delete ?? 'Delete download',
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => _delete(entry),
-                            ),
-                          ],
-                        ),
+              future: _entriesFuture,
+              builder: (context, snapshot) {
+                if (snapshot.connectionState != ConnectionState.done) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.hasError) {
+                  return Center(child: Text('${snapshot.error}'));
+                }
+                final entries = snapshot.data ?? [];
+                if (entries.isEmpty) {
+                  return Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.download_for_offline_outlined,
+                              size: 64,
+                              color: theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(height: 14),
+                          Text(
+                            loc?.noBooksFound ??
+                                'No books have been downloaded yet',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.titleMedium,
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'Open a book from your library and choose Download to read it offline.',
+                            textAlign: TextAlign.center,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant),
+                          ),
+                        ],
                       ),
                     ),
                   );
-                },
-              ),
-            ),
-          );
-        },
+                }
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1040),
+                    child: ListView.separated(
+                      padding: const EdgeInsets.all(22),
+                      itemCount: entries.length,
+                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      itemBuilder: (context, index) {
+                        final entry = entries[index];
+                        return Card(
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () async {
+                              await Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (context) =>
+                                        InfoScreen(entry: entry)),
+                              );
+                              if (mounted) _reload();
+                            },
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Row(
+                                children: [
+                                  SizedBox(
+                                    width: 58,
+                                    child: RoundedImageWithShadow(
+                                      imageUrl: entry.imagePath,
+                                      radius: 8,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 16),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          entry.title,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w700),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          [
+                                            entry.type == EntryType.audiobook
+                                                ? 'Audiobook'
+                                                : 'Book',
+                                            if (entry.progress > 0)
+                                              '${entry.progress.toStringAsFixed(0)}% ${entry.type == EntryType.audiobook ? 'listened' : 'read'}',
+                                            if (entry.releaseDate.isNotEmpty &&
+                                                entry.releaseDate != 'null')
+                                              entry.releaseDate,
+                                          ].join('  ·  '),
+                                          style: theme.textTheme.bodySmall
+                                              ?.copyWith(
+                                                  color: theme.colorScheme
+                                                      .onSurfaceVariant),
+                                        ),
+                                        if (entry.progress > 0) ...[
+                                          const SizedBox(height: 8),
+                                          ClipRRect(
+                                            borderRadius:
+                                                BorderRadius.circular(4),
+                                            child: LinearProgressIndicator(
+                                              value: (entry.progress / 100)
+                                                  .clamp(0.0, 1.0),
+                                              minHeight: 5,
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  IconButton(
+                                    tooltip: loc?.delete ?? 'Delete download',
+                                    icon: const Icon(Icons.delete_outline),
+                                    onPressed: () => _delete(entry),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],
@@ -288,9 +295,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     key: const Key('downloadQueueResumeAll'),
                     tooltip: 'Resume all',
                     icon: const Icon(Icons.play_circle_outline),
-                    onPressed: tasks.any((t) => t.state == DownloadTaskState.paused)
-                        ? () => manager.resumeAll()
-                        : null,
+                    onPressed:
+                        tasks.any((t) => t.state == DownloadTaskState.paused)
+                            ? () => manager.resumeAll()
+                            : null,
                   ),
                 ],
               ),
@@ -334,9 +342,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           Padding(
                             padding: const EdgeInsets.only(top: 4),
                             child: LinearProgressIndicator(
-                              value: task.totalBytes > 0
-                                  ? task.progress
-                                  : null,
+                              value: task.totalBytes > 0 ? task.progress : null,
                               minHeight: 4,
                             ),
                           ),

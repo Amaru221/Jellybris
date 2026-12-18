@@ -1,0 +1,383 @@
+// Shared download cache across profiles on the same device.
+//
+// Physical files live once in:
+//   <shared_root>/<serverKey>/<entryId>/
+// Each profile keeps only its own Isar reference (Entry.downloaded +
+// folderPath/filePath) and a lightweight reference in `.refs.json` so a book
+// downloaded by several profiles is never stored twice. Files are deleted only
+// when the last profile releases its reference.
+
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+import 'package:isar/isar.dart';
+import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/services/download_preparer.dart';
+import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/variables.dart';
+import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
+
+const String sharedDownloadCachePathPreference = 'sharedDownloadCachePath';
+const String _refsFileName = '.refs.json';
+
+class SharedCachedDownload {
+  final String folderPath;
+  final String filePath;
+  const SharedCachedDownload(
+      {required this.folderPath, required this.filePath});
+}
+
+class SharedDownloadCache {
+  SharedDownloadCache._();
+
+  static final SharedDownloadCache instance = SharedDownloadCache._();
+
+  /// Test override for the shared cache root.
+  static String? rootOverride;
+
+  Future<String> rootDirectory() async {
+    final override = rootOverride;
+    if (override != null && override.trim().isNotEmpty) {
+      return override;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    final configured =
+        (prefs.getString(sharedDownloadCachePathPreference) ?? '').trim();
+    String base;
+    try {
+      base = await getDefaultLibraryDirectory();
+    } catch (_) {
+      base = (prefs.getString(libraryPathPreference) ?? '').trim();
+      if (base.isEmpty) {
+        try {
+          base = (await getAppDataDirectory()).path;
+        } catch (_) {
+          base = Directory.current.path;
+        }
+      }
+    }
+    return configured.isNotEmpty
+        ? configured
+        : p.join(base, 'shared_downloads');
+  }
+
+  Future<void> setRootDirectory(String directory) async {
+    final cleaned = directory.trim();
+    if (cleaned.isEmpty) {
+      throw ArgumentError('The shared download folder cannot be empty');
+    }
+    await Directory(cleaned).create(recursive: true);
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(sharedDownloadCachePathPreference, cleaned);
+  }
+
+  String _serverKey(String raw) {
+    final cleaned = raw.trim();
+    if (cleaned.isNotEmpty) {
+      final safe = cleaned
+          .replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '_')
+          .replaceAll(RegExp(r'_+'), '_');
+      final short = safe.length > 32 ? safe.substring(0, 32) : safe;
+      if (short.isNotEmpty && short != '_') return short;
+    }
+    return 'local';
+  }
+
+  /// Server-scoped directory shared by every profile signed into the server.
+  Future<String> serverDirectory() async {
+    final prefs = await SharedPreferences.getInstance();
+    final serverId = (prefs.getString('ServerId') ?? '').trim();
+    final server = (prefs.getString('server') ?? '').trim();
+    final raw = serverId.isNotEmpty ? serverId : server;
+    String key = _serverKey(raw);
+    if (serverId.isEmpty && server.isNotEmpty) {
+      // Stable short hash avoids collisions between different host names.
+      final digest =
+          sha1.convert(utf8.encode(server)).toString().substring(0, 8);
+      key = '${key}_$digest';
+    }
+    final dir = p.join(await rootDirectory(), key);
+    await Directory(dir).create(recursive: true);
+    return dir;
+  }
+
+  Future<String> currentProfileId() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final active =
+          (prefs.getString('jellybris.profiles.active') ?? '').trim();
+      if (active.isNotEmpty) return active;
+      final userId = (prefs.getString('UserId') ?? '').trim();
+      return userId.isEmpty ? 'default' : userId;
+    } catch (_) {
+      return 'default';
+    }
+  }
+
+  Future<File> _refsFile() async =>
+      File(p.join(await rootDirectory(), _refsFileName));
+
+  Future<Map<String, List<String>>> _readRefs() async {
+    try {
+      final file = await _refsFile();
+      if (!await file.exists()) return <String, List<String>>{};
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) return <String, List<String>>{};
+      final result = <String, List<String>>{};
+      decoded.forEach((key, value) {
+        if (value is List) {
+          result[key.toString()] = value.map((e) => e.toString()).toList();
+        }
+      });
+      return result;
+    } catch (e) {
+      logger.w('Could not read shared download references: $e');
+      return <String, List<String>>{};
+    }
+  }
+
+  Future<void> _writeRefs(Map<String, List<String>> refs) async {
+    final file = await _refsFile();
+    await file.parent.create(recursive: true);
+    final tmp = File('${file.path}.tmp');
+    await tmp.writeAsString(jsonEncode(refs), flush: true);
+    try {
+      if (await file.exists()) await file.delete();
+      await tmp.rename(file.path);
+    } catch (_) {
+      await file.writeAsString(jsonEncode(refs), flush: true);
+      try {
+        if (await tmp.exists()) await tmp.delete();
+      } catch (_) {}
+    }
+  }
+
+  Future<void> addReference(String targetDir, {String? profileId}) async {
+    if (targetDir.trim().isEmpty) return;
+    final normalized = p.normalize(targetDir);
+    final pid = profileId ?? await currentProfileId();
+    final refs = await _readRefs();
+    final set = refs.putIfAbsent(normalized, () => <String>[]);
+    if (!set.contains(pid)) {
+      set.add(pid);
+      await _writeRefs(refs);
+    }
+  }
+
+  Future<bool> hasOtherReferences(String targetDir, String profileId) async {
+    final normalized = p.normalize(targetDir);
+    final refs = await _readRefs();
+    final set = refs[normalized];
+    if (set == null) return false;
+    return set.any((id) => id != profileId);
+  }
+
+  Map<String, String> _mappedPaths(Entry entry, String canonicalDir) {
+    final oldDir =
+        entry.folderPath.isNotEmpty ? p.normalize(entry.folderPath) : '';
+    final oldFile =
+        entry.filePath.isNotEmpty ? p.normalize(entry.filePath) : '';
+    String newFile = '';
+    if (oldFile.isNotEmpty) {
+      if (oldDir.isNotEmpty &&
+          (p.isWithin(oldDir, oldFile) || p.equals(oldDir, oldFile))) {
+        final rel = p.relative(oldFile, from: oldDir);
+        newFile = p.join(canonicalDir, rel);
+      } else {
+        newFile = p.join(p.dirname(canonicalDir), p.basename(oldFile));
+      }
+    }
+    return {'dir': canonicalDir, 'file': newFile};
+  }
+
+  /// Finds an already cached copy for a book (for example downloaded by another
+  /// profile) without touching the network.
+  Future<SharedCachedDownload?> findCachedDownload({
+    required String entryId,
+    required String title,
+    String remoteName = '',
+  }) async {
+    try {
+      final serverDir = await serverDirectory();
+      final targetDir = p.join(serverDir, downloadFolderName(entryId, title));
+      final directory = Directory(targetDir);
+      if (!await directory.exists()) return null;
+      final items = await directory.list().toList();
+      if (items.isEmpty) return null;
+      final safeName = remoteName.trim().isNotEmpty
+          ? sanitizeFileName(remoteName)
+          : sanitizeFileName(title);
+      final candidateFile = File(p.join(targetDir, safeName));
+      final filePath = await candidateFile.exists()
+          ? candidateFile.path
+          : p.join(p.dirname(targetDir), safeName);
+      return SharedCachedDownload(folderPath: targetDir, filePath: filePath);
+    } catch (e) {
+      logger.w('Could not inspect shared download cache: $e');
+      return null;
+    }
+  }
+
+  Future<void> _copyDirectory(Directory source, Directory destination) async {
+    await destination.create(recursive: true);
+    await for (final entity in source.list(recursive: false)) {
+      final name = p.basename(entity.path);
+      final target = p.join(destination.path, name);
+      if (entity is Directory) {
+        await _copyDirectory(entity, Directory(target));
+      } else if (entity is File) {
+        await entity.copy(target);
+      }
+    }
+  }
+
+  Future<void> _moveDirectory(Directory source, String destinationPath) async {
+    await Directory(p.dirname(destinationPath)).create(recursive: true);
+    try {
+      await source.rename(destinationPath);
+    } catch (_) {
+      final destination = Directory(destinationPath);
+      await _copyDirectory(source, destination);
+      try {
+        await source.delete(recursive: true);
+      } catch (_) {}
+    }
+  }
+
+  /// Moves legacy per-profile downloads into the shared cache and registers the
+  /// current profile reference. Safe to call repeatedly; returns updated rows.
+  Future<int> migrateProfileDownloads(Isar isar, {String? profileId}) async {
+    final entries =
+        await isar.entrys.where().filter().downloadedEqualTo(true).findAll();
+    final relevant =
+        entries.where((entry) => entry.folderPath.trim().isNotEmpty).toList();
+    if (relevant.isEmpty) return 0;
+    final prefs = await SharedPreferences.getInstance();
+    final pid = profileId ??
+        (prefs.getString('jellybris.profiles.active') ?? '').trim();
+    final effectivePid = pid.isEmpty ? 'default' : pid;
+    final serverDir = await serverDirectory();
+    final sharedRoot = p.normalize(await rootDirectory());
+    var changed = 0;
+    final updated = <Entry>[];
+
+    for (final entry in relevant) {
+      final canonicalDir =
+          p.join(serverDir, downloadFolderName(entry.id, entry.title));
+      final oldDirPath = p.normalize(entry.folderPath);
+      final paths = _mappedPaths(entry, canonicalDir);
+      final newFile = paths['file']!;
+
+      if (oldDirPath != p.normalize(canonicalDir)) {
+        final oldDir = Directory(oldDirPath);
+        final canonical = Directory(canonicalDir);
+        if (!await canonical.exists()) {
+          if (await oldDir.exists()) {
+            await _moveDirectory(oldDir, canonicalDir);
+          }
+        } else if (await oldDir.exists()) {
+          // The shared cache already has this book (e.g. another profile
+          // downloaded it first); drop the duplicate copy.
+          final oldInsideShared = p.isWithin(sharedRoot, oldDirPath) ||
+              p.equals(sharedRoot, oldDirPath);
+          if (!oldInsideShared) {
+            try {
+              await oldDir.delete(recursive: true);
+            } catch (_) {}
+          }
+        }
+        // Remove archive sibling that lived next to the old folder.
+        if (entry.filePath.isNotEmpty) {
+          final oldFile = File(entry.filePath);
+          final oldFileNormalized = p.normalize(entry.filePath);
+          if (!p.isWithin(oldDirPath, oldFileNormalized) &&
+              oldFileNormalized != p.normalize(newFile)) {
+            try {
+              if (await oldFile.exists()) await oldFile.delete();
+            } catch (_) {}
+          }
+        }
+      }
+
+      await addReference(canonicalDir, profileId: effectivePid);
+      if (entry.folderPath != canonicalDir ||
+          (newFile.isNotEmpty && entry.filePath != newFile)) {
+        entry.folderPath = canonicalDir;
+        if (newFile.isNotEmpty) entry.filePath = newFile;
+        updated.add(entry);
+        changed++;
+      }
+    }
+
+    if (updated.isNotEmpty) {
+      await isar.writeTxn(() => isar.entrys.putAll(updated));
+    }
+    return changed;
+  }
+
+  /// Releases one profile's reference. Physical files are deleted only when
+  /// no other profile still references the cached book.
+  Future<void> release(
+    String targetDir, {
+    String? profileId,
+    List<String> extraFiles = const [],
+  }) async {
+    if (targetDir.trim().isEmpty) return;
+    final normalized = p.normalize(targetDir);
+    final pid = profileId ?? await currentProfileId();
+    final root = p.normalize(await rootDirectory());
+    final insideShared =
+        p.isWithin(root, normalized) || p.equals(root, normalized);
+    final refs = await _readRefs();
+    final refs2 = refs[normalized];
+    if (refs2 != null) {
+      refs2.remove(pid);
+      if (refs2.isEmpty) {
+        refs.remove(normalized);
+      }
+      await _writeRefs(refs);
+    }
+    final hasRefs = refs[normalized] != null && refs[normalized]!.isNotEmpty;
+    if (hasRefs) {
+      return;
+    }
+    if (!insideShared && refs2 == null) {
+      // Legacy unmanaged path: keep the previous delete behavior.
+      try {
+        final folder = Directory(targetDir);
+        if (await folder.exists()) await folder.delete(recursive: true);
+      } catch (e) {
+        logger.w('Error deleting download folder: $e');
+      }
+      for (final filePath in extraFiles) {
+        if (filePath.trim().isEmpty) continue;
+        try {
+          final file = File(filePath);
+          final insideFolder = p.isWithin(normalized, p.normalize(filePath));
+          if (!insideFolder && await file.exists()) await file.delete();
+        } catch (e) {
+          logger.w('Error deleting download file: $e');
+        }
+      }
+      return;
+    }
+    try {
+      final folder = Directory(normalized);
+      if (await folder.exists()) await folder.delete(recursive: true);
+    } catch (e) {
+      logger.w('Error deleting shared download folder: $e');
+    }
+    for (final filePath in extraFiles) {
+      if (filePath.trim().isEmpty) continue;
+      try {
+        final file = File(filePath);
+        final insideFolder = p.isWithin(normalized, p.normalize(filePath));
+        if (!insideFolder && await file.exists()) await file.delete();
+      } catch (e) {
+        logger.w('Error deleting shared download file: $e');
+      }
+    }
+  }
+}

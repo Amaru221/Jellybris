@@ -47,12 +47,13 @@ class PreparedDownload {
   });
 }
 
-/// Computes a stable folder name for a book in the local library.
+/// Computes the canonical folder name for a book in the shared cache. It
+/// depends only on the stable Jellyfin item id so every profile maps the same
+/// book to the same folder regardless of per-profile title edits.
 String downloadFolderName(String entryId, String title) {
   final safeId = entryId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
-  final shortId = safeId.length > 8 ? safeId.substring(0, 8) : safeId;
-  final name = sanitizeFileName(title, fallback: 'book');
-  return '${name}_$shortId';
+  if (safeId.isNotEmpty) return safeId;
+  return sanitizeFileName(title, fallback: 'book');
 }
 
 /// Integrity verification performed when a download stream completes.

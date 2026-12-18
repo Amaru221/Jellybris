@@ -10,7 +10,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:isar/isar.dart';
 import 'package:jellybris/services/download_manager.dart';
+import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -70,6 +72,25 @@ class _DownloadScreenState extends State<DownloadScreen> {
 
   Future<void> _start() async {
     if (entry.downloaded && await _existingDownloadIsValid()) {
+      await SharedDownloadCache.instance.addReference(entry.folderPath);
+      return;
+    }
+    // The same book may already be cached by another profile on this device.
+    final cached = await SharedDownloadCache.instance.findCachedDownload(
+      entryId: entry.id,
+      title: entry.title,
+      remoteName: remoteBaseName(entry.path),
+    );
+    if (cached != null) {
+      entry.downloaded = true;
+      entry.folderPath = cached.folderPath;
+      entry.filePath = cached.filePath;
+      final isar = Isar.getInstance();
+      await isar?.writeTxn(() async {
+        await isar.entrys.put(entry);
+      });
+      await SharedDownloadCache.instance.addReference(cached.folderPath);
+      if (mounted) setState(() {});
       return;
     }
     await _manager.init();

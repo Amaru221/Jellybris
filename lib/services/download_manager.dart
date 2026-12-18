@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/services/download_preparer.dart';
+import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:path/path.dart' as p;
@@ -48,6 +49,7 @@ extension DownloadTaskStateX on DownloadTaskState {
 class DownloadTask {
   final String id;
   final String entryId;
+  final String profileId;
   final String title;
   String url;
   Map<String, String> headers;
@@ -74,6 +76,7 @@ class DownloadTask {
     required this.id,
     required this.entryId,
     required this.title,
+    this.profileId = '',
     required this.url,
     required this.headers,
     required this.libraryDir,
@@ -107,6 +110,7 @@ class DownloadTask {
   Map<String, dynamic> toJson() => {
         'id': id,
         'entryId': entryId,
+        'profileId': profileId,
         'title': title,
         'url': url,
         'headers': headers,
@@ -152,6 +156,7 @@ class DownloadTask {
     return DownloadTask(
       id: json['id']?.toString() ?? '',
       entryId: json['entryId']?.toString() ?? '',
+      profileId: json['profileId']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       url: json['url']?.toString() ?? '',
       headers: headers,
@@ -188,7 +193,9 @@ class DownloadManager extends ChangeNotifier {
     this.retryBaseDelay = const Duration(seconds: 2),
     Future<Directory> Function()? appDataResolver,
   })  : _dio = dio ?? Dio(),
-        _libraryDirResolver = libraryDirResolver ?? resolveLibraryDirectory,
+        _libraryDirResolver =
+            libraryDirResolver ?? SharedDownloadCache.instance.serverDirectory,
+        _useSharedCache = libraryDirResolver == null,
         _sleep = sleep ?? Future<void>.delayed,
         _appDataResolver = appDataResolver ?? getAppDataDirectory,
         _explicitQueueFileResolver = queueFileResolver;
@@ -196,6 +203,7 @@ class DownloadManager extends ChangeNotifier {
   static final DownloadManager instance = DownloadManager();
 
   final Dio _dio;
+  final bool _useSharedCache;
   final Future<String> Function() _libraryDirResolver;
   final Future<Directory> Function() _appDataResolver;
   final Future<String> Function()? _explicitQueueFileResolver;
@@ -256,7 +264,8 @@ class DownloadManager extends ChangeNotifier {
         if (raw is List) {
           for (final item in raw) {
             if (item is Map) {
-              final task = DownloadTask.fromJson(Map<String, dynamic>.from(item));
+              final task =
+                  DownloadTask.fromJson(Map<String, dynamic>.from(item));
               if (task.id.isEmpty || task.state.isTerminal) continue;
               // Validate that a partial file still exists if bytes were
               // counted; otherwise restart from zero.
@@ -290,7 +299,8 @@ class DownloadManager extends ChangeNotifier {
       final file = await _queueFile();
       await file.parent.create(recursive: true);
       final persistable = _tasks.values
-          .where((t) => t.state != DownloadTaskState.completed &&
+          .where((t) =>
+              t.state != DownloadTaskState.completed &&
               t.state != DownloadTaskState.cancelled)
           .map((t) => t.toJson())
           .toList();
@@ -356,18 +366,23 @@ class DownloadManager extends ChangeNotifier {
       targetDir = p.join(prefsDir, '${folderName}_$suffix');
       suffix++;
     }
-    final tempPath = p.join(prefsDir, '.$safeId.${DateTime.now().microsecondsSinceEpoch}.part');
+    final tempPath = p.join(
+        prefsDir, '.$safeId.${DateTime.now().microsecondsSinceEpoch}.part');
+    final profileId = (_useSharedCache && libraryDir == null)
+        ? await SharedDownloadCache.instance.currentProfileId()
+        : '';
     final task = DownloadTask(
       id: safeId.isNotEmpty ? safeId : entryId,
       entryId: entryId,
+      profileId: profileId,
       title: title,
       url: url ?? '',
       headers: headers,
       libraryDir: prefsDir,
       folderName: folderName,
       tempPath: tempPath,
-      fileName: sanitizeFileName(
-          name, fallback: 'book${extension.isEmpty ? '' : '.$extension'}'),
+      fileName: sanitizeFileName(name,
+          fallback: 'book${extension.isEmpty ? '' : '.$extension'}'),
       extension: extension,
       targetDir: targetDir,
       priority: priority,
@@ -465,7 +480,8 @@ class DownloadManager extends ChangeNotifier {
 
   Future<void> clearCompleted() async {
     final ids = _tasks.values
-        .where((t) => t.state == DownloadTaskState.completed ||
+        .where((t) =>
+            t.state == DownloadTaskState.completed ||
             t.state == DownloadTaskState.cancelled)
         .map((t) => t.id)
         .toList();
@@ -811,8 +827,9 @@ class DownloadManager extends ChangeNotifier {
 
   String _nameFromDisposition(String? disposition) {
     if (disposition == null) return '';
-    final star = RegExp(r"filename\*\s*=\s*UTF-8''([^;]+)", caseSensitive: false)
-        .firstMatch(disposition);
+    final star =
+        RegExp(r"filename\*\s*=\s*UTF-8''([^;]+)", caseSensitive: false)
+            .firstMatch(disposition);
     if (star != null) {
       try {
         return Uri.decodeComponent(star.group(1)!.trim());
@@ -845,6 +862,12 @@ class DownloadManager extends ChangeNotifier {
       targetDir: task.targetDir,
       entry: entry,
     );
+    if (_useSharedCache) {
+      await SharedDownloadCache.instance.addReference(
+        prepared.folderPath,
+        profileId: task.profileId.isNotEmpty ? task.profileId : null,
+      );
+    }
     if (entry != null) {
       try {
         entry.downloaded = true;

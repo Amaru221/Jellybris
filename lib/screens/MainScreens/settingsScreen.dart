@@ -26,6 +26,7 @@ import 'package:jellybris/screens/sync_diagnostics_screen.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
@@ -96,7 +97,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _load() async {
     final p = await SharedPreferences.getInstance();
     final info = await p_info.PackageInfo.fromPlatform();
-    final path = await resolveLibraryDirectory();
+    final path = await SharedDownloadCache.instance.rootDirectory();
     if (!mounted) return;
     setState(() {
       prefs = p;
@@ -149,14 +150,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
     if (selected == null || !mounted) return;
     try {
-      await setLibraryDirectory(selected);
+      await SharedDownloadCache.instance.setRootDirectory(selected);
       localPath = selected;
       if (mounted) {
         setState(() => libraryPath = selected);
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-                'Download folder updated. New downloads will be saved there.'),
+          SnackBar(
+            content: Text(_st(
+              context,
+              'Carpeta compartida actualizada. Las descargas existentes no se mueven.',
+              'Shared folder updated. Existing downloads are not moved.',
+            )),
           ),
         );
       }
@@ -202,6 +206,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
     }
   }
 
+  String _st(BuildContext context, String es, String en) =>
+      Localizations.localeOf(context).languageCode.toLowerCase() == 'es'
+          ? es
+          : en;
+
+  String _selectedCategory = 'account';
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
@@ -211,6 +222,68 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final updater = Provider.of<UpdateChangeNotifier>(context);
     final theme = Theme.of(context);
     final compact = MediaQuery.sizeOf(context).width < 520;
+
+    final categories = <({
+      String id,
+      IconData icon,
+      String label,
+      String description,
+    })>[
+      (
+        id: 'account',
+        icon: Icons.manage_accounts_rounded,
+        label: _st(context, 'Cuenta', 'Account'),
+        description: _st(
+          context,
+          'Tu sesión, perfiles del dispositivo y cambio rápido de cuenta.',
+          'Your session, device profiles and quick account switching.',
+        ),
+      ),
+      (
+        id: 'reading',
+        icon: Icons.auto_stories_rounded,
+        label: _st(context, 'Lectura', 'Reading'),
+        description: _st(
+          context,
+          'Sincronización de lectura, ajustes del lector, modo estudio y ayudas al leer.',
+          'Reading sync, reader settings, study mode and reading aids.',
+        ),
+      ),
+      (
+        id: 'annotations',
+        icon: Icons.bookmarks_rounded,
+        label: _st(context, 'Anotaciones', 'Annotations'),
+        description: _st(
+          context,
+          'Conflictos, búsqueda global, importación/exportación y diagnóstico de sincronización.',
+          'Conflicts, global search, import/export and sync diagnostics.',
+        ),
+      ),
+      (
+        id: 'appearance',
+        icon: Icons.palette_rounded,
+        label: _st(context, 'Apariencia', 'Appearance'),
+        description: _st(
+          context,
+          'Tema, idioma y dirección de lectura para cómics y PDF.',
+          'Theme, language and reading direction for comics and PDF.',
+        ),
+      ),
+      (
+        id: 'system',
+        icon: Icons.tune_rounded,
+        label: _st(context, 'Sistema', 'System'),
+        description: _st(
+          context,
+          'Carpeta compartida de descargas, privacidad, actualizaciones y acerca de Jellybris.',
+          'Shared download folder, privacy, updates and about Jellybris.',
+        ),
+      ),
+    ];
+    final current = categories.firstWhere(
+      (category) => category.id == _selectedCategory,
+      orElse: () => categories.first,
+    );
 
     return Scaffold(
       appBar: AppBar(
@@ -227,269 +300,441 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 child: ListView(
                   padding: EdgeInsets.all(compact ? 12 : 24),
                   children: [
-                    _accountCard(theme),
-                    const SizedBox(height: 12),
-                    _profilesCard(theme),
-                    const SizedBox(height: 16),
-                    _readingSyncCard(theme),
-                    const SizedBox(height: 12),
-                    _syncDiagnosticsCard(theme),
-                    const SizedBox(height: 12),
-                    _readerSettingsSyncCard(theme),
-                    const SizedBox(height: 12),
-                    _annotationConflictsCard(theme),
-                    const SizedBox(height: 12),
-                    _annotationSearchCard(theme),
-                    const SizedBox(height: 12),
-                    _annotationBackupCard(theme),
-                    const SizedBox(height: 12),
-                    _studyModeCard(theme),
-                    const SizedBox(height: 12),
-                    _readingAidsCard(theme),
-                    const SizedBox(height: 24),
-                    _sectionTitle('Appearance', theme),
-                    Card(
-                      child: Column(
-                        children: [
-                          _settingsDropdownTile(
-                            leading: Icons.color_lens_outlined,
-                            title: loc?.theme ?? 'Theme',
-                            trailing: DropdownButton<String>(
-                              value: themeNotifier.themeName,
-                              isDense: true,
-                              underline: const SizedBox.shrink(),
-                              items: [
-                                DropdownMenuItem(
-                                    value: 'system',
-                                    child: Text(loc?.systemTheme ?? 'System')),
-                                DropdownMenuItem(
-                                    value: 'light',
-                                    child: Text(loc?.lightTheme ?? 'Light')),
-                                DropdownMenuItem(
-                                    value: 'dark',
-                                    child: Text(loc?.darkTheme ?? 'Dark')),
-                                DropdownMenuItem(
-                                    value: 'amoled',
-                                    child: Text(loc?.amoledTheme ?? 'Amoled')),
-                              ],
-                              onChanged: (value) {
-                                if (value != null)
-                                  themeNotifier.setTheme = value;
-                              },
-                            ),
-                          ),
-                          const Divider(height: 1),
-                          _settingsDropdownTile(
-                            leading: Icons.language,
-                            title: loc?.language ?? 'Language',
-                            trailing: DropdownButton<String>(
-                              value: _localeValue(localeNotifier),
-                              isDense: true,
-                              underline: const SizedBox.shrink(),
-                              menuMaxHeight: 420,
-                              items: _languageItems(loc),
-                              onChanged: (value) {
-                                if (value != null)
-                                  localeNotifier.setLocale = value;
-                              },
-                            ),
-                          ),
-                          const Divider(height: 1),
-                          _settingsDropdownTile(
-                            leading: Icons.format_textdirection_l_to_r,
-                            title: loc?.readingDirection ?? 'Reading direction',
-                            subtitle: 'Used by comic (CBZ/CBR) and PDF readers',
-                            trailing: DropdownButton<String>(
-                              value: (prefs!.getString('readingDirection') ??
-                                      'LTR')
-                                  .toUpperCase(),
-                              isDense: true,
-                              underline: const SizedBox.shrink(),
-                              items: [
-                                DropdownMenuItem(
-                                    value: 'LTR',
-                                    child: Text(loc?.ltr ?? 'Left to right')),
-                                DropdownMenuItem(
-                                    value: 'RTL',
-                                    child: Text(loc?.rtl ?? 'Right to left')),
-                                DropdownMenuItem(
-                                    value: 'VERTICAL',
-                                    child: Text(loc?.vertical ?? 'Vertical')),
-                              ],
-                              onChanged: (value) {
-                                if (value == null) return;
-                                prefs!.setString('readingDirection', value);
-                                setState(() {});
-                                unawaited(ReaderSettingsController.instance
-                                    .markLocalSettingsChanged(prefs));
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _sectionTitle('Library', theme),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Icon(Icons.folder_outlined,
-                                    color: theme.colorScheme.onSurfaceVariant),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      const Text(
-                                        'Download folder',
-                                        style: TextStyle(
-                                            fontWeight: FontWeight.w600),
-                                      ),
-                                      const SizedBox(height: 2),
-                                      SelectableText(
-                                        libraryPath,
-                                        style:
-                                            theme.textTheme.bodySmall?.copyWith(
-                                          color: theme
-                                              .colorScheme.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                OutlinedButton.icon(
-                                  onPressed: _pickLibraryFolder,
-                                  icon: const Icon(
-                                      Icons.drive_folder_upload_outlined,
-                                      size: 18),
-                                  label: const Text('Change folder'),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 10),
-                            Text(
-                              'Downloaded books, comics and audiobooks are stored here. Changing the folder does not move existing downloads.',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _sectionTitle('Privacy', theme),
-                    Card(
-                      child: _settingsDropdownTile(
-                        leading: Icons.bug_report_outlined,
-                        title: loc?.useSentry ?? 'Send anonymous crash reports',
-                        subtitle: 'Takes effect after restarting Jellybris',
-                        trailing: DropdownButton<String>(
-                          value: (prefs!.getBool('useSentry') ?? false)
-                              ? 'true'
-                              : 'false',
-                          isDense: true,
-                          underline: const SizedBox.shrink(),
-                          items: [
-                            DropdownMenuItem(
-                                value: 'false', child: Text(loc?.no ?? 'No')),
-                            DropdownMenuItem(
-                                value: 'true', child: Text(loc?.yes ?? 'Yes')),
-                          ],
-                          onChanged: (value) {
-                            prefs!.setBool('useSentry', value == 'true');
-                            setState(() {});
-                          },
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    _sectionTitle('Updates', theme),
-                    _updateCard(updater, theme),
-                    const SizedBox(height: 24),
-                    _sectionTitle('About', theme),
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(18),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Image.asset('assets/images/logo_512.png',
-                                    width: 44, height: 44),
-                                const SizedBox(width: 12),
-                                Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    const Text(
-                                      'Jellybris',
-                                      style: TextStyle(
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.bold),
-                                    ),
-                                    Text(
-                                      '${loc?.version ?? 'Version: '}$version',
-                                      style: theme.textTheme.bodySmall
-                                          ?.copyWith(
-                                              color: theme.colorScheme
-                                                  .onSurfaceVariant),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              'Jellybris is a native Windows adaptation of JellyBook, the open-source book and comic reader for Jellyfin. Created by Amaru221. MIT License.',
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant),
-                            ),
-                            const SizedBox(height: 10),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                TextButton.icon(
-                                  onPressed: () => _launch(
-                                      'https://github.com/JellyBookOrg/JellyBook'),
-                                  icon: const Icon(Icons.open_in_new, size: 16),
-                                  label: const Text('Original JellyBook (MIT)'),
-                                ),
-                                TextButton.icon(
-                                  onPressed: () => showLicensePage(
-                                    context: context,
-                                    applicationName: 'Jellybris',
-                                    applicationVersion: version,
-                                    applicationIcon: Image.asset(
-                                      'assets/images/logo_512.png',
-                                      width: 64,
-                                      height: 64,
-                                    ),
-                                    applicationLegalese:
-                                        'MIT License. Jellybris by Amaru221. Based on JellyBook (MIT).',
-                                  ),
-                                  icon: const Icon(Icons.description_outlined,
-                                      size: 16),
-                                  label: Text(loc?.licenses ?? 'Licenses'),
-                                ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
+                    _buildCategorySelector(theme, categories),
+                    const SizedBox(height: 18),
+                    _buildCategoryHeader(theme, current.icon, current.label,
+                        current.description),
+                    const SizedBox(height: 14),
+                    ..._buildCategoryContent(
+                      context,
+                      theme,
+                      loc,
+                      themeNotifier,
+                      localeNotifier,
+                      updater,
                     ),
                     const SizedBox(height: 24),
                   ],
                 ),
               ),
             ),
+    );
+  }
+
+  Widget _buildCategorySelector(
+    ThemeData theme,
+    List<({String id, IconData icon, String label, String description})>
+        categories,
+  ) {
+    final isDark = theme.brightness == Brightness.dark;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          for (final category in categories) ...[
+            _buildCategoryChip(theme, isDark, category),
+            const SizedBox(width: 8),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCategoryChip(
+    ThemeData theme,
+    bool isDark,
+    ({String id, IconData icon, String label, String description}) category,
+  ) {
+    final selected = category.id == _selectedCategory;
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        key: ValueKey('settingsCategory-${category.id}'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => _selectedCategory = category.id),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected
+                ? theme.colorScheme.primary
+                : (isDark
+                    ? Colors.white.withOpacity(0.06)
+                    : Colors.black.withOpacity(0.045)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected
+                  ? theme.colorScheme.primary
+                  : (isDark
+                      ? Colors.white.withOpacity(0.08)
+                      : Colors.black.withOpacity(0.06)),
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                category.icon,
+                size: 17,
+                color: selected
+                    ? theme.colorScheme.onPrimary
+                    : theme.colorScheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 7),
+              Text(
+                category.label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: selected
+                      ? theme.colorScheme.onPrimary
+                      : theme.colorScheme.onSurface,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCategoryHeader(
+    ThemeData theme,
+    IconData icon,
+    String title,
+    String description,
+  ) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 42,
+          height: 42,
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withOpacity(0.14),
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(icon, color: theme.colorScheme.primary, size: 22),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.titleLarge
+                    ?.copyWith(fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                description,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                  height: 1.3,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  List<Widget> _buildCategoryContent(
+    BuildContext context,
+    ThemeData theme,
+    AppLocalizations? loc,
+    ThemeChangeNotifier themeNotifier,
+    LocaleChangeNotifier localeNotifier,
+    UpdateChangeNotifier updater,
+  ) {
+    switch (_selectedCategory) {
+      case 'account':
+        return [
+          _accountCard(theme),
+          const SizedBox(height: 12),
+          _profilesCard(theme),
+        ];
+      case 'reading':
+        return [
+          _readingSyncCard(theme),
+          const SizedBox(height: 12),
+          _readerSettingsSyncCard(theme),
+          const SizedBox(height: 12),
+          _studyModeCard(theme),
+          const SizedBox(height: 12),
+          _readingAidsCard(theme),
+        ];
+      case 'annotations':
+        return [
+          _annotationConflictsCard(theme),
+          const SizedBox(height: 12),
+          _annotationSearchCard(theme),
+          const SizedBox(height: 12),
+          _annotationBackupCard(theme),
+          const SizedBox(height: 12),
+          _syncDiagnosticsCard(theme),
+        ];
+      case 'appearance':
+        return [
+          _buildAppearanceCard(theme, loc, themeNotifier, localeNotifier),
+        ];
+      case 'system':
+      default:
+        return [
+          _buildDownloadFolderCard(theme),
+          const SizedBox(height: 24),
+          _sectionTitle(_st(context, 'Privacidad', 'Privacy'), theme),
+          Card(
+            child: _settingsDropdownTile(
+              leading: Icons.bug_report_outlined,
+              title: loc?.useSentry ?? 'Send anonymous crash reports',
+              subtitle: _st(context, 'Se aplica al reiniciar Jellybris',
+                  'Takes effect after restarting Jellybris'),
+              trailing: DropdownButton<String>(
+                value:
+                    (prefs!.getBool('useSentry') ?? false) ? 'true' : 'false',
+                isDense: true,
+                isExpanded: MediaQuery.sizeOf(context).width < 520,
+                underline: const SizedBox.shrink(),
+                items: [
+                  DropdownMenuItem(
+                      value: 'false', child: Text(loc?.no ?? 'No')),
+                  DropdownMenuItem(
+                      value: 'true', child: Text(loc?.yes ?? 'Yes')),
+                ],
+                onChanged: (value) {
+                  prefs!.setBool('useSentry', value == 'true');
+                  setState(() {});
+                },
+              ),
+            ),
+          ),
+          const SizedBox(height: 24),
+          _sectionTitle(_st(context, 'Actualizaciones', 'Updates'), theme),
+          _updateCard(updater, theme),
+          const SizedBox(height: 24),
+          _sectionTitle(_st(context, 'Acerca de', 'About'), theme),
+          _buildAboutCard(theme, loc),
+        ];
+    }
+  }
+
+  Widget _buildAppearanceCard(
+    ThemeData theme,
+    AppLocalizations? loc,
+    ThemeChangeNotifier themeNotifier,
+    LocaleChangeNotifier localeNotifier,
+  ) {
+    return Card(
+      child: Column(
+        children: [
+          _settingsDropdownTile(
+            leading: Icons.color_lens_outlined,
+            title: loc?.theme ?? 'Theme',
+            subtitle: _st(context, 'Tema claro, oscuro, AMOLED o del sistema',
+                'Light, dark, AMOLED or system theme'),
+            trailing: DropdownButton<String>(
+              value: themeNotifier.themeName,
+              isDense: true,
+              isExpanded: MediaQuery.sizeOf(context).width < 520,
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(
+                    value: 'system', child: Text(loc?.systemTheme ?? 'System')),
+                DropdownMenuItem(
+                    value: 'light', child: Text(loc?.lightTheme ?? 'Light')),
+                DropdownMenuItem(
+                    value: 'dark', child: Text(loc?.darkTheme ?? 'Dark')),
+                DropdownMenuItem(
+                    value: 'amoled', child: Text(loc?.amoledTheme ?? 'Amoled')),
+              ],
+              onChanged: (value) {
+                if (value != null) themeNotifier.setTheme = value;
+              },
+            ),
+          ),
+          const Divider(height: 1),
+          _settingsDropdownTile(
+            leading: Icons.language,
+            title: loc?.language ?? 'Language',
+            subtitle:
+                _st(context, 'Idioma de la interfaz', 'Interface language'),
+            trailing: DropdownButton<String>(
+              value: _localeValue(localeNotifier),
+              isDense: true,
+              isExpanded: MediaQuery.sizeOf(context).width < 520,
+              underline: const SizedBox.shrink(),
+              menuMaxHeight: 420,
+              items: _languageItems(loc),
+              onChanged: (value) {
+                if (value != null) localeNotifier.setLocale = value;
+              },
+            ),
+          ),
+          const Divider(height: 1),
+          _settingsDropdownTile(
+            leading: Icons.format_textdirection_l_to_r,
+            title: loc?.readingDirection ?? 'Reading direction',
+            subtitle: _st(context, 'Para lectores de cómics (CBZ/CBR) y PDF',
+                'Used by comic (CBZ/CBR) and PDF readers'),
+            trailing: DropdownButton<String>(
+              value:
+                  (prefs!.getString('readingDirection') ?? 'LTR').toUpperCase(),
+              isDense: true,
+              isExpanded: MediaQuery.sizeOf(context).width < 520,
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(
+                    value: 'LTR', child: Text(loc?.ltr ?? 'Left to right')),
+                DropdownMenuItem(
+                    value: 'RTL', child: Text(loc?.rtl ?? 'Right to left')),
+                DropdownMenuItem(
+                    value: 'VERTICAL',
+                    child: Text(loc?.vertical ?? 'Vertical')),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                prefs!.setString('readingDirection', value);
+                setState(() {});
+                unawaited(ReaderSettingsController.instance
+                    .markLocalSettingsChanged(prefs));
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDownloadFolderCard(ThemeData theme) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.folder_shared_outlined,
+                    color: theme.colorScheme.primary),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _st(context, 'Carpeta compartida de descargas',
+                            'Shared download folder'),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      SelectableText(
+                        libraryPath,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                OutlinedButton.icon(
+                  onPressed: _pickLibraryFolder,
+                  icon:
+                      const Icon(Icons.drive_folder_upload_outlined, size: 18),
+                  label: Text(_st(context, 'Cambiar', 'Change')),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _st(
+                context,
+                'Los libros descargados se guardan una sola vez y se comparten entre perfiles del dispositivo; cada perfil mantiene su propio progreso, anotaciones y estado de descarga.',
+                'Downloaded books are stored once and shared between profiles on this device; each profile keeps its own progress, annotations and download state.',
+              ),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+                height: 1.35,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildAboutCard(ThemeData theme, AppLocalizations? loc) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Image.asset('assets/images/logo_512.png',
+                    width: 44, height: 44),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Jellybris',
+                      style:
+                          TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+                    ),
+                    Text(
+                      '${loc?.version ?? 'Version: '}$version',
+                      style: theme.textTheme.bodySmall
+                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Jellybris is a native Windows adaptation of JellyBook, the open-source book and comic reader for Jellyfin. Created by Amaru221. MIT License.',
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                TextButton.icon(
+                  onPressed: () =>
+                      _launch('https://github.com/JellyBookOrg/JellyBook'),
+                  icon: const Icon(Icons.open_in_new, size: 16),
+                  label: const Text('Original JellyBook (MIT)'),
+                ),
+                TextButton.icon(
+                  onPressed: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Jellybris',
+                    applicationVersion: version,
+                    applicationIcon: Image.asset(
+                      'assets/images/logo_512.png',
+                      width: 64,
+                      height: 64,
+                    ),
+                    applicationLegalese:
+                        'MIT License. Jellybris by Amaru221. Based on JellyBook (MIT).',
+                  ),
+                  icon: const Icon(Icons.description_outlined, size: 16),
+                  label: Text(loc?.licenses ?? 'Licenses'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -749,7 +994,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.only(left: 34),
-            child: Align(alignment: Alignment.centerLeft, child: trailing),
+            child: SizedBox(
+                width: double.infinity,
+                child: Align(alignment: Alignment.centerLeft, child: trailing)),
           ),
         ],
       ),

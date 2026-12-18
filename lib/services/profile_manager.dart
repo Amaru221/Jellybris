@@ -22,6 +22,7 @@ import 'package:jellybris/models/login.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/study_card.dart';
 import 'package:jellybris/services/secure_storage_service.dart';
+import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:path/path.dart' as p;
@@ -158,8 +159,7 @@ String profileDatabaseDirectory(String baseDataDir, String profileId) =>
 String? profileLibraryRootOverride;
 
 Future<String> profileDefaultLibraryPath(String profileId) async {
-  final base =
-      profileLibraryRootOverride ?? await getDefaultLibraryDirectory();
+  final base = profileLibraryRootOverride ?? await getDefaultLibraryDirectory();
   return p.join(base, 'profiles', profileId);
 }
 
@@ -436,7 +436,16 @@ class ProfileManager {
         await existing.close();
       } catch (_) {}
     }
-    return Isar.open(profileSchemas, directory: dir.path);
+    final isar = await Isar.open(profileSchemas, directory: dir.path);
+    try {
+      await SharedDownloadCache.instance.migrateProfileDownloads(
+        isar,
+        profileId: id,
+      );
+    } catch (e) {
+      logger.w('Could not migrate profile downloads to shared cache: $e');
+    }
+    return isar;
   }
 
   /// Called after a successful Jellyfin login. Creates or activates the

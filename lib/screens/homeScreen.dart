@@ -97,68 +97,78 @@ class _HomeScreenState extends State<HomeScreen> {
       // corners), hiding the last rows of Library and Settings on phones.
       extendBody: false,
       body: _screens[_selectedIndex],
-      bottomNavigationBar: Container(
-        key: const Key('mobileBottomNavigationBar'),
-        height: 70,
-        decoration: BoxDecoration(
-          color: Theme.of(context).primaryColor,
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(20),
-            topRight: Radius.circular(20),
-          ),
-        ),
+      bottomNavigationBar: SafeArea(
+        top: false,
         child: Padding(
-          padding: EdgeInsets.only(
-            left: compactNav ? 10.0 : 15.0,
-            right: compactNav ? 10.0 : 15.0,
-            top: 8,
-            bottom: 15,
-          ),
-          child: GNav(
-            rippleColor: Theme.of(context).colorScheme.secondary,
-            hoverColor: Theme.of(context).colorScheme.secondary,
-            activeColor: Colors.white,
-            tabBorderRadius: 15,
-            tabBackgroundGradient: LinearGradient(
-              colors: [
-                const Color(0xFFAA5CC3).withOpacity(0.75),
-                const Color(0xFF00A4DC).withOpacity(0.75),
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+          child: Container(
+            key: const Key('mobileBottomNavigationBar'),
+            height: 68,
+            decoration: BoxDecoration(
+              color: Theme.of(context).primaryColor,
+              borderRadius: BorderRadius.circular(22),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.28),
+                  blurRadius: 18,
+                  offset: const Offset(0, 6),
+                ),
               ],
             ),
-            tabActiveBorder: Theme.of(context).brightness == Brightness.dark
-                ? Border.all(color: Colors.transparent, width: 0)
-                : Border.all(color: Colors.white, width: 1),
-            haptic: true,
-            textSize: compactNav ? 11 : null,
-            iconSize: compactNav ? 20 : 24,
-            gap: compactNav ? 2 : 7,
-            padding: EdgeInsets.symmetric(
-              horizontal: compactNav ? 3 : 24,
-              vertical: 7,
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: compactNav ? 2.0 : 12.0,
+              ),
+              child: GNav(
+                rippleColor: Theme.of(context).colorScheme.secondary,
+                hoverColor: Theme.of(context).colorScheme.secondary,
+                activeColor: Colors.white,
+                tabBorderRadius: 16,
+                tabBackgroundGradient: LinearGradient(
+                  colors: [
+                    const Color(0xFFAA5CC3).withOpacity(0.75),
+                    const Color(0xFF00A4DC).withOpacity(0.75),
+                  ],
+                ),
+                tabActiveBorder: Theme.of(context).brightness == Brightness.dark
+                    ? Border.all(color: Colors.transparent, width: 0)
+                    : Border.all(color: Colors.white, width: 1),
+                mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                tabMargin: const EdgeInsets.symmetric(horizontal: 2),
+                haptic: true,
+                textSize: compactNav ? 11 : null,
+                iconSize: compactNav ? 21 : 24,
+                gap: compactNav ? 2 : 8,
+                padding: EdgeInsets.symmetric(
+                  horizontal: compactNav ? 2 : 20,
+                  vertical: 8,
+                ),
+                duration: const Duration(milliseconds: 600),
+                tabBackgroundColor: Theme.of(context).primaryColor,
+                color: Colors.white,
+                tabs: [
+                  GButton(
+                    icon: Icons.home,
+                    text: AppLocalizations.of(context)?.home ?? 'Home',
+                  ),
+                  GButton(
+                    icon: Icons.download,
+                    text:
+                        AppLocalizations.of(context)?.downloads ?? 'Downloads',
+                  ),
+                  GButton(
+                    icon: Icons.book,
+                    text: AppLocalizations.of(context)?.reading ?? 'Reading',
+                  ),
+                  GButton(
+                    icon: Icons.settings,
+                    text: AppLocalizations.of(context)?.settings ?? 'Settings',
+                  ),
+                ],
+                selectedIndex: _selectedIndex,
+                onTabChange: _navigateTo,
+              ),
             ),
-            duration: const Duration(milliseconds: 600),
-            tabBackgroundColor: Theme.of(context).primaryColor,
-            color: Colors.white,
-            tabs: [
-              GButton(
-                icon: Icons.home,
-                text: AppLocalizations.of(context)?.home ?? 'Home',
-              ),
-              GButton(
-                icon: Icons.download,
-                text: AppLocalizations.of(context)?.downloads ?? 'Downloads',
-              ),
-              GButton(
-                icon: Icons.book,
-                text: AppLocalizations.of(context)?.reading ?? 'Reading',
-              ),
-              GButton(
-                icon: Icons.settings,
-                text: AppLocalizations.of(context)?.settings ?? 'Settings',
-              ),
-            ],
-            selectedIndex: _selectedIndex,
-            onTabChange: _navigateTo,
           ),
         ),
       ),

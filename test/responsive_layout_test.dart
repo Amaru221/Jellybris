@@ -232,13 +232,43 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.settings).last);
       await _pumpFrames(tester, 4);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 150)),
+      );
+      await _pumpFrames(tester, 6);
       expect(tester.takeException(), isNull);
 
-      final navTop = tester
-          .getTopLeft(find.byKey(const Key('mobileBottomNavigationBar')))
-          .dy;
+      final navRect =
+          tester.getRect(find.byKey(const Key('mobileBottomNavigationBar')));
       final settingsBottom = tester.getRect(find.byType(SettingsScreen)).bottom;
-      expect(settingsBottom, lessThanOrEqualTo(navTop));
+      expect(settingsBottom, lessThanOrEqualTo(navRect.top));
+      // Floating nav keeps Home/Settings away from the screen edges.
+      expect(navRect.left, greaterThanOrEqualTo(12));
+      expect(navRect.right, lessThanOrEqualTo(360 - 12));
+      expect(
+          tester.getCenter(find.byIcon(Icons.home).last).dx, greaterThan(32));
+      expect(tester.getCenter(find.byIcon(Icons.settings).last).dx,
+          lessThan(360 - 32));
+
+      // Settings categories keep the screen focused on one kind of task.
+      expect(find.byKey(const Key('settingsCategory-account')), findsOneWidget);
+      expect(find.byKey(const Key('profilesEntry')), findsOneWidget);
+      expect(find.byKey(const Key('studyModeEntry')), findsNothing);
+      await tester
+          .ensureVisible(find.byKey(const Key('settingsCategory-reading')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('settingsCategory-reading')));
+      await _pumpFrames(tester, 3);
+      expect(tester.takeException(), isNull);
+      expect(find.byKey(const Key('studyModeEntry')), findsOneWidget);
+      expect(find.byKey(const Key('profilesEntry')), findsNothing);
+      await tester
+          .ensureVisible(find.byKey(const Key('settingsCategory-appearance')));
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('settingsCategory-appearance')));
+      await _pumpFrames(tester, 3);
+      expect(tester.takeException(), isNull);
+      expect(find.byType(DropdownButton<String>), findsWidgets);
     });
 
     for (final width in [1280.0, 1920.0]) {

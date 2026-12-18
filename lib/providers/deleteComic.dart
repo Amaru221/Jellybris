@@ -6,8 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/variables.dart';
-import 'package:path/path.dart' as p;
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -47,30 +47,16 @@ Future<void> confirmedDelete(String id) async {
   final bool useSentry = prefs.getBool('useSentry') ?? false;
 
   if (entry.downloaded) {
-    // Delete the extracted folder.
+    // Release this profile's reference. Shared files are kept if another
+    // profile on the same device still has the book downloaded.
     try {
-      final folder = Directory(entry.folderPath);
-      if (entry.folderPath.isNotEmpty && await folder.exists()) {
-        await folder.delete(recursive: true);
-      }
+      await SharedDownloadCache.instance.release(
+        entry.folderPath,
+        extraFiles: [entry.filePath],
+      );
     } catch (e, s) {
       if (useSentry) await Sentry.captureException(e, stackTrace: s);
-      logger.e('Error deleting directory: $e');
-    }
-    // For PDF/EPUB/audio the file lives inside folderPath, but for archives
-    // the original download path may sit next to it. Clean it up as well.
-    try {
-      if (entry.filePath.isNotEmpty) {
-        final file = File(entry.filePath);
-        final insideFolder = entry.folderPath.isNotEmpty &&
-            p.isWithin(p.normalize(entry.folderPath), p.normalize(entry.filePath));
-        if (!insideFolder && await file.exists()) {
-          await file.delete();
-        }
-      }
-    } catch (e, s) {
-      if (useSentry) await Sentry.captureException(e, stackTrace: s);
-      logger.e('Error deleting file: $e');
+      logger.e('Error releasing download: $e');
     }
 
     entry.downloaded = false;

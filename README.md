@@ -34,7 +34,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 - Favorites filter in the library with local-first synchronization through the Jellybris plugin.
 - Synchronized **Continue Reading** shelf across devices: shows books started elsewhere with their progress and offers **Download** until available, then **Continue**/**Listen**.
 - **Study mode (flashcards)**: build decks from highlights/notes, review with SM-2 spaced repetition, local statistics and JSON export/import.
-- **Multi-user profiles**: switch saved Jellyfin accounts without signing out, with isolated library, downloads, progress, annotations, study data, credentials and settings.
+- **Multi-user profiles**: switch saved Jellyfin accounts without signing out, with isolated library metadata, progress, annotations, study data, credentials and settings. Downloaded files use a shared per-device cache (`shared_downloads`) with per-profile references so the same book is never stored twice.
 - Fuzzy search within the library.
 - Book details page: cover, Markdown synopsis, tags, rating, credits, favorites, mark as read, and metadata editing.
 - **Resumable download queue** with priority, concurrency limit, pause/resume/cancel from the download screen and **Downloads**, automatic retries with exponential backoff, `Range`/`If-Range` resume, integrity verification (size, archive signature, SHA-256), cleanup of temporary files, and persistence to resume after restarting the app.
