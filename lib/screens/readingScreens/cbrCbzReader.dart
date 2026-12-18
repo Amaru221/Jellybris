@@ -25,11 +25,13 @@ import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/annotation_rect_utils.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/utils/page_transition.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
+import 'package:jellybris/widgets/page_turn_transition.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:path/path.dart' as p;
@@ -93,6 +95,11 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   Offset? _areaDragCurrent;
   bool _dialogOpen = false;
   int _lastAnnotationSyncGeneration = 0;
+  final PageTurnHostController _pageTurnHostController =
+      PageTurnHostController();
+  PageTransitionMode _pageTransitionMode = PageTransitionMode.pageTurn;
+  bool _pageTurnActive = false;
+  int? _pendingTransitionTarget;
 
   bool get _isVertical => _direction == 'vertical';
   bool get _isRtl => _direction == 'rtl';
@@ -115,6 +122,12 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   void dispose() {
     AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
     unawaited(ReadingSessionTracker.instance.endSession());
+    final pendingTarget = _pendingTransitionTarget;
+    if (pendingTarget != null) {
+      unawaited(_saveProgress(pendingTarget));
+    }
+    _pageTurnActive = false;
+    _pendingTransitionTarget = null;
     _pageController?.dispose();
     _transformController.dispose();
     super.dispose();
@@ -159,9 +172,12 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     final prefs = await SharedPreferences.getInstance();
     final readerSettings = await ReaderSettingsController.instance
         .resolveSettingsForBook(prefs, comicId);
+    final mode = parsePageTransitionMode(
+        prefs.getString(pageTransitionPreference));
     if (!mounted) return;
     setState(() {
       _direction = readerSettings.readingDirection.toLowerCase();
+      _pageTransitionMode = mode;
     });
   }
 
@@ -286,7 +302,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     ));
   }
 
-  void _onPageChanged(int index) {
+  void _applyPageViewState(int index) {
+    if (!mounted) return;
     setState(() {
       _currentIndex = index;
       _scale = 1;
@@ -294,23 +311,101 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       _areaDragStart = null;
       _areaDragCurrent = null;
     });
+  }
+
+  void _commitPageChange(int index) {
     _saveProgress(index);
     _precacheAround(index);
     unawaited(_ensurePageSize(index));
   }
 
+  void _onPageChanged(int index) {
+    if (_pageTurnActive) return;
+    _applyPageViewState(index);
+    _commitPageChange(index);
+  }
+
+  Future<void> _preparePageForTransition(int target) async {
+    if (target < 0 || target >= _pages.length || !mounted) return;
+    unawaited(_ensurePageSize(target));
+    try {
+      await precacheImage(FileImage(File(_pages[target])), context)
+          .timeout(const Duration(milliseconds: 260));
+    } catch (_) {}
+  }
+
   Future<void> _goTo(int index, {bool animate = true}) async {
     if (_isVertical || _pageController == null || _pages.isEmpty) return;
+    if (_pageTurnActive || _pageTurnHostController.isAnimating) return;
     final target = index.clamp(0, _pages.length - 1);
     if (target == _currentIndex) return;
-    if (animate && (target - _currentIndex).abs() <= 3) {
-      await _pageController!.animateToPage(
-        target,
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-      );
-    } else {
+
+    final distance = (target - _currentIndex).abs();
+    final mode = _pageTransitionMode;
+    final canAnimate = animate &&
+        mode != PageTransitionMode.disabled &&
+        distance <= 3 &&
+        _scale <= 1.01 &&
+        !shouldReducePageMotion(context);
+    if (!canAnimate) {
       _pageController!.jumpToPage(target);
+      return;
+    }
+
+    await _preparePageForTransition(target);
+    if (!mounted || _pageTurnActive) return;
+    final oldIndex = _currentIndex;
+    final forward = target > oldIndex;
+
+    // Far jumps use a short slide; adjacent page steps use the configured
+    // effect (3D turn or slide).
+    final transitionMode = distance == 1
+        ? mode
+        : PageTransitionMode.slide;
+    _pageTurnActive = true;
+    _pendingTransitionTarget = target;
+    var switched = false;
+    try {
+      final played = await _pageTurnHostController.play(
+        mode: transitionMode,
+        forward: forward,
+        rtl: _isRtl,
+        axis: Axis.horizontal,
+        reduceMotion: shouldReducePageMotion(context),
+        onPageSwitched: () async {
+          switched = true;
+          _pageController!.jumpToPage(target);
+          _applyPageViewState(target);
+          // Let the destination page paint underneath before the first frame
+          // of the outgoing snapshot animation.
+          await WidgetsBinding.instance.endOfFrame;
+        },
+        onCommitted: () {
+          _pageTurnActive = false;
+          _pendingTransitionTarget = null;
+          _commitPageChange(target);
+        },
+      );
+      if (!played) {
+        _pageTurnActive = false;
+        _pendingTransitionTarget = null;
+        if (!switched) {
+          _pageController!.jumpToPage(target);
+        } else {
+          _applyPageViewState(target);
+          _commitPageChange(target);
+        }
+      }
+    } catch (e) {
+      logger.w('Page transition failed in comic reader: $e');
+      _pageTurnActive = false;
+      _pendingTransitionTarget = null;
+      if (!switched) {
+        _pageController?.jumpToPage(target);
+      } else {
+        _applyPageViewState(target);
+        _commitPageChange(target);
+      }
     }
   }
 
@@ -976,7 +1071,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
 
   void _onPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
-    if (_annotatingArea || _scale > 1.01) return;
+    if (_pageTurnActive || _annotatingArea || _scale > 1.01) return;
     final delta =
         event.scrollDelta.dy != 0 ? event.scrollDelta.dy : event.scrollDelta.dx;
     if (delta == 0) return;
@@ -1007,35 +1102,40 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       onPointerSignal: _onPointerSignal,
       child: Stack(
         children: [
-          PageView.builder(
-            controller: _pageController,
-            reverse: _isRtl,
-            physics:
-                _annotatingArea ? const NeverScrollableScrollPhysics() : null,
-            itemCount: _pages.length,
-            onPageChanged: _onPageChanged,
-            itemBuilder: (context, index) {
-              final active = index == _currentIndex;
-              return InteractiveViewer(
-                transformationController: active ? _transformController : null,
-                minScale: 1,
-                maxScale: 4,
-                panEnabled: active && !_annotatingArea && _scale > 1.01,
-                scaleEnabled: !_annotatingArea,
-                boundaryMargin: const EdgeInsets.all(120),
-                onInteractionUpdate: active
-                    ? (_) {
-                        final scale =
-                            _transformController.value.getMaxScaleOnAxis();
-                        if ((scale - _scale).abs() > 0.02) {
-                          setState(() => _scale = scale);
+          PageTurnHost(
+            controller: _pageTurnHostController,
+            child: PageView.builder(
+              controller: _pageController,
+              reverse: _isRtl,
+              physics: _annotatingArea
+                  ? const NeverScrollableScrollPhysics()
+                  : null,
+              itemCount: _pages.length,
+              onPageChanged: _onPageChanged,
+              itemBuilder: (context, index) {
+                final active = index == _currentIndex;
+                return InteractiveViewer(
+                  transformationController:
+                      active ? _transformController : null,
+                  minScale: 1,
+                  maxScale: 4,
+                  panEnabled: active && !_annotatingArea && _scale > 1.01,
+                  scaleEnabled: !_annotatingArea,
+                  boundaryMargin: const EdgeInsets.all(120),
+                  onInteractionUpdate: active
+                      ? (_) {
+                          final scale =
+                              _transformController.value.getMaxScaleOnAxis();
+                          if ((scale - _scale).abs() > 0.02) {
+                            setState(() => _scale = scale);
+                          }
                         }
-                      }
-                    : null,
-                child: SizedBox.expand(
-                    child: _buildPageContent(index, vertical: false)),
-              );
-            },
+                      : null,
+                  child: SizedBox.expand(
+                      child: _buildPageContent(index, vertical: false)),
+                );
+              },
+            ),
           ),
           // Click zones for turning pages (automatically hidden when zoomed or
           // while selecting an area).

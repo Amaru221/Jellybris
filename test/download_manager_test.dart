@@ -213,14 +213,15 @@ void main() {
       url: 'http://server/Items/book-2/Download',
       headers: headers(),
     );
+    // Pause first so no task can complete before the partial file is set up.
+    await manager.pause(task.id);
+    await _waitFor(manager, 'book-2', (t) => t.state == DownloadTaskState.paused);
     // Simulate a partial file left by a previous run.
     final partial = bytes.sublist(0, 80);
     await File(task.tempPath).writeAsBytes(partial);
     task.receivedBytes = partial.length;
     task.totalBytes = bytes.length;
     task.etag = '"v1"';
-    await manager.pause(task.id);
-    // Put it in paused state and resume.
     task.state = DownloadTaskState.paused;
     await manager.resume(task.id);
     await _waitFor(

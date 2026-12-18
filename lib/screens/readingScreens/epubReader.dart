@@ -7,6 +7,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +33,7 @@ import 'package:jellybris/utils/epub_font_options.dart';
 import 'package:jellybris/utils/epub_page_layout.dart';
 import 'package:jellybris/utils/epub_reader_colors.dart';
 import 'package:jellybris/utils/epub_text_fix.dart';
+import 'package:jellybris/utils/page_transition.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
@@ -40,6 +42,7 @@ import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/epub_font_menu_button.dart';
 import 'package:jellybris/widgets/epub_reading_colors_dialog.dart';
 import 'package:jellybris/widgets/lookup_dialog.dart';
+import 'package:jellybris/widgets/page_turn_transition.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:jellybris/widgets/tts_panel.dart';
@@ -107,6 +110,12 @@ class _EpubReaderState extends State<EpubReader> {
   final Map<String, String> _chapterTextCache = {};
   int _nextChapterTextRequestId = 0;
   String _lastTtsHighlightKey = '';
+  final PageTurnHostController _pageTurnHostController =
+      PageTurnHostController();
+  PageTransitionMode _pageTransitionMode = PageTransitionMode.pageTurn;
+  String _readingDirection = 'LTR';
+  bool _epubReady = false;
+  bool _pageTurnActive = false;
 
   @override
   void initState() {
@@ -139,6 +148,8 @@ class _EpubReaderState extends State<EpubReader> {
       if (!pending.isCompleted) pending.complete('');
     }
     _chapterTextRequests.clear();
+    _epubReady = false;
+    _pageTurnActive = false;
     _ttsController.removeListener(_onTtsChanged);
     _ttsController.dispose();
     super.dispose();
@@ -200,6 +211,9 @@ class _EpubReaderState extends State<EpubReader> {
       final fontOption = epubFontOptionById(readerSettings.epubFontFamily);
       final fontScale = clampEpubFontScale(readerSettings.epubFontScale);
       final readerColors = readerSettings.readerColors;
+      final transitionMode = parsePageTransitionMode(
+          prefs.getString(pageTransitionPreference));
+      final readingDirection = readerSettings.readingDirection;
       final repository = BookAnnotationRepository(isar);
       final annotations = await repository.listForBook(
         itemId: widget.comicId,
@@ -218,6 +232,8 @@ class _EpubReaderState extends State<EpubReader> {
         _fontOption = fontOption;
         _fontScale = fontScale;
         _readerColors = readerColors;
+        _pageTransitionMode = transitionMode;
+        _readingDirection = readingDirection;
         _annotations = annotations;
         _epubBase64 = base64;
         _initialCfi = (widget.initialCfi?.trim().isNotEmpty ?? false)
@@ -1027,12 +1043,12 @@ class _EpubReaderState extends State<EpubReader> {
     if (key == LogicalKeyboardKey.arrowRight ||
         key == LogicalKeyboardKey.pageDown ||
         key == LogicalKeyboardKey.space) {
-      _callJs('window.JellybrisReader.next();');
+      unawaited(_turnEpubPage(forward: true));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowLeft ||
         key == LogicalKeyboardKey.pageUp) {
-      _callJs('window.JellybrisReader.prev();');
+      unawaited(_turnEpubPage(forward: false));
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.home) {
@@ -1213,6 +1229,72 @@ class _EpubReaderState extends State<EpubReader> {
     );
   }
 
+  Future<PageSnapshot?> _captureWebViewSnapshot() async {
+    final controller = _webViewController;
+    if (controller == null) return null;
+    try {
+      final bytes = await controller
+          .takeScreenshot()
+          .timeout(const Duration(milliseconds: 500));
+      if (bytes == null || bytes.isEmpty) return null;
+      final codec = await ui.instantiateImageCodec(bytes);
+      try {
+        final frame = await codec.getNextFrame();
+        return PageSnapshot(image: frame.image);
+      } finally {
+        codec.dispose();
+      }
+    } catch (e) {
+      logger.w('EPUB page snapshot failed: $e');
+      return null;
+    }
+  }
+
+  Future<void> _turnEpubPage({required bool forward}) async {
+    if (_pageTurnActive || _pageTurnHostController.isAnimating) return;
+    Future<void> rawTurn() => _callJs(
+        'window.JellybrisReader.${forward ? 'nextRaw' : 'prevRaw'}();');
+
+    final reduceMotion = shouldReducePageMotion(context);
+    final vertical = _readingDirection.toUpperCase() == 'VERTICAL';
+    final spreadOrVertical = _pageLayout == EpubPageLayout.doublePage || vertical;
+    final mode = reduceMotion
+        ? PageTransitionMode.disabled
+        : effectivePageTransitionMode(
+            _pageTransitionMode,
+            doublePage: spreadOrVertical,
+          );
+    if (!_epubReady || mode == PageTransitionMode.disabled) {
+      await rawTurn();
+      return;
+    }
+
+    _pageTurnActive = true;
+    var switched = false;
+    try {
+      final played = await _pageTurnHostController.play(
+        mode: mode,
+        forward: forward,
+        rtl: _readingDirection.toUpperCase() == 'RTL',
+        axis: vertical ? Axis.vertical : Axis.horizontal,
+        reduceMotion: reduceMotion,
+        onPageSwitched: () async {
+          await rawTurn();
+          switched = true;
+          await WidgetsBinding.instance.endOfFrame;
+        },
+      );
+      if (!played && !switched) {
+        await rawTurn();
+      }
+    } catch (e) {
+      logger.w('EPUB page transition failed: $e');
+      if (!switched) await rawTurn();
+    } finally {
+      _pageTurnActive = false;
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // UI
   // ---------------------------------------------------------------------------
@@ -1258,9 +1340,7 @@ class _EpubReaderState extends State<EpubReader> {
                 icon: const Icon(Icons.chevron_left),
                 onPressed: _loading || _contentLoading
                     ? null
-                    : () => unawaited(
-                          _callJs('window.JellybrisReader.prev();'),
-                        ),
+                    : () => unawaited(_turnEpubPage(forward: false)),
               ),
               IconButton(
                 key: const Key('epubNextPageButton'),
@@ -1268,9 +1348,7 @@ class _EpubReaderState extends State<EpubReader> {
                 icon: const Icon(Icons.chevron_right),
                 onPressed: _loading || _contentLoading
                     ? null
-                    : () => unawaited(
-                          _callJs('window.JellybrisReader.next();'),
-                        ),
+                    : () => unawaited(_turnEpubPage(forward: true)),
               ),
             ],
             IconButton(
@@ -1409,14 +1487,14 @@ class _EpubReaderState extends State<EpubReader> {
                     tooltip: 'Página anterior',
                     icon: Icons.chevron_left,
                     onPressed: () =>
-                        unawaited(_callJs('window.JellybrisReader.prev();')),
+                        unawaited(_turnEpubPage(forward: false)),
                   )),
                   item(compactIcon(
                     key: const Key('epubNextPageButton'),
                     tooltip: 'Página siguiente',
                     icon: Icons.chevron_right,
                     onPressed: () =>
-                        unawaited(_callJs('window.JellybrisReader.next();')),
+                        unawaited(_turnEpubPage(forward: true)),
                   )),
                   item(EpubFontMenuButton(
                     compact: true,
@@ -1540,7 +1618,10 @@ class _EpubReaderState extends State<EpubReader> {
                 child: Stack(
                   children: [
                     Positioned.fill(
-                      child: InAppWebView(
+                      child: PageTurnHost(
+                        controller: _pageTurnHostController,
+                        captureOverride: _captureWebViewSnapshot,
+                        child: InAppWebView(
                         initialFile: 'assets/epub_reader/reader.html',
                         initialSettings: InAppWebViewSettings(
                           javaScriptEnabled: true,
@@ -1560,9 +1641,22 @@ class _EpubReaderState extends State<EpubReader> {
                           controller.addJavaScriptHandler(
                             handlerName: 'onReady',
                             callback: (args) {
-                              if (mounted && _contentLoading) {
-                                setState(() => _contentLoading = false);
+                              if (mounted) {
+                                setState(() {
+                                  if (_contentLoading) _contentLoading = false;
+                                  _epubReady = true;
+                                });
                               }
+                              return null;
+                            },
+                          );
+                          controller.addJavaScriptHandler(
+                            handlerName: 'onPageTurn',
+                            callback: (args) {
+                              final data = _firstArg(args);
+                              unawaited(_turnEpubPage(
+                                forward: data['forward'] == true,
+                              ));
                               return null;
                             },
                           );
@@ -1639,6 +1733,7 @@ class _EpubReaderState extends State<EpubReader> {
                             ]);
                           }
                         },
+                      ),
                       ),
                     ),
                     if (_pendingSelection != null)

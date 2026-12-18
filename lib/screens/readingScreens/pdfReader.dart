@@ -25,6 +25,7 @@ import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/tts_service.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/utils/page_transition.dart';
 import 'package:jellybris/utils/pdf_annotation_utils.dart';
 import 'package:jellybris/utils/tts_text_highlight.dart';
 import 'package:jellybris/variables.dart';
@@ -33,6 +34,7 @@ import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/lookup_dialog.dart';
+import 'package:jellybris/widgets/page_turn_transition.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:jellybris/widgets/tts_panel.dart';
@@ -92,6 +94,12 @@ class _PdfReaderState extends State<PdfReader> {
   String _lastTtsHighlightKey = '';
   int _ttsHighlightPage = 0;
   List<double> _ttsHighlightRects = const [];
+  final PageTurnHostController _pageTurnHostController =
+      PageTurnHostController();
+  PageTransitionMode _pageTransitionMode = PageTransitionMode.pageTurn;
+  bool _pageTransitionActive = false;
+  int? _pendingTransitionTarget;
+  bool _ttsAutoPageTurn = false;
 
   late PdfPageLayoutStrategy _layoutStrategy;
   PdfPaging? _paging;
@@ -160,6 +168,8 @@ class _PdfReaderState extends State<PdfReader> {
       final readerSettings = await ReaderSettingsController.instance
           .resolveSettingsForBook(prefs, widget.comicId);
       _direction = readerSettings.readingDirection.toLowerCase();
+      _pageTransitionMode = parsePageTransitionMode(
+          prefs.getString(pageTransitionPreference));
       _userId = prefs.getString('UserId') ?? '';
       if (_isVertical) {
         _layoutStrategy = const SequentialPagesLayout(fitMode: PdfFitMode.fit);
@@ -208,6 +218,12 @@ class _PdfReaderState extends State<PdfReader> {
   void dispose() {
     AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
     unawaited(ReadingSessionTracker.instance.endSession());
+    final pendingTarget = _pendingTransitionTarget;
+    if (pendingTarget != null) {
+      unawaited(_savePage(pendingTarget));
+    }
+    _pageTransitionActive = false;
+    _pendingTransitionTarget = null;
     _ttsController.removeListener(_onTtsChanged);
     _ttsController.dispose();
     _searcher.removeListener(_onSearchChanged);
@@ -244,19 +260,102 @@ class _PdfReaderState extends State<PdfReader> {
     ));
   }
 
+  void _prefetchPdfRawAround(int page) {
+    unawaited(_loadPdfRawText(page + 1));
+    if (page > 1) unawaited(_loadPdfRawText(page - 1));
+  }
+
   void _onPageChanged(int? pageNumber) {
     if (pageNumber == null || !mounted) return;
+    if (_pageTransitionActive) return;
     if (pageNumber != _page) {
       setState(() => _page = pageNumber);
       _savePage(pageNumber);
+      _prefetchPdfRawAround(pageNumber);
     }
   }
 
-  Future<void> _goTo(int page) async {
+  void _commitPage(int page) {
+    if (!mounted || page == _page) return;
+    setState(() => _page = page);
+    _savePage(page);
+    _prefetchPdfRawAround(page);
+  }
+
+  Future<void> _jumpToPageWithoutAnimation(int target) async {
+    await _controller.goToPage(pageNumber: target);
+    if (mounted && _page != target) {
+      _commitPage(target);
+    }
+  }
+
+  Future<void> _goTo(int page, {bool fast = false}) async {
     if (!_viewerReady || _totalPages <= 0) return;
     final target = page.clamp(1, _totalPages);
     if (target == _page) return;
-    await _controller.goToPage(pageNumber: target);
+    if (_pageTransitionActive || _pageTurnHostController.isAnimating) return;
+
+    final distance = (target - _page).abs();
+    final mode = _pageTransitionMode;
+    final zoomed = _controller.isReady && _controller.currentZoom > 1.02;
+    final canAnimate = mode != PageTransitionMode.disabled &&
+        !_isVertical &&
+        distance <= 3 &&
+        !zoomed &&
+        !shouldReducePageMotion(context);
+    if (!canAnimate) {
+      await _jumpToPageWithoutAnimation(target);
+      return;
+    }
+
+    // Warm the destination page text/cache before starting the transition.
+    await _loadPdfRawText(target);
+    if (!mounted || _pageTransitionActive) return;
+    final oldPage = _page;
+    final forward = target > oldPage;
+    final transitionMode =
+        distance == 1 ? mode : PageTransitionMode.slide;
+    final useFast = fast || _ttsAutoPageTurn;
+    _pageTransitionActive = true;
+    _pendingTransitionTarget = target;
+    var switched = false;
+    try {
+      final played = await _pageTurnHostController.play(
+        mode: transitionMode,
+        forward: forward,
+        rtl: _isRtl,
+        fast: useFast,
+        reduceMotion: shouldReducePageMotion(context),
+        onPageSwitched: () async {
+          await _controller.goToPage(pageNumber: target);
+          switched = true;
+          await WidgetsBinding.instance.endOfFrame;
+        },
+        onCommitted: () {
+          _pageTransitionActive = false;
+          _pendingTransitionTarget = null;
+          _commitPage(target);
+        },
+      );
+      if (!played) {
+        _pageTransitionActive = false;
+        _pendingTransitionTarget = null;
+        if (!switched) {
+          await _jumpToPageWithoutAnimation(target);
+        } else {
+          _commitPage(target);
+        }
+      }
+    } catch (e) {
+      logger.w('Page transition failed in PDF reader: $e');
+      _pageTransitionActive = false;
+      _pendingTransitionTarget = null;
+      if (!switched) {
+        await _jumpToPageWithoutAnimation(target);
+      } else {
+        _commitPage(target);
+      }
+    }
   }
 
   void _next() {
@@ -312,21 +411,21 @@ class _PdfReaderState extends State<PdfReader> {
   // ---------------------------------------------------------------------------
 
   void _zoomIn() {
-    if (!_viewerReady || !_controller.isReady) return;
+    if (_pageTransitionActive || !_viewerReady || !_controller.isReady) return;
     final target = _controller.getNextZoom(loop: false);
     if (target <= _controller.currentZoom + 0.001) return;
     _controller.setZoom(_viewerCenter, target);
   }
 
   void _zoomOut() {
-    if (!_viewerReady || !_controller.isReady) return;
+    if (_pageTransitionActive || !_viewerReady || !_controller.isReady) return;
     final target = _controller.getPreviousZoom(loop: false);
     if (target >= _controller.currentZoom - 0.001) return;
     _controller.setZoom(_viewerCenter, target);
   }
 
   void _resetZoom() {
-    if (!_viewerReady || !_controller.isReady) return;
+    if (_pageTransitionActive || !_viewerReady || !_controller.isReady) return;
     final target = _controller.alternativeFitScale ?? _controller.coverScale;
     _controller.setZoom(_viewerCenter, target);
   }
@@ -550,7 +649,12 @@ class _PdfReaderState extends State<PdfReader> {
       if (rects.isEmpty) continue;
       if (!mounted || _lastTtsHighlightKey != key) return;
       if (pageNumber != _page) {
-        await _goTo(pageNumber);
+        _ttsAutoPageTurn = true;
+        try {
+          await _goTo(pageNumber);
+        } finally {
+          _ttsAutoPageTurn = false;
+        }
         if (!mounted || _lastTtsHighlightKey != key) return;
       }
       setState(() {
@@ -1423,6 +1527,7 @@ class _PdfReaderState extends State<PdfReader> {
       _totalPages = total;
       _page = current;
     });
+    _prefetchPdfRawAround(current);
   }
 
   List<Widget> _buildPageOverlays(
@@ -1528,7 +1633,7 @@ class _PdfReaderState extends State<PdfReader> {
 
   void _onViewerPointerSignal(PointerSignalEvent event) {
     if (event is! PointerScrollEvent) return;
-    if (!_viewerReady || !_controller.isReady) return;
+    if (_pageTransitionActive || !_viewerReady || !_controller.isReady) return;
     final delta =
         event.scrollDelta.dy != 0 ? event.scrollDelta.dy : event.scrollDelta.dx;
     if (delta == 0) return;
@@ -1756,7 +1861,9 @@ class _PdfReaderState extends State<PdfReader> {
                                   Positioned.fill(
                                     child: ColoredBox(
                                       color: const Color(0xFF2A2A2E),
-                                      child: PdfViewer.file(
+                                      child: PageTurnHost(
+                                        controller: _pageTurnHostController,
+                                        child: PdfViewer.file(
                                         _path,
                                         key: ValueKey(_reloadTick),
                                         controller: _controller,
@@ -1785,6 +1892,7 @@ class _PdfReaderState extends State<PdfReader> {
                                           onPageChanged: _onPageChanged,
                                           errorBannerBuilder: _buildErrorBanner,
                                         ),
+                                      ),
                                       ),
                                     ),
                                   ),

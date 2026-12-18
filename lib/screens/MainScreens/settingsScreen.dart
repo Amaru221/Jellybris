@@ -29,6 +29,7 @@ import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/utils/page_transition.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/updateDialog.dart';
 
@@ -601,6 +602,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 setState(() {});
                 unawaited(ReaderSettingsController.instance
                     .markLocalSettingsChanged(prefs));
+              },
+            ),
+          ),
+          const Divider(height: 1),
+          _settingsDropdownTile(
+            leading: Icons.auto_stories_outlined,
+            title: loc?.pageTransition ?? 'Page transition',
+            subtitle: loc?.pageTransitionSubtitle ??
+                _st(
+                  context,
+                  'Efecto al pasar página en los lectores CBZ/CBR, PDF y EPUB',
+                  'Effect when turning pages in CBZ/CBR, PDF and EPUB readers',
+                ),
+            trailing: DropdownButton<String>(
+              key: const Key('pageTransitionDropdown'),
+              value: pageTransitionModeValue(
+                parsePageTransitionMode(
+                  prefs!.getString(pageTransitionPreference),
+                ),
+              ),
+              isDense: true,
+              isExpanded: MediaQuery.sizeOf(context).width < 520,
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(
+                  value: pageTransitionModeValue(
+                      PageTransitionMode.disabled),
+                  child: Text(loc?.pageTransitionDisabled ?? 'Disabled'),
+                ),
+                DropdownMenuItem(
+                  value:
+                      pageTransitionModeValue(PageTransitionMode.slide),
+                  child: Text(loc?.pageTransitionSlide ?? 'Slide'),
+                ),
+                DropdownMenuItem(
+                  value:
+                      pageTransitionModeValue(PageTransitionMode.pageTurn),
+                  child: Text(loc?.pageTransitionTurn ?? '3D page turn'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                unawaited(savePageTransitionMode(
+                  prefs!,
+                  parsePageTransitionMode(value),
+                ).then((_) {
+                  if (mounted) setState(() {});
+                }));
               },
             ),
           ),

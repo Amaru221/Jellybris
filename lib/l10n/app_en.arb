@@ -285,5 +285,13 @@
   "code": "Code",
   "@code": {},
   "deleteDownload": "Delete download",
-  "@deleteDownload": {}
+  "@deleteDownload": {},
+  "pageTransitionDisabled": "Disabled",
+  "@pageTransitionDisabled": {},
+  "pageTransitionSlide": "Slide",
+  "@pageTransitionSlide": {},
+  "pageTransitionTurn": "3D page turn",
+  "@pageTransitionTurn": {},
+  "pageTransitionSubtitle": "Effect when turning pages in CBZ/CBR, PDF and EPUB readers",
+  "@pageTransitionSubtitle": {}
 }

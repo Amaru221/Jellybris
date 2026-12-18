@@ -285,5 +285,13 @@
   "code": "Código",
   "@code": {},
   "deleteDownload": "Eliminar descarga",
-  "@deleteDownload": {}
+  "@deleteDownload": {},
+  "pageTransitionDisabled": "Desactivada",
+  "@pageTransitionDisabled": {},
+  "pageTransitionSlide": "Deslizar",
+  "@pageTransitionSlide": {},
+  "pageTransitionTurn": "Giro 3D de página",
+  "@pageTransitionTurn": {},
+  "pageTransitionSubtitle": "Efecto al pasar página en los lectores CBZ/CBR, PDF y EPUB",
+  "@pageTransitionSubtitle": {}
 }
