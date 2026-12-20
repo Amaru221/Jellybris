@@ -14,7 +14,7 @@
   var book = null;
   var rendition = null;
   var tocList = [];
-  var annotationCfi = new Map();
+  var annotationMeta = new Map();
   var fontStack = '';
   var fontScale = 100;
   var appTheme = 'light';
@@ -98,7 +98,8 @@
       'img { max-width: 100% !important; height: auto !important; max-height: 100vh !important; }\n' +
       'svg { max-width: 100% !important; }\n' +
       'img[data-jb-standalone], svg[data-jb-standalone] { display: block !important; margin-left: auto !important; margin-right: auto !important; }\n' +
-      'svg[data-jb-standalone] { width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100vh !important; }';
+      'svg[data-jb-standalone] { width: auto !important; height: auto !important; max-width: 100% !important; max-height: 100vh !important; }\n' +
+      'a[ref="epubjs-mk"] { position: absolute !important; width: 13px !important; height: 19px !important; background: linear-gradient(180deg, #ffd54f, #ff8f00) !important; clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 78%, 0 100%) !important; box-shadow: 0 1px 4px rgba(0,0,0,0.45) !important; cursor: pointer !important; z-index: 30 !important; transform: translate(-50%, -92%) !important; }';
     (doc.head || doc.documentElement).appendChild(style);
   }
 
@@ -610,32 +611,39 @@
     if (!rendition || !annotation || !annotation.cfiStart) return;
     try {
       removeAnnotation(annotation.id);
-      annotationCfi.set(annotation.id, annotation.cfiStart);
-      rendition.annotations.highlight(
-        annotation.cfiStart,
-        { id: annotation.id },
-        undefined,
-        'jb-annotation',
-        {
-          fill: argbToHex(annotation.color || 0xFFFFEB3B),
-          'fill-opacity': '0.4',
-          'mix-blend-mode': 'multiply'
-        }
-      );
+      var type = annotation.kind === 'bookmark' ? 'mark' : 'highlight';
+      annotationMeta.set(annotation.id, { cfi: annotation.cfiStart, type: type });
+      if (type === 'mark') {
+        // EPUB bookmark: a clickable ribbon marker at the saved CFI position.
+        rendition.annotations.add('mark', annotation.cfiStart, { id: annotation.id });
+      } else {
+        rendition.annotations.add(
+          'highlight',
+          annotation.cfiStart,
+          { id: annotation.id },
+          undefined,
+          'jb-annotation',
+          {
+            fill: argbToHex(annotation.color || 0xFFFFEB3B),
+            'fill-opacity': '0.4',
+            'mix-blend-mode': 'multiply'
+          }
+        );
+      }
     } catch (e) {
-      call('onError', { message: 'No se pudo pintar la anotación: ' + e });
+      call('onError', { message: 'No se pudo pintar la anotacion: ' + e });
     }
   }
 
   function removeAnnotation(id) {
-    var cfi = annotationCfi.get(id);
-    if (!cfi || !rendition) return;
+    var meta = annotationMeta.get(id);
+    if (!meta || !rendition) return;
     try {
-      rendition.annotations.remove(cfi, 'highlight');
+      rendition.annotations.remove(meta.cfi, meta.type);
     } catch (e) {
       console.warn('Remove annotation error: ' + e);
     }
-    annotationCfi.delete(id);
+    annotationMeta.delete(id);
   }
 
   function nextRaw() {
@@ -683,6 +691,7 @@
       event.stopPropagation();
       goTo(undefined);
     } else if (key === 'F11' || key === '?' || key === 'n' || key === 'N' ||
+               key === 'b' || key === 'B' ||
                key === '[' || key === ']' || key === 'Escape') {
       event.preventDefault();
       event.stopPropagation();

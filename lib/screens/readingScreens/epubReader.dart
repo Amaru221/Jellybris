@@ -348,6 +348,72 @@ class _EpubReaderState extends State<EpubReader> {
     ));
   }
 
+  String get _currentBookmarkCfi =>
+      _pendingCfi.isNotEmpty ? _pendingCfi : _initialCfi;
+
+  bool _isCurrentPositionBookmarked() {
+    final cfi = _currentBookmarkCfi;
+    if (cfi.isEmpty) return false;
+    return _annotations.any((annotation) =>
+        !annotation.isDeleted &&
+        annotation.kind == AnnotationKind.bookmark &&
+        annotation.cfiStart == cfi);
+  }
+
+  Future<void> _toggleBookmark() async {
+    final cfi = _currentBookmarkCfi;
+    if (cfi.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.waitChapterLoad)),
+      );
+      return;
+    }
+    final repository = _repository;
+    if (repository == null) return;
+    final existing = _annotations
+        .where((annotation) =>
+            !annotation.isDeleted &&
+            annotation.kind == AnnotationKind.bookmark &&
+            annotation.cfiStart == cfi)
+        .toList();
+    if (existing.isNotEmpty) {
+      for (final annotation in existing) {
+        await _deleteAnnotation(annotation);
+      }
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(context.l10n.bookmarkRemoved)),
+        );
+      }
+      return;
+    }
+    final now = DateTime.now().toUtc();
+    final annotation = BookAnnotation(
+      id: _newAnnotationId(),
+      itemId: widget.comicId,
+      userId: _userId,
+      kind: AnnotationKind.bookmark,
+      format: 'epub',
+      cfiStart: cfi,
+      selectedText:
+          _chapterTitle.isNotEmpty ? _chapterTitle : widget.title,
+      color: 0xFFFFC107,
+      createdAt: now,
+      updatedAt: now,
+      dirty: true,
+    );
+    await repository.save(annotation);
+    _notifyAnnotationLocalChange();
+    if (!mounted) return;
+    setState(() => _annotations.add(annotation));
+    await _applyAnnotationToJs(annotation);
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(context.l10n.bookmarkAdded)),
+      );
+    }
+  }
+
   Future<void> _handleSelected(dynamic args) async {
     final data = _firstArg(args);
     final cfi = (data['cfiRange'] ?? '').toString();
@@ -421,20 +487,24 @@ class _EpubReaderState extends State<EpubReader> {
   Future<void> _editAnnotation(BookAnnotation annotation) async {
     if (_annotationDialogOpen) return;
     _annotationDialogOpen = true;
+    final isBookmark = annotation.kind == AnnotationKind.bookmark;
     final draft = await showAnnotationEditorDialog(
       context,
-      title: 'Editar anotación',
+      title: isBookmark ? 'Editar marcador' : 'Editar anotación',
       initialColor: annotation.color,
       initialNote: annotation.note,
+      showColors: !isBookmark,
       previewText: annotation.selectedText,
     );
     _annotationDialogOpen = false;
     if (draft == null || !mounted) return;
     annotation
       ..color = draft.color
-      ..note = draft.note
-      ..kind =
+      ..note = draft.note;
+    if (!isBookmark) {
+      annotation.kind =
           draft.note.isEmpty ? AnnotationKind.highlight : AnnotationKind.note;
+    }
     final repository = _repository;
     if (repository == null) return;
     await repository.save(annotation);
@@ -480,6 +550,7 @@ class _EpubReaderState extends State<EpubReader> {
   }
 
   Future<void> _showAnnotationActionSheet(BookAnnotation annotation) async {
+    final isBookmark = annotation.kind == AnnotationKind.bookmark;
     await showModalBottomSheet<void>(
       context: context,
       builder: (sheetContext) => SafeArea(
@@ -490,18 +561,27 @@ class _EpubReaderState extends State<EpubReader> {
             children: [
               ListTile(
                 leading: Icon(
-                  annotation.kind == AnnotationKind.note
-                      ? Icons.sticky_note_2
-                      : Icons.border_color,
+                  isBookmark
+                      ? Icons.bookmark
+                      : annotation.kind == AnnotationKind.note
+                          ? Icons.sticky_note_2
+                          : Icons.border_color,
+                  color: isBookmark ? Colors.amber.shade700 : null,
                 ),
                 title: Text(
-                  annotation.kind == AnnotationKind.note ? 'Nota' : 'Subrayado',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+                  isBookmark
+                      ? 'Marcador'
+                      : annotation.kind == AnnotationKind.note
+                          ? 'Nota'
+                          : 'Subrayado',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: annotation.selectedText.isEmpty
                     ? (annotation.note.isEmpty ? null : Text(annotation.note))
                     : Text(
-                        '«${annotation.selectedText.length > 140 ? '${annotation.selectedText.substring(0, 140)}…' : annotation.selectedText}»',
+                        annotation.selectedText.length > 140
+                            ? '${annotation.selectedText.substring(0, 140)}…'
+                            : annotation.selectedText,
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -512,56 +592,60 @@ class _EpubReaderState extends State<EpubReader> {
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
                   child: Text(annotation.note),
                 ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: Text(context.l10n.color,
-                    style: Theme.of(sheetContext).textTheme.labelLarge),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-                child: Row(
-                  children: [
-                    for (final color in kAnnotationColors)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 12),
-                        child: InkWell(
-                          key: Key('epubSheetColor-$color'),
-                          customBorder: CircleBorder(),
-                          onTap: () {
-                            Navigator.of(sheetContext).pop();
-                            _updateAnnotationColor(annotation, color);
-                          },
-                          child: Container(
-                            width: 32,
-                            height: 32,
-                            decoration: BoxDecoration(
-                              color: Color(color),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: annotation.color == color
-                                    ? Theme.of(sheetContext).colorScheme.primary
-                                    : Colors.transparent,
-                                width: 3,
+              if (!isBookmark) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                  child: Text(context.l10n.color,
+                      style: Theme.of(sheetContext).textTheme.labelLarge),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                  child: Row(
+                    children: [
+                      for (final color in kAnnotationColors)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 12),
+                          child: InkWell(
+                            key: Key('epubSheetColor-$color'),
+                            customBorder: const CircleBorder(),
+                            onTap: () {
+                              Navigator.of(sheetContext).pop();
+                              _updateAnnotationColor(annotation, color);
+                            },
+                            child: Container(
+                              width: 32,
+                              height: 32,
+                              decoration: BoxDecoration(
+                                color: Color(color),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: annotation.color == color
+                                      ? Theme.of(sheetContext)
+                                          .colorScheme
+                                          .primary
+                                      : Colors.transparent,
+                                  width: 3,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
               ListTile(
-                key: Key('annotationEditButton'),
-                leading: Icon(Icons.edit_outlined),
-                title: Text(context.l10n.editNote),
+                key: const Key('annotationEditButton'),
+                leading: const Icon(Icons.edit_outlined),
+                title: Text(isBookmark ? 'Editar marcador' : context.l10n.editNote),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   unawaited(_editAnnotation(annotation));
                 },
               ),
-              if (annotation.selectedText.isNotEmpty)
+              if (!isBookmark && annotation.selectedText.isNotEmpty)
                 ListTile(
-                  leading: Icon(Icons.copy_outlined),
+                  leading: const Icon(Icons.copy_outlined),
                   title: Text(context.l10n.copyText),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
@@ -830,7 +914,11 @@ class _EpubReaderState extends State<EpubReader> {
         ShortcutHelpEntry(keys: 'Inicio', action: 'Ir al principio del libro'),
         ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
         ShortcutHelpEntry(
-            keys: 'N', action: 'Añadir nota a la selección o posición actual'),
+            keys: 'N',
+            action: 'Añadir nota a la selección o posición actual'),
+        ShortcutHelpEntry(
+            keys: 'B',
+            action: 'Añadir o quitar marcador en la posición actual'),
         ShortcutHelpEntry(
             keys: '[ / ]', action: 'Anotación anterior / siguiente'),
         ShortcutHelpEntry(keys: 'Escape', action: 'Cancelar selección'),
@@ -854,6 +942,10 @@ class _EpubReaderState extends State<EpubReader> {
       case 'n':
       case 'N':
         unawaited(_createNoteShortcut());
+        break;
+      case 'b':
+      case 'B':
+        unawaited(_toggleBookmark());
         break;
       case '[':
         _jumpAnnotation(-1);
@@ -1005,6 +1097,10 @@ class _EpubReaderState extends State<EpubReader> {
     }
     if (key == LogicalKeyboardKey.keyN) {
       unawaited(_createNoteShortcut());
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.keyB) {
+      unawaited(_toggleBookmark());
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.bracketLeft) {
@@ -1295,6 +1391,7 @@ class _EpubReaderState extends State<EpubReader> {
       isDesktop: isDesktopPlatform,
       width: MediaQuery.sizeOf(context).width,
     );
+    final isBookmarked = _isCurrentPositionBookmarked();
     return Focus(
       autofocus: true,
       onKeyEvent: _handleKey,
@@ -1338,10 +1435,23 @@ class _EpubReaderState extends State<EpubReader> {
               onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
             ),
             IconButton(
-              key: Key('epubTtsButton'),
+              key: const Key('epubTtsButton'),
               tooltip: 'Leer en voz alta (TTS)',
-              icon: Icon(Icons.record_voice_over_outlined),
+              icon: const Icon(Icons.record_voice_over_outlined),
               onPressed: () => unawaited(_openTtsPanel()),
+            ),
+            IconButton(
+              key: const Key('epubBookmarkButton'),
+              tooltip: isBookmarked
+                  ? 'Quitar marcador (B)'
+                  : 'Añadir marcador (B)',
+              icon: Icon(
+                isBookmarked ? Icons.bookmark : Icons.bookmark_border,
+                color: isBookmarked ? Colors.amber : null,
+              ),
+              onPressed: _loading || _repository == null
+                  ? null
+                  : () => unawaited(_toggleBookmark()),
             ),
             if (!compactLayout) ...[
               if (isDesktopPlatform)

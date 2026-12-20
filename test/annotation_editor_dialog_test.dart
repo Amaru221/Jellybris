@@ -137,6 +137,32 @@ void main() {
     expect(captured!.color, kAnnotationColors[2]);
   });
 
+  testWidgets('editor dialog has a wide, comfortable multiline note field',
+      (tester) async {
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await openDialog(
+      tester,
+      title: 'Nueva anotación',
+      previewText: 'Un texto seleccionado de ejemplo',
+    );
+    expect(find.byKey(const Key('annotationEditorDialog')), findsOneWidget);
+    expect(find.byType(AlertDialog), findsNothing);
+    final dialogSize =
+        tester.getSize(find.byKey(const Key('annotationEditorDialog')));
+    expect(dialogSize.width, greaterThanOrEqualTo(480));
+
+    final field = tester.widget<TextField>(
+      find.byKey(const Key('annotationNoteField')),
+    );
+    expect(field.minLines, greaterThanOrEqualTo(5));
+    expect(field.maxLines, greaterThanOrEqualTo(8));
+    expect(field.keyboardType, TextInputType.multiline);
+  });
+
   testWidgets('cancel returns null', (tester) async {
     AnnotationDraft? captured = const AnnotationDraft(color: 0, note: 'old');
     await tester.pumpWidget(MaterialApp(
