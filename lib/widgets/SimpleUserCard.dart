@@ -4,9 +4,8 @@
  * Licensed under the MIT license
  * Please support the original developer by starring the repository
 */
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
-import 'package:flutter/material.dart';
 
 class SimpleUserCard extends StatelessWidget {
   final Color? cardColor;
@@ -50,14 +49,14 @@ class SimpleUserCard extends StatelessWidget {
               alignment: Alignment.bottomLeft,
               child: CircleAvatar(
                 radius: 100,
-                backgroundColor: backgroundMotifColor!.withOpacity(.1),
+                backgroundColor: backgroundMotifColor!.withValues(alpha: .1),
               ),
             ),
             Align(
               alignment: Alignment.center,
               child: CircleAvatar(
                 radius: 400,
-                backgroundColor: backgroundMotifColor!.withOpacity(.05),
+                backgroundColor: backgroundMotifColor!.withValues(alpha: .05),
               ),
             ),
             Container(

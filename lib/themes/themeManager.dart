@@ -1,6 +1,6 @@
 // The purpose of this file is to define the theme switcher for the app
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ThemeManager with ChangeNotifier {

@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/utils/epub_reader_colors.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 /// Toolbar button that opens the EPUB reading-colors dialog.
 class EpubColorsButton extends StatelessWidget {
@@ -17,13 +18,13 @@ class EpubColorsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      key: const Key('epubColorsButton'),
+      key: Key('epubColorsButton'),
       tooltip: 'Colores de lectura',
-      icon: const Icon(Icons.palette_outlined),
+      icon: Icon(Icons.palette_outlined),
       iconSize: compact ? 22 : null,
       padding: compact ? EdgeInsets.zero : null,
       constraints: compact
-          ? const BoxConstraints(minWidth: 40, minHeight: 44)
+          ? BoxConstraints(minWidth: 40, minHeight: 44)
           : null,
       onPressed: () async {
         final result = await showEpubReaderColorsDialog(
@@ -169,7 +170,7 @@ class _EpubReaderColorsDialogState extends State<_EpubReaderColorsDialog> {
           label: swatch.label,
           child: InkWell(
             key: key,
-            customBorder: const CircleBorder(),
+            customBorder: CircleBorder(),
             onTap: onTap,
             child: Container(
               width: 34,
@@ -201,9 +202,9 @@ class _EpubReaderColorsDialogState extends State<_EpubReaderColorsDialog> {
     final previewForeground = Color(_foreground);
 
     return AlertDialog(
-      key: const Key('epubColorsDialog'),
-      icon: const Icon(Icons.palette_outlined),
-      title: const Text('Colores de lectura'),
+      key: Key('epubColorsDialog'),
+      icon: Icon(Icons.palette_outlined),
+      title: Text(context.l10n.readingColors),
       content: SizedBox(
         width: 520,
         child: ConstrainedBox(
@@ -221,7 +222,7 @@ class _EpubReaderColorsDialogState extends State<_EpubReaderColorsDialog> {
                 runSpacing: 6,
                 children: [
                   _presetChip(
-                    key: const Key('epubColorPreset-app'),
+                    key: Key('epubColorPreset-app'),
                     selected: _followApp,
                     label: 'Tema de la app',
                     avatar: Icon(
@@ -278,9 +279,9 @@ class _EpubReaderColorsDialogState extends State<_EpubReaderColorsDialog> {
                     ),
                 ],
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: 16),
               Container(
-                key: const Key('epubReaderColorsPreview'),
+                key: Key('epubReaderColorsPreview'),
                 width: double.infinity,
                 padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
@@ -304,14 +305,14 @@ class _EpubReaderColorsDialogState extends State<_EpubReaderColorsDialog> {
       ),
       actions: [
         TextButton(
-          key: const Key('epubColorsCancel'),
+          key: Key('epubColorsCancel'),
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
-          key: const Key('epubColorsApply'),
+          key: Key('epubColorsApply'),
           onPressed: _apply,
-          child: const Text('Aplicar'),
+          child: Text(context.l10n.actionApply),
         ),
       ],
     );

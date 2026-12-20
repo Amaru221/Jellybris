@@ -5,14 +5,14 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tentacle/tentacle.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
@@ -26,9 +26,9 @@ import 'package:jellybris/screens/sync_diagnostics_screen.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
-import 'package:jellybris/services/update_service.dart';
-import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/utils/page_transition.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/updateDialog.dart';
 
@@ -47,7 +47,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   String libraryPath = '';
   Uint8List? _profileImage;
   int _conflictCount = 0;
-  LookupSettings _lookupSettings = const LookupSettings();
+  LookupSettings _lookupSettings = LookupSettings();
 
   static const Map<String, String> _languageNames = {
     'ar': 'العربية',
@@ -119,7 +119,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadProfilePicture(SharedPreferences prefs) async {
     final server = prefs.getString('server') ?? '';
     final userId = prefs.getString('UserId') ?? '';
-    final token = prefs.getString('accessToken') ?? '';
+    final token = SessionStore.tokenFromPreferences(prefs);
     if (server.isEmpty || userId.isEmpty) return;
     try {
       final info = await p_info.PackageInfo.fromPlatform();
@@ -167,7 +167,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not use that folder: $e')),
+          SnackBar(content: Text(context.l10n.couldNotUseFolder('$e'))),
         );
       }
     }
@@ -289,22 +289,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
       appBar: AppBar(
         title: Text(
           loc?.settings ?? 'Settings',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: prefs == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 920),
+                constraints: BoxConstraints(maxWidth: 920),
                 child: ListView(
                   padding: EdgeInsets.all(compact ? 12 : 24),
                   children: [
                     _buildCategorySelector(theme, categories),
-                    const SizedBox(height: 18),
+                    SizedBox(height: 18),
                     _buildCategoryHeader(theme, current.icon, current.label,
                         current.description),
-                    const SizedBox(height: 14),
+                    SizedBox(height: 14),
                     ..._buildCategoryContent(
                       context,
                       theme,
@@ -313,7 +313,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       localeNotifier,
                       updater,
                     ),
-                    const SizedBox(height: 24),
+                    SizedBox(height: 24),
                   ],
                 ),
               ),
@@ -334,7 +334,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           for (final category in categories) ...[
             _buildCategoryChip(theme, isDark, category),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
           ],
         ],
       ),
@@ -354,21 +354,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         borderRadius: BorderRadius.circular(14),
         onTap: () => setState(() => _selectedCategory = category.id),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
+          duration: Duration(milliseconds: 160),
           padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
           decoration: BoxDecoration(
             color: selected
                 ? theme.colorScheme.primary
                 : (isDark
-                    ? Colors.white.withOpacity(0.06)
-                    : Colors.black.withOpacity(0.045)),
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : Colors.black.withValues(alpha: 0.045)),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
                   ? theme.colorScheme.primary
                   : (isDark
-                      ? Colors.white.withOpacity(0.08)
-                      : Colors.black.withOpacity(0.06)),
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.06)),
             ),
           ),
           child: Row(
@@ -381,7 +381,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? theme.colorScheme.onPrimary
                     : theme.colorScheme.onSurfaceVariant,
               ),
-              const SizedBox(width: 7),
+              SizedBox(width: 7),
               Text(
                 category.label,
                 style: TextStyle(
@@ -412,12 +412,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withOpacity(0.14),
+            color: theme.colorScheme.primary.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(13),
           ),
           child: Icon(icon, color: theme.colorScheme.primary, size: 22),
         ),
-        const SizedBox(width: 12),
+        SizedBox(width: 12),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -427,7 +427,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 style: theme.textTheme.titleLarge
                     ?.copyWith(fontWeight: FontWeight.w800),
               ),
-              const SizedBox(height: 2),
+              SizedBox(height: 2),
               Text(
                 description,
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -454,27 +454,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       case 'account':
         return [
           _accountCard(theme),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           _profilesCard(theme),
         ];
       case 'reading':
         return [
           _readingSyncCard(theme),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           _readerSettingsSyncCard(theme),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           _studyModeCard(theme),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           _readingAidsCard(theme),
         ];
       case 'annotations':
         return [
           _annotationConflictsCard(theme),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           _annotationSearchCard(theme),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           _annotationBackupCard(theme),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           _syncDiagnosticsCard(theme),
         ];
       case 'appearance':
@@ -485,7 +485,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       default:
         return [
           _buildDownloadFolderCard(theme),
-          const SizedBox(height: 24),
+          SizedBox(height: 24),
           _sectionTitle(_st(context, 'Privacidad', 'Privacy'), theme),
           Card(
             child: _settingsDropdownTile(
@@ -512,10 +512,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
-          const SizedBox(height: 24),
+          SizedBox(height: 24),
           _sectionTitle(_st(context, 'Actualizaciones', 'Updates'), theme),
           _updateCard(updater, theme),
-          const SizedBox(height: 24),
+          SizedBox(height: 24),
           _sectionTitle(_st(context, 'Acerca de', 'About'), theme),
           _buildAboutCard(theme, loc),
         ];
@@ -556,7 +556,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1),
           _settingsDropdownTile(
             leading: Icons.language,
             title: loc?.language ?? 'Language',
@@ -574,7 +574,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1),
           _settingsDropdownTile(
             leading: Icons.format_textdirection_l_to_r,
             title: loc?.readingDirection ?? 'Reading direction',
@@ -604,6 +604,54 @@ class _SettingsScreenState extends State<SettingsScreen> {
               },
             ),
           ),
+          Divider(height: 1),
+          _settingsDropdownTile(
+            leading: Icons.auto_stories_outlined,
+            title: loc?.pageTransition ?? 'Page transition',
+            subtitle: loc?.pageTransitionSubtitle ??
+                _st(
+                  context,
+                  'Efecto al pasar página en los lectores CBZ/CBR, PDF y EPUB',
+                  'Effect when turning pages in CBZ/CBR, PDF and EPUB readers',
+                ),
+            trailing: DropdownButton<String>(
+              key: Key('pageTransitionDropdown'),
+              value: pageTransitionModeValue(
+                parsePageTransitionMode(
+                  prefs!.getString(pageTransitionPreference),
+                ),
+              ),
+              isDense: true,
+              isExpanded: MediaQuery.sizeOf(context).width < 520,
+              underline: const SizedBox.shrink(),
+              items: [
+                DropdownMenuItem(
+                  value: pageTransitionModeValue(
+                      PageTransitionMode.disabled),
+                  child: Text(loc?.pageTransitionDisabled ?? 'Disabled'),
+                ),
+                DropdownMenuItem(
+                  value:
+                      pageTransitionModeValue(PageTransitionMode.slide),
+                  child: Text(loc?.pageTransitionSlide ?? 'Slide'),
+                ),
+                DropdownMenuItem(
+                  value:
+                      pageTransitionModeValue(PageTransitionMode.pageTurn),
+                  child: Text(loc?.pageTransitionTurn ?? '3D page turn'),
+                ),
+              ],
+              onChanged: (value) {
+                if (value == null) return;
+                unawaited(savePageTransitionMode(
+                  prefs!,
+                  parsePageTransitionMode(value),
+                ).then((_) {
+                  if (mounted) setState(() {});
+                }));
+              },
+            ),
+          ),
         ],
       ),
     );
@@ -621,7 +669,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Icon(Icons.folder_shared_outlined,
                     color: theme.colorScheme.primary),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -629,9 +677,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       Text(
                         _st(context, 'Carpeta compartida de descargas',
                             'Shared download folder'),
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 2),
+                      SizedBox(height: 2),
                       SelectableText(
                         libraryPath,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -641,16 +689,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 OutlinedButton.icon(
                   onPressed: _pickLibraryFolder,
                   icon:
-                      const Icon(Icons.drive_folder_upload_outlined, size: 18),
+                      Icon(Icons.drive_folder_upload_outlined, size: 18),
                   label: Text(_st(context, 'Cambiar', 'Change')),
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             Text(
               _st(
                 context,
@@ -679,11 +727,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Image.asset('assets/images/logo_512.png',
                     width: 44, height: 44),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Jellybris',
                       style:
                           TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
@@ -697,13 +745,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            SizedBox(height: 14),
             Text(
               'Jellybris is a native Windows adaptation of JellyBook, the open-source book and comic reader for Jellyfin. Created by Amaru221. MIT License.',
               style: theme.textTheme.bodyMedium
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -711,8 +759,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 TextButton.icon(
                   onPressed: () =>
                       _launch('https://github.com/JellyBookOrg/JellyBook'),
-                  icon: const Icon(Icons.open_in_new, size: 16),
-                  label: const Text('Original JellyBook (MIT)'),
+                  icon: Icon(Icons.open_in_new, size: 16),
+                  label: Text(context.l10n.originalJellybookMit),
                 ),
                 TextButton.icon(
                   onPressed: () => showLicensePage(
@@ -727,7 +775,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     applicationLegalese:
                         'MIT License. Jellybris by Amaru221. Based on JellyBook (MIT).',
                   ),
-                  icon: const Icon(Icons.description_outlined, size: 16),
+                  icon: Icon(Icons.description_outlined, size: 16),
                   label: Text(loc?.licenses ?? 'Licenses'),
                 ),
               ],
@@ -779,16 +827,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Icon(Icons.system_update_alt,
                     color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Jellybris updates',
                         style: TextStyle(fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 2),
+                      SizedBox(height: 2),
                       Text(
                         subtitle,
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -800,22 +848,22 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 OutlinedButton.icon(
                   onPressed: busy ? null : _checkForUpdates,
                   icon: updater.isChecking
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.refresh, size: 18),
-                  label: const Text('Check for updates'),
+                      : Icon(Icons.refresh, size: 18),
+                  label: Text(context.l10n.checkForUpdates),
                 ),
               ],
             ),
             if (available && release != null) ...[
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Wrap(
                 spacing: 10,
                 runSpacing: 8,
@@ -825,13 +873,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     onPressed: updater.isDownloading
                         ? null
                         : () => showUpdateAvailableDialog(context, updater),
-                    icon: const Icon(Icons.system_update_alt, size: 18),
-                    label: Text('Update to ${release.displayVersion}'),
+                    icon: Icon(Icons.system_update_alt, size: 18),
+                    label: Text(context.l10n.updateToVersion(release.displayVersion)),
                   ),
                   TextButton.icon(
                     onPressed: () => updater.openReleasePage(),
-                    icon: const Icon(Icons.open_in_new, size: 16),
-                    label: const Text('View release on GitHub'),
+                    icon: Icon(Icons.open_in_new, size: 16),
+                    label: Text(context.l10n.viewReleaseOnGitHub),
                   ),
                   if (updater.assetName != null)
                     Text(
@@ -842,12 +890,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ],
               ),
               if (updater.isDownloading) ...[
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 LinearProgressIndicator(
                   value:
                       updater.totalBytes > 0 ? updater.downloadProgress : null,
                 ),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Text(
                   updater.totalBytes > 0
                       ? '${(updater.downloadProgress * 100).round()}% downloaded'
@@ -859,7 +907,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               if (!updater.isDownloading &&
                   updater.statusMessage != null &&
                   updater.statusMessage!.isNotEmpty) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(
                   updater.statusMessage!,
                   style: theme.textTheme.bodySmall
@@ -867,7 +915,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
               if (updater.error != null && updater.error!.isNotEmpty) ...[
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Text(
                   updater.error!,
                   style: theme.textTheme.bodySmall
@@ -875,12 +923,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ],
-            const Divider(height: 26),
+            Divider(height: 26),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.notifications_outlined),
-              title: const Text('Notify me when a new version is available'),
-              subtitle: const Text(
+              secondary: Icon(Icons.notifications_outlined),
+              title: Text(context.l10n.notifyNewVersion),
+              subtitle: Text(
                   'Shown when Jellybris starts; you can also check here at any time.'),
               value: updater.notifyOnStartup,
               onChanged: (value) => updater.notifyOnStartup = value,
@@ -976,14 +1024,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Icon(leading, size: 22),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     titleWidget,
                     if (subtitleWidget != null) ...[
-                      const SizedBox(height: 2),
+                      SizedBox(height: 2),
                       subtitleWidget,
                     ],
                   ],
@@ -991,7 +1039,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           Padding(
             padding: const EdgeInsets.only(left: 34),
             child: SizedBox(
@@ -1024,10 +1072,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
         return Card(
           clipBehavior: Clip.antiAlias,
           child: InkWell(
-            key: const Key('readingStatisticsEntry'),
+            key: Key('readingStatisticsEntry'),
             onTap: () => Navigator.of(context).push(
               MaterialPageRoute(
-                builder: (_) => const ReadingStatisticsScreen(),
+                builder: (_) => ReadingStatisticsScreen(),
               ),
             ),
             child: Padding(
@@ -1043,7 +1091,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         ? Colors.orange.shade800
                         : theme.colorScheme.primary,
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1056,7 +1104,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        const SizedBox(height: 2),
+                        SizedBox(height: 2),
                         Text(
                           subtitle,
                           softWrap: true,
@@ -1068,8 +1116,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right_rounded),
+                  SizedBox(width: 4),
+                  Icon(Icons.chevron_right_rounded),
                 ],
               ),
             ),
@@ -1084,9 +1132,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const Key('syncDiagnosticsEntry'),
+        key: Key('syncDiagnosticsEntry'),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const SyncDiagnosticsScreen()),
+          MaterialPageRoute(builder: (_) => SyncDiagnosticsScreen()),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1094,7 +1142,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Icon(Icons.health_and_safety_outlined,
                   color: theme.colorScheme.primary),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1107,7 +1155,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       'Salud de la sincronización, pendientes por libro, conflictos, errores y causas accionables.',
                       softWrap: true,
@@ -1119,8 +1167,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded),
+              SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded),
             ],
           ),
         ),
@@ -1139,7 +1187,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _readingAidsCard(ThemeData theme) {
     final compact = MediaQuery.sizeOf(context).width < 420;
     return Card(
-      key: const Key('readingAidsCard'),
+      key: Key('readingAidsCard'),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
         child: Column(
@@ -1149,7 +1197,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               children: [
                 Icon(Icons.auto_stories_outlined,
                     color: theme.colorScheme.primary),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Ayudas a la lectura',
@@ -1161,7 +1209,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               'Diccionario, traducción y Wikipedia usan servicios externos (solo se envía el texto seleccionado). '
               'La lectura en voz alta usa la voz del dispositivo y funciona sin conexión.',
@@ -1169,59 +1217,59 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const Divider(height: 18),
+            Divider(height: 18),
             SwitchListTile(
-              key: const Key('settingsLookupExternalSwitch'),
+              key: Key('settingsLookupExternalSwitch'),
               dense: true,
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.public),
-              title: const Text('Servicios externos'),
-              subtitle: const Text(
+              secondary: Icon(Icons.public),
+              title: Text(context.l10n.externalServices),
+              subtitle: Text(
                   'Diccionario, traducción y Wikipedia al seleccionar texto'),
               value: _lookupSettings.externalServicesEnabled,
               onChanged: (value) => _updateLookupSettings(
                   _lookupSettings.copyWith(externalServicesEnabled: value)),
             ),
             SwitchListTile(
-              key: const Key('settingsLookupCacheSwitch'),
+              key: Key('settingsLookupCacheSwitch'),
               dense: true,
               contentPadding: EdgeInsets.zero,
-              secondary: const Icon(Icons.save_outlined),
-              title: const Text('Caché de consultas'),
-              subtitle: const Text(
+              secondary: Icon(Icons.save_outlined),
+              title: Text(context.l10n.lookupCache),
+              subtitle: Text(
                   'Guarda los últimos resultados para reabrirlos sin conexión'),
               value: _lookupSettings.cacheEnabled,
               onChanged: (value) => _updateLookupSettings(
                   _lookupSettings.copyWith(cacheEnabled: value)),
             ),
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Wrap(
               spacing: 12,
               runSpacing: 8,
               children: [
                 _lookupLanguageDropdown(
-                  key: const Key('settingsLookupDictionaryLanguage'),
+                  key: Key('settingsLookupDictionaryLanguage'),
                   label: 'Diccionario',
                   value: _lookupSettings.dictionaryLanguage,
                   onChanged: (v) => _updateLookupSettings(
                       _lookupSettings.copyWith(dictionaryLanguage: v)),
                 ),
                 _lookupLanguageDropdown(
-                  key: const Key('settingsLookupTranslationSource'),
+                  key: Key('settingsLookupTranslationSource'),
                   label: 'Traducir desde',
                   value: _lookupSettings.translationSource,
                   onChanged: (v) => _updateLookupSettings(
                       _lookupSettings.copyWith(translationSource: v)),
                 ),
                 _lookupLanguageDropdown(
-                  key: const Key('settingsLookupTranslationTarget'),
+                  key: Key('settingsLookupTranslationTarget'),
                   label: 'Traducir a',
                   value: _lookupSettings.translationTarget,
                   onChanged: (v) => _updateLookupSettings(
                       _lookupSettings.copyWith(translationTarget: v)),
                 ),
                 _lookupLanguageDropdown(
-                  key: const Key('settingsLookupWikipediaLanguage'),
+                  key: Key('settingsLookupWikipediaLanguage'),
                   label: 'Wikipedia',
                   value: _lookupSettings.wikipediaLanguage,
                   onChanged: (v) => _updateLookupSettings(
@@ -1242,7 +1290,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     required ValueChanged<String> onChanged,
   }) {
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 160),
+      constraints: BoxConstraints(maxWidth: 160),
       child: DropdownButtonFormField<String>(
         key: key,
         value: lookupLanguages.any((l) => l['code'] == value)
@@ -1252,7 +1300,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         decoration: InputDecoration(
           labelText: label,
           isDense: true,
-          border: const OutlineInputBorder(),
+          border: OutlineInputBorder(),
         ),
         items: [
           for (final lang in lookupLanguages)
@@ -1289,7 +1337,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Sincroniza fuente y tamaño, colores, vista de página, dirección de lectura y velocidad de audio.';
         }
         return Card(
-          key: const Key('readerSettingsSyncCard'),
+          key: Key('readerSettingsSyncCard'),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: Column(
@@ -1306,7 +1354,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           ? Colors.orange.shade800
                           : theme.colorScheme.primary,
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1319,7 +1367,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          const SizedBox(height: 2),
+                          SizedBox(height: 2),
                           Text(
                             subtitle,
                             softWrap: true,
@@ -1333,21 +1381,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 10),
+                SizedBox(height: 10),
                 Align(
                   alignment: Alignment.centerRight,
                   child: OutlinedButton.icon(
-                    key: const Key('readerSettingsSyncNow'),
+                    key: Key('readerSettingsSyncNow'),
                     onPressed: state.isSyncing
                         ? null
                         : () => unawaited(controller.syncNow()),
                     icon: state.isSyncing
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : const Icon(Icons.sync_rounded, size: 18),
+                        : Icon(Icons.sync_rounded, size: 18),
                     label: Text(
                       state.isSyncing
                           ? 'Sincronizando…'
@@ -1371,11 +1419,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const Key('annotationConflictsEntry'),
+        key: Key('annotationConflictsEntry'),
         onTap: () async {
           await Navigator.of(context).push(
             MaterialPageRoute(
-                builder: (_) => const AnnotationConflictsScreen()),
+                builder: (_) => AnnotationConflictsScreen()),
           );
           await _loadConflictCount();
         },
@@ -1389,7 +1437,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ? theme.colorScheme.error
                     : theme.colorScheme.primary,
               ),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1402,7 +1450,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       subtitle,
                       softWrap: true,
@@ -1415,7 +1463,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
               ),
               if (_conflictCount > 0) ...[
-                const SizedBox(width: 6),
+                SizedBox(width: 6),
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -1432,8 +1480,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ],
-              const SizedBox(width: 2),
-              const Icon(Icons.chevron_right_rounded),
+              SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded),
             ],
           ),
         ),
@@ -1446,16 +1494,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const Key('annotationSearchEntry'),
+        key: Key('annotationSearchEntry'),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AnnotationsSearchScreen()),
+          MaterialPageRoute(builder: (_) => AnnotationsSearchScreen()),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
               Icon(Icons.search_rounded, color: theme.colorScheme.primary),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1468,7 +1516,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       'Busca notas, subrayados y marcadores de todos tus libros.',
                       softWrap: true,
@@ -1480,8 +1528,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded),
+              SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded),
             ],
           ),
         ),
@@ -1494,9 +1542,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const Key('profilesEntry'),
+        key: Key('profilesEntry'),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const ProfilesScreen()),
+          MaterialPageRoute(builder: (_) => ProfilesScreen()),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1504,7 +1552,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Icon(Icons.switch_account_rounded,
                   color: theme.colorScheme.primary),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1517,7 +1565,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       'Cambia entre cuentas guardadas sin cerrar sesión; cada perfil tiene datos y descargas aislados.',
                       softWrap: true,
@@ -1529,8 +1577,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded),
+              SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded),
             ],
           ),
         ),
@@ -1543,16 +1591,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const Key('studyModeEntry'),
+        key: Key('studyModeEntry'),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const StudyScreen()),
+          MaterialPageRoute(builder: (_) => StudyScreen()),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
               Icon(Icons.school_rounded, color: theme.colorScheme.primary),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1565,7 +1613,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       'Crea mazos desde tus anotaciones, repasa con repetición espaciada y consulta tus estadísticas.',
                       softWrap: true,
@@ -1577,8 +1625,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded),
+              SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded),
             ],
           ),
         ),
@@ -1591,9 +1639,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        key: const Key('annotationBackupEntry'),
+        key: Key('annotationBackupEntry'),
         onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const AnnotationBackupScreen()),
+          MaterialPageRoute(builder: (_) => AnnotationBackupScreen()),
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -1601,7 +1649,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               Icon(Icons.import_export_rounded,
                   color: theme.colorScheme.primary),
-              const SizedBox(width: 12),
+              SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1614,7 +1662,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    const SizedBox(height: 2),
+                    SizedBox(height: 2),
                     Text(
                       'Exporta anotaciones (JSON/Markdown/CSV), importa con vista previa y crea o restaura backups.',
                       softWrap: true,
@@ -1626,8 +1674,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
-              const Icon(Icons.chevron_right_rounded),
+              SizedBox(width: 4),
+              Icon(Icons.chevron_right_rounded),
             ],
           ),
         ),
@@ -1643,14 +1691,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             CircleAvatar(
               radius: 30,
-              backgroundColor: theme.colorScheme.primary.withOpacity(0.15),
+              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15),
               backgroundImage:
                   _profileImage != null ? MemoryImage(_profileImage!) : null,
               child: _profileImage == null
-                  ? const Icon(Icons.person, size: 32)
+                  ? Icon(Icons.person, size: 32)
                   : null,
             ),
-            const SizedBox(width: 16),
+            SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -1662,7 +1710,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     style: theme.textTheme.titleLarge
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
-                  const SizedBox(height: 2),
+                  SizedBox(height: 2),
                   Text(
                     server,
                     maxLines: 1,
@@ -1676,15 +1724,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.14),
+                color: Colors.green.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(20),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Icon(Icons.circle, color: Colors.green, size: 9),
                   SizedBox(width: 6),
-                  Text('Connected',
+                  Text(context.l10n.connected,
                       style: TextStyle(fontWeight: FontWeight.w600)),
                 ],
               ),

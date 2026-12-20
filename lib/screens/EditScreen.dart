@@ -1,22 +1,21 @@
 // the purpose of this file is to allow you to edit a entry in your library
 
-import 'dart:convert';
 
 import 'package:auto_size_text/auto_size_text.dart';
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_star/flutter_star.dart';
 import 'package:intl/intl.dart';
 import 'package:jellybris/providers/fixRichText.dart';
-import 'package:jellybris/widgets/ToggleEditPreviewButton.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/image_picker_service.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:isar/isar.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:jellybris/models/entry.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/variables.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
 import 'package:tentacle/tentacle.dart';
@@ -28,10 +27,10 @@ import 'package:path/path.dart' as p;
 import 'package:sentry_flutter/sentry_flutter.dart';
 
 class EditScreen extends StatefulWidget {
-  bool offline;
-  Entry entry;
+  final bool offline;
+  final Entry entry;
 
-  EditScreen({
+  const EditScreen({
     super.key,
     required this.entry,
     this.offline = false,
@@ -62,7 +61,6 @@ class _EditScreenState extends State<EditScreen> {
   List<String> tags = [];
   TextEditingController _titleController = TextEditingController();
   final FocusNode _titleFocusNode = FocusNode();
-  TextEditingController _releaseDateController = TextEditingController();
   late String _tempImagePath;
 
 // check if it is liked or not by checking the database
@@ -82,7 +80,6 @@ class _EditScreenState extends State<EditScreen> {
     _tempImagePath = entry.imagePath;
     tags = List<String>.from(entry.tags);
     _titleController = TextEditingController(text: entry.title);
-    _releaseDateController = TextEditingController(text: entry.releaseDate);
     _descriptionController = TextEditingController(text: entry.description);
     logger.i("isarId: ${entry.isarId}");
     logger.i("rating: ${entry.rating}");
@@ -137,9 +134,7 @@ class _EditScreenState extends State<EditScreen> {
     final isar = Isar.getInstance();
     entry.tags = tags;
     entry.description = _descriptionController.text;
-    if (_tempImagePath != null) {
-      entry.imagePath = _tempImagePath!;
-    }
+    entry.imagePath = _tempImagePath;
 
     await isar?.writeTxn(() async {
       await isar.entrys.put(entry);
@@ -162,10 +157,8 @@ class _EditScreenState extends State<EditScreen> {
     bool imageChanged = false;
     final entry2 =
         await isar!.entrys.where().idEqualTo(this.entry.id).findFirst();
-    if (_tempImagePath != null) {
-      entry.imagePath = _tempImagePath!;
-    }
-    if (entry2!.imagePath != entry.imagePath) {
+    entry.imagePath = _tempImagePath;
+    if (entry2?.imagePath != entry.imagePath) {
       imageChanged = true;
     }
     entry.tags = tags;
@@ -176,7 +169,7 @@ class _EditScreenState extends State<EditScreen> {
     final prefs = await SharedPreferences.getInstance();
     p_info.PackageInfo packageInfo = await p_info.PackageInfo.fromPlatform();
     final server = prefs.getString('server')!;
-    final token = prefs.getString('accessToken')!;
+    final token = SessionStore.tokenFromPreferences(prefs);
     final version = packageInfo.version;
     const _client = "Jellybris";
     const _device = "Unknown Device";
@@ -261,7 +254,6 @@ class _EditScreenState extends State<EditScreen> {
     if (imageChanged) {
       final api2 = Tentacle(basePathOverride: server).getImageApi();
       // get the image encoded in base64
-      File imagefile = File(entry.imagePath);
       MultipartFile file = await MultipartFile.fromFile(
         entry.imagePath,
         filename: entry.imagePath,
@@ -280,7 +272,7 @@ class _EditScreenState extends State<EditScreen> {
         'Content-Length': '${file.length}',
       };
       try {
-        final response = await api2.setItemImage(
+        await api2.setItemImage(
           itemId: entry.id,
           imageType: ImageType.primary,
           headers: headers,
@@ -348,19 +340,6 @@ class _EditScreenState extends State<EditScreen> {
     }
   }
 
-  ButtonStyle _buttonStyle(bool isSelected) {
-    return TextButton.styleFrom(
-      foregroundColor: isSelected
-          ? Theme.of(context).primaryTextTheme.labelLarge!.color
-          : Colors.grey,
-      // set the background color to a non-transparent color if selected and a different non-transparent color if not selected
-      backgroundColor: isSelected
-          ? Theme.of(context).primaryTextTheme.labelLarge?.background?.color ??
-              Colors.purple.withOpacity(0.2)
-          : Colors.grey.withOpacity(0.2),
-    );
-  }
-
   Widget _buildMarkdownToolbar(BuildContext context) {
     final loc = AppLocalizations.of(context);
     Widget tool(IconData icon, String tooltip, VoidCallback onPressed) {
@@ -376,7 +355,7 @@ class _EditScreenState extends State<EditScreen> {
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(24),
-        color: Colors.purple.withOpacity(0.2),
+        color: Colors.purple.withValues(alpha: 0.2),
       ),
       child: Wrap(
         alignment: WrapAlignment.spaceEvenly,
@@ -460,7 +439,7 @@ class _EditScreenState extends State<EditScreen> {
               },
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.grey.withOpacity(0.5),
+                  color: Colors.grey.withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: const Center(
@@ -489,7 +468,7 @@ class _EditScreenState extends State<EditScreen> {
           Colors.yellow,
           (entry.rating / 10).clamp(0.0, 1.0),
         )!,
-        emptyColor: Colors.grey.withOpacity(0.5),
+        emptyColor: Colors.grey.withValues(alpha: 0.5),
       ),
       onRating: (double score) {
         entry.rating = score * 2;

@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/models/annotation_conflict.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/services/annotation_conflict_repository.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 
 const _user = '11111111-1111-1111-1111-111111111111';
 const _item = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
@@ -100,6 +101,9 @@ void main() {
     final actions = <AnnotationConflictAction>[];
 
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: AnnotationConflictsScreen(
         conflictsLoader: () async => conflicts,
         titleResolver: (_) => 'La bailarina cuántica',
@@ -146,6 +150,9 @@ void main() {
     final actions = <AnnotationConflictAction>[];
 
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: AnnotationConflictsScreen(
         conflictsLoader: () async => conflicts,
         titleResolver: (_) => 'Libro de prueba',
@@ -188,6 +195,9 @@ void main() {
       detectedAt: DateTime.utc(2026, 12, 16, 12),
     );
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: AnnotationConflictsScreen(
         conflictsLoader: () async => [conflict],
         titleResolver: (_) => 'Libro',

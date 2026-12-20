@@ -54,6 +54,7 @@
   - `flutter_inappwebview_linux` 0.1.0-beta.1 depende de WPE WebKit, que no está empaquetado en Ubuntu 24.04.
   - `webview_cef` 0.7.0 sí soporta Linux, pero añade CEF (~330 MB de descarga y runtime pesado) y C++20; se deja como candidato futuro para paridad Epub.js.
 - Consecuencia: en Windows/Android/iOS/macOS se usará Epub.js + `flutter_inappwebview` (E2-T2); en Linux se mantiene `jellybook_epub_view` en la primera versión Linux. Las anotaciones y la sincronización son independientes del motor y funcionarán igualmente.
+- **Limitación conocida (E10-T11):** en el lector EPUB clásico/Linux los subrayados se guardan y gestionan en el panel lateral, pero no se pintan inline sobre el texto; no se promete paridad visual completa con Epub.js hasta evaluar `webview_cef`. Ver `docs/reader-maintainability.md`.
 
 ## Imagen Docker actualizada
 

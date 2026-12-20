@@ -1,24 +1,18 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 import 'package:jellybris/screens/loginScreen.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:jellybris/models/book_annotation.dart';
-import 'package:jellybris/models/annotation_conflict.dart';
-import 'package:jellybris/models/reading_sync_local.dart';
-import 'package:jellybris/models/entry.dart';
-import 'package:jellybris/models/favorite_local.dart';
-import 'package:jellybris/models/folder.dart';
+import 'package:jellybris/l10n/l10n.dart';
+import 'package:jellybris/l10n/service_localizations.dart';
 import 'package:jellybris/models/login.dart';
 import 'dart:async';
 import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
@@ -26,6 +20,10 @@ import 'package:jellybris/providers/updateProvider.dart';
 import 'package:jellybris/services/achievement_controller.dart';
 import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/profile_manager.dart';
+import 'package:jellybris/services/secure_storage_service.dart';
+import 'package:jellybris/services/server_reachability.dart';
+import 'package:jellybris/services/session_store.dart';
+import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/services/update_installer.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -131,8 +129,9 @@ Future<void> main() async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final bool useSentry = prefs.getBool("useSentry") ?? false;
 
-  // Allow self-signed certificates (common for home Jellyfin servers).
-  HttpOverrides.global = MyHttpOverrides();
+  // Strict TLS by default (GitHub, Sentry and external services). Only the
+  // explicitly configured Jellyfin server can opt into self-signed certs (D-11).
+  HttpOverrides.global = ScopedServerHttpOverrides();
 
   // Keep the database and logs in the application data folder on desktop so
   // the user's Documents folder only contains the library they chose.
@@ -142,12 +141,69 @@ Future<void> main() async {
     baseDataDir: dataDir.path,
     prefs: prefs,
   );
+  final activeProfile = ProfileManager.instance.activeProfile;
+  if (activeProfile != null) {
+    await SessionStore.loadProfileSession(activeProfile.id);
+  }
+  await SessionStore.loadLegacySecureKeys();
+  TlsPolicy.configureFromPreferences(prefs);
   final isar = await ProfileManager.instance.openActiveDatabase(dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
   try {
     await AchievementController.instance.initialize(isar: isar, prefs: prefs);
   } catch (e) {
     logger.w('Could not initialize achievements: $e');
+  }
+
+  // Migrate legacy credentials: the password used to live in Isar (Login) and
+  // the token in SharedPreferences. Move them to the secure store and remove
+  // the plaintext copies (E10-T3).
+  final logins = await isar.logins.where().findAll();
+  if (logins.isNotEmpty) {
+    final legacyPassword = logins[0].password;
+    if (SessionStore.password.isEmpty && legacyPassword.isNotEmpty) {
+      SessionStore.setPassword(legacyPassword);
+      var stored = false;
+      try {
+        await SecureStorageService.write('password', legacyPassword);
+        stored = true;
+      } catch (e) { logger.w('Swallowed error in main.dart: $e'); }
+      if (activeProfile != null) {
+        try {
+          await SessionStore.saveProfileSession(
+            profileId: activeProfile.id,
+            server: activeProfile.server,
+            username: activeProfile.username,
+            password: legacyPassword,
+            accessToken: activeProfile.accessToken,
+            serverId: activeProfile.serverId,
+            userId: activeProfile.userId,
+            client: prefs.getString('client') ?? 'Jellybris',
+            device: prefs.getString('device') ?? 'Jellybris',
+            deviceId: activeProfile.deviceId,
+            version: prefs.getString('version') ?? '',
+          );
+          stored = true;
+        } catch (e) { logger.w('Swallowed error in main.dart: $e'); }
+      }
+      if (stored) {
+        await isar.writeTxn(() async {
+          logins[0].password = '';
+          await isar.logins.put(logins[0]);
+        });
+      }
+    } else if (legacyPassword.isNotEmpty) {
+      await isar.writeTxn(() async {
+        logins[0].password = '';
+        await isar.logins.put(logins[0]);
+      });
+    }
+  }
+  if (prefs.getString('accessToken') != null) {
+    await prefs.remove('accessToken');
+  }
+  if (prefs.getString('password') != null) {
+    await prefs.remove('password');
   }
 
   // Resume queued/incomplete downloads from the previous session.
@@ -163,15 +219,13 @@ Future<void> main() async {
   debugPrint("localPath: $localPath");
   logger.i('Library directory: $localPath');
 
-  final logins = await isar.logins.where().findAll();
-
   Future<void> run() async {
     if (logins.isNotEmpty) {
-      prefs.setString("username", logins[0].username);
+      await prefs.setString("username", logins[0].username);
       runApp(MyApp(
         url: logins[0].serverUrl,
         username: logins[0].username,
-        password: logins[0].password,
+        password: SessionStore.password,
         prefs: prefs,
       ));
     } else {
@@ -242,9 +296,12 @@ class MyApp extends StatelessWidget {
                 ? themeChangeNotifier.oledTheme
                 : ThemeChangeNotifier.buildTheme(Brightness.dark),
             themeMode: themeChangeNotifier.themeMode,
-            builder: (context, child) => AchievementCelebrationHost(
-              child: child ?? const SizedBox.shrink(),
-            ),
+            builder: (context, child) {
+              ServiceLocalizations.current = AppLocalizations.of(context);
+              return AchievementCelebrationHost(
+                child: child ?? const SizedBox.shrink(),
+              );
+            },
             home: _StartupGate(
               url: url,
               username: username,
@@ -302,12 +359,26 @@ class _StartupGateState extends State<_StartupGate> {
     List<ConnectivityResult> result;
     try {
       result = await Connectivity().checkConnectivity();
-    } catch (_) {
+    } catch (e) {
+      logger.w('Connectivity check failed; assuming online: $e');
       result = const [ConnectivityResult.other];
+    }
+    var online = !result.contains(ConnectivityResult.none);
+    if (!online) {
+      // A LAN-only/self-hosted server may be reachable even when the OS
+      // connectivity plugin reports no internet connection.
+      final server =
+          (widget.prefs.getString('server') ?? widget.url ?? '').trim();
+      if (server.isNotEmpty) {
+        online = await ServerReachability.isReachable(server);
+        if (online) {
+          logger.i('Configured server reachable despite connectivity=none');
+        }
+      }
     }
     if (!mounted) return;
     setState(() {
-      _online = !result.contains(ConnectivityResult.none);
+      _online = online;
     });
   }
 
@@ -317,22 +388,20 @@ class _StartupGateState extends State<_StartupGate> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_online == false) {
-      return OfflineBookReader(prefs: widget.prefs);
+      return OfflineBookReader(
+        prefs: widget.prefs,
+        onOnline: () {
+          _check();
+        },
+        onOpenLogin: () {
+          if (mounted) setState(() => _online = true);
+        },
+      );
     }
     return LoginScreen(
       url: widget.url,
       username: widget.username,
       password: widget.password,
     );
-  }
-}
-
-class MyHttpOverrides extends HttpOverrides {
-  @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    HttpClient client = super.createHttpClient(context);
-    client.badCertificateCallback =
-        (X509Certificate cert, String host, int port) => true;
-    return client;
   }
 }

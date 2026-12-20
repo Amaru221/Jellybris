@@ -6,7 +6,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/models/achievement.dart';
 import 'package:jellybris/services/achievement_controller.dart';
 import 'package:jellybris/widgets/achievement_badge.dart';

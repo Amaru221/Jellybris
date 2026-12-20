@@ -4,9 +4,9 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/screens/downloaderScreen.dart';
@@ -192,9 +192,7 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _isSpanish(context)
-                          ? 'Los libros que empieces en cualquier dispositivo aparecerán aquí.'
-                          : 'Books you start on any device will appear here.',
+                      context.l10n.continueReadingEmptyHint,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -231,9 +229,6 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
   }
 }
 
-bool _isSpanish(BuildContext context) =>
-    Localizations.localeOf(context).languageCode.toLowerCase() == 'es';
-
 class _ContinueReadingCard extends StatelessWidget {
   final ContinueReadingItem item;
   final String progressLabel;
@@ -259,8 +254,8 @@ class _ContinueReadingCard extends StatelessWidget {
     final isDark = theme.brightness == Brightness.dark;
     final radius = BorderRadius.circular(18);
     final outlineColor = isDark
-        ? Colors.white.withOpacity(0.08)
-        : Colors.black.withOpacity(0.07);
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.07);
 
     final cover = SizedBox(
       width: 64,
@@ -306,7 +301,7 @@ class _ContinueReadingCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: theme.colorScheme.primary.withOpacity(
+                  color: theme.colorScheme.primary.withValues(alpha: 
                     isDark ? 0.18 : 0.10,
                   ),
                   borderRadius: BorderRadius.circular(999),
@@ -347,7 +342,7 @@ class _ContinueReadingCard extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   ColoredBox(
-                    color: theme.colorScheme.primary.withOpacity(0.14),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.14),
                   ),
                   FractionallySizedBox(
                     alignment: Alignment.centerLeft,
@@ -391,7 +386,7 @@ class _ContinueReadingCard extends StatelessWidget {
         borderRadius: radius,
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(isDark ? 0.28 : 0.08),
+            color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
             blurRadius: 12,
             offset: const Offset(0, 5),
           ),

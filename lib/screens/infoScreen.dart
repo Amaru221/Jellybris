@@ -1,11 +1,11 @@
 // Book details screen: cover, metadata, actions (read/download/favorite) and
 // credits. Redesigned with a responsive two-column layout for Windows.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_star/flutter_star.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/Author.dart';
 import 'package:jellybris/providers/deleteComic.dart';
@@ -16,6 +16,7 @@ import 'package:jellybris/screens/downloaderScreen.dart';
 import 'package:jellybris/screens/readingScreen.dart';
 import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -100,7 +101,7 @@ class _InfoScreenState extends State<InfoScreen> {
   Future<String> _getAuthorImage(String author) async {
     final prefs = await SharedPreferences.getInstance();
     final server = prefs.getString('server') ?? '';
-    final token = prefs.getString('accessToken') ?? '';
+    final token = SessionStore.tokenFromPreferences(prefs);
     if (server.isEmpty) return 'asset';
     final info = await p_info.PackageInfo.fromPlatform();
     final headers = {
@@ -276,7 +277,7 @@ class _InfoScreenState extends State<InfoScreen> {
                       star: Star(
                         fillColor: Color.lerp(
                             Colors.red, Colors.amber, entry.rating / 10)!,
-                        emptyColor: Colors.grey.withOpacity(0.4),
+                        emptyColor: Colors.grey.withValues(alpha: 0.4),
                       ),
                       onRating: (double score) {},
                     ),
@@ -432,7 +433,7 @@ class _InfoScreenState extends State<InfoScreen> {
                       ],
                     ),
                     selectable: true,
-                    styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                    styleSheet: MarkdownStyleSheet(
                       p: const TextStyle(
                           inherit: true, fontSize: 15, height: 1.55),
                       pPadding: const EdgeInsets.only(bottom: 6),

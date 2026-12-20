@@ -1,7 +1,8 @@
 // Visual keyboard shortcut reference shared by the EPUB, PDF and CBZ/CBR
 // readers (E3-T1).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 class ShortcutHelpEntry {
   final String keys;
@@ -18,7 +19,7 @@ Future<void> showKeyboardShortcutsDialog(
   return showDialog<void>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      icon: const Icon(Icons.keyboard_outlined),
+      icon: Icon(Icons.keyboard_outlined),
       title: Text(title),
       content: SizedBox(
         width: 460,
@@ -33,7 +34,7 @@ Future<void> showKeyboardShortcutsDialog(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       ConstrainedBox(
-                        constraints: const BoxConstraints(minWidth: 130),
+                        constraints: BoxConstraints(minWidth: 130),
                         child: Wrap(
                           spacing: 4,
                           runSpacing: 4,
@@ -46,7 +47,7 @@ Future<void> showKeyboardShortcutsDialog(
                                   color: Theme.of(dialogContext)
                                       .colorScheme
                                       .surfaceContainerHighest
-                                      .withOpacity(0.7),
+                                      .withValues(alpha: 0.7),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: Theme.of(dialogContext)
@@ -56,7 +57,7 @@ Future<void> showKeyboardShortcutsDialog(
                                 ),
                                 child: Text(
                                   key.trim(),
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontFamily: 'monospace',
                                     fontSize: 12,
                                     fontWeight: FontWeight.w600,
@@ -66,7 +67,7 @@ Future<void> showKeyboardShortcutsDialog(
                           ],
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      SizedBox(width: 12),
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.only(top: 3),
@@ -83,7 +84,7 @@ Future<void> showKeyboardShortcutsDialog(
       actions: [
         FilledButton(
           onPressed: () => Navigator.of(dialogContext).pop(),
-          child: const Text('Cerrar'),
+          child: Text(context.l10n.actionClose),
         ),
       ],
     ),

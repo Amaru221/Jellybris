@@ -37,8 +37,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze lib (errors only; legacy infos/warnings are non-fatal)
-        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
+      - name: Analyze lib (fatal warnings, non-fatal infos)
+        run: flutter analyze lib --fatal-warnings --no-fatal-infos
 
       - name: Run tests
         run: flutter test
@@ -121,8 +121,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze lib (errors only; legacy infos/warnings are non-fatal)
-        run: flutter analyze lib --no-fatal-infos --no-fatal-warnings
+      - name: Analyze lib (fatal warnings, non-fatal infos)
+        run: flutter analyze lib --fatal-warnings --no-fatal-infos
 
       - name: Run tests
         run: flutter test

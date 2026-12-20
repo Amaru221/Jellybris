@@ -3,23 +3,18 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/screens/homeScreen.dart';
 import 'package:jellybris/screens/loginScreen.dart';
-import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/profile_manager.dart';
-import 'package:jellybris/services/reader_settings_controller.dart';
-import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/profile_switch_coordinator.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-
-String _pText(BuildContext context, String es, String en) =>
-    Localizations.localeOf(context).languageCode.toLowerCase() == 'es'
-        ? es
-        : en;
+import 'package:jellybris/l10n/l10n.dart';
+import 'package:jellybris/variables.dart';
 
 class ProfilesScreen extends StatefulWidget {
   const ProfilesScreen({super.key});
@@ -48,7 +43,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
         baseDataDir: dataDir.path,
         prefs: prefs,
       );
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in profiles_screen.dart: $e'); }
     if (!mounted) return;
     setState(() {
       _profiles = ProfileManager.instance.profiles;
@@ -63,7 +58,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final dataDir = await getAppDataDirectory();
-      await ProfileManager.instance.switchToProfile(
+      await ProfileSwitchCoordinator.switchToProfile(
         profileId: profile.id,
         baseDataDir: dataDir.path,
         prefs: prefs,
@@ -75,9 +70,6 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
       final localeNotifier =
           Provider.of<LocaleChangeNotifier>(context, listen: false);
       localeNotifier.setLocale = prefs.getString('localeString') ?? 'system';
-      unawaited(AnnotationSyncController.instance.onLogin());
-      unawaited(ReadingSyncController.instance.onLogin());
-      unawaited(ReaderSettingsController.instance.onLogin());
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const HomeScreen()),
         (route) => false,
@@ -101,23 +93,23 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     final label = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_pText(context, 'Renombrar perfil', 'Rename profile')),
+        title: Text(context.l10n.renameProfile),
         content: TextField(
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(
-            labelText: _pText(context, 'Nombre', 'Name'),
+            labelText: context.l10n.profileNameLabel,
           ),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: Text(_pText(context, 'Cancelar', 'Cancel')),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(controller.text.trim()),
-            child: Text(_pText(context, 'Guardar', 'Save')),
+            child: Text(context.l10n.actionSave),
           ),
         ],
       ),
@@ -138,20 +130,17 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(_pText(context, 'Quitar perfil', 'Remove profile')),
-        content: Text(_pText(
-          context,
-          '¿Quitar el perfil "${profile.displayName}" de este dispositivo? Se borrarán sus datos locales y ajustes.',
-          'Remove "${profile.displayName}" from this device? Its local data and settings will be deleted.',
-        )),
+        title: Text(context.l10n.removeProfileTitle),
+        content: Text(context.l10n
+            .removeProfileConfirm(profile.displayName)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(_pText(context, 'Cancelar', 'Cancel')),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(_pText(context, 'Quitar', 'Remove')),
+            child: Text(context.l10n.removeAction),
           ),
         ],
       ),
@@ -179,7 +168,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(_pText(context, 'Perfiles', 'Profiles')),
+        title: Text(context.l10n.profilesTitle),
       ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
@@ -190,11 +179,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                   padding: const EdgeInsets.all(16),
                   children: [
                     Text(
-                      _pText(
-                        context,
-                        'Cambia de cuenta al instante. Cada perfil tiene su propia biblioteca, descargas, progreso, anotaciones, tarjetas de estudio y ajustes.',
-                        'Switch accounts instantly. Each profile keeps its own library, downloads, progress, annotations, study cards and settings.',
-                      ),
+                      context.l10n.profilesIntro,
                       style: theme.textTheme.bodyMedium?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                       ),
@@ -209,8 +194,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                       key: const Key('addProfileButton'),
                       onPressed: _busy ? null : _addProfile,
                       icon: const Icon(Icons.person_add_alt_1_rounded),
-                      label: Text(_pText(context, 'Añadir otro perfil',
-                          'Add another profile')),
+                      label: Text(context.l10n.addAnotherProfile),
                     ),
                   ],
                 ),
@@ -236,7 +220,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
               CircleAvatar(
                 radius: 22,
                 backgroundColor:
-                    theme.colorScheme.primary.withOpacity(active ? 0.22 : 0.12),
+                    theme.colorScheme.primary.withValues(alpha: active ? 0.22 : 0.12),
                 child: Text(
                   initial,
                   style: TextStyle(
@@ -270,11 +254,11 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                                 horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
                               color:
-                                  theme.colorScheme.primary.withOpacity(0.16),
+                                  theme.colorScheme.primary.withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
-                              _pText(context, 'Activo', 'Active'),
+                              context.l10n.profileActive,
                               style: TextStyle(
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w700,
@@ -308,7 +292,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                 )
               else
                 PopupMenuButton<String>(
-                  tooltip: _pText(context, 'Opciones', 'Options'),
+                  tooltip: context.l10n.profileOptions,
                   onSelected: (value) {
                     if (value == 'switch') unawaited(_switchTo(profile));
                     if (value == 'rename') unawaited(_renameProfile(profile));
@@ -318,18 +302,17 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                     if (!active)
                       PopupMenuItem(
                         value: 'switch',
-                        child: Text(_pText(context, 'Cambiar a este perfil',
-                            'Switch to this profile')),
+                        child: Text(context.l10n.switchToThisProfile),
                       ),
                     PopupMenuItem(
                       value: 'rename',
-                      child: Text(_pText(context, 'Renombrar', 'Rename')),
+                      child: Text(context.l10n.renameAction),
                     ),
                     if (!active)
                       PopupMenuItem(
                         value: 'remove',
                         child: Text(
-                            _pText(context, 'Quitar perfil', 'Remove profile')),
+                            context.l10n.removeProfileTitle),
                       ),
                   ],
                 ),

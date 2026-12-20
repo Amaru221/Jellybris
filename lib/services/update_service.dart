@@ -20,6 +20,9 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 
+import 'package:jellybris/services/tls_policy.dart';
+import 'package:jellybris/variables.dart';
+
 const String jellybrisRepoOwner = 'Amaru221';
 const String jellybrisRepoName = 'Jellybris';
 const String jellybrisReleasesPage =
@@ -333,10 +336,20 @@ class UpdateService {
   final String repo;
   final String _apiBase;
 
+  /// Rejects plain http:// external URLs (only loopback dev/mock servers are
+  /// tolerated). TLS certificates are validated strictly by [TlsPolicy].
+  void _ensureAllowedUrl(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || !TlsPolicy.isExternalUrlAllowed(uri)) {
+      throw UpdateException('Refusing insecure update URL: $url');
+    }
+  }
+
   /// Latest stable release published on GitHub. Returns null when the
   /// repository has no published release yet (HTTP 404).
   Future<AppRelease?> fetchLatestRelease() async {
     final url = '$_apiBase/repos/$owner/$repo/releases/latest';
+    _ensureAllowedUrl(url);
     Response<dynamic> response;
     try {
       response = await _dio.get<dynamic>(url);
@@ -407,6 +420,7 @@ class UpdateService {
     if (fileName.isEmpty) {
       throw const UpdateException('The release asset has an invalid name.');
     }
+    _ensureAllowedUrl(asset.downloadUrl);
     final target = File(p.join(destination.path, fileName));
     if (await target.exists()) await target.delete();
 
@@ -429,7 +443,7 @@ class UpdateService {
       if (await target.exists()) {
         try {
           await target.delete();
-        } catch (_) {}
+        } catch (e) { logger.w('Swallowed error in update_service.dart: $e'); }
       }
       throw UpdateException(
           'Could not download ${asset.name}: ${_dioMessage(e)}');
@@ -450,6 +464,7 @@ class UpdateService {
       }
     }
     if (checksumAsset == null) return null;
+    _ensureAllowedUrl(checksumAsset.downloadUrl);
 
     Response<String> response;
     try {
@@ -484,6 +499,6 @@ AppRelease? decodeRelease(String? raw) {
     if (decoded is Map) {
       return AppRelease.fromJson(Map<String, dynamic>.from(decoded));
     }
-  } catch (_) {}
+  } catch (e) { logger.w('Swallowed error in update_service.dart: $e'); }
   return null;
 }

@@ -2,7 +2,7 @@
 // collection screens.
 
 import 'package:auto_size_text/auto_size_text.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/infoScreen.dart';
 import 'package:jellybris/utils/library_grid_metrics.dart';
@@ -101,9 +101,9 @@ class _LibraryBookCardState extends State<LibraryBookCard> {
         width: 26,
         height: 26,
         decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.56),
+          color: Colors.black.withValues(alpha: 0.56),
           shape: BoxShape.circle,
-          border: Border.all(color: Colors.white.withOpacity(0.16)),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
         ),
         child: Icon(icon, size: 14, color: color),
       ),
@@ -144,8 +144,8 @@ class _LibraryBookCardState extends State<LibraryBookCard> {
     final cardColor = theme.cardTheme.color ??
         (isDark ? const Color(0xFF1C2029) : Colors.white);
     final outlineColor = isDark
-        ? Colors.white.withOpacity(0.07)
-        : Colors.black.withOpacity(0.07);
+        ? Colors.white.withValues(alpha: 0.07)
+        : Colors.black.withValues(alpha: 0.07);
     final hasStatusIcon = entry.isFavorited || entry.downloaded || _isFolder;
 
     return Semantics(
@@ -180,20 +180,22 @@ class _LibraryBookCardState extends State<LibraryBookCard> {
               ),
               border: Border.all(
                 color: active
-                    ? theme.colorScheme.primary.withOpacity(0.55)
+                    ? theme.colorScheme.primary.withValues(alpha: 0.55)
                     : outlineColor,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(
-                    isDark ? (active ? 0.52 : 0.30) : (active ? 0.17 : 0.08),
+                  color: Colors.black.withValues(
+                    alpha: isDark
+                        ? (active ? 0.52 : 0.30)
+                        : (active ? 0.17 : 0.08),
                   ),
                   blurRadius: active ? 30 : 14,
                   offset: Offset(0, active ? 15 : 7),
                 ),
                 if (active)
                   BoxShadow(
-                    color: theme.colorScheme.primary.withOpacity(0.16),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.16),
                     blurRadius: 26,
                     spreadRadius: -4,
                     offset: const Offset(0, 8),
@@ -206,8 +208,8 @@ class _LibraryBookCardState extends State<LibraryBookCard> {
                 color: Colors.transparent,
                 child: InkWell(
                   borderRadius: radius,
-                  splashColor: theme.colorScheme.primary.withOpacity(0.10),
-                  highlightColor: theme.colorScheme.primary.withOpacity(0.05),
+                  splashColor: theme.colorScheme.primary.withValues(alpha: 0.10),
+                  highlightColor: theme.colorScheme.primary.withValues(alpha: 0.05),
                   onTap: widget.onTap ?? _openDefault,
                   onHover: (value) {
                     if (_hovered != value) setState(() => _hovered = value);
@@ -340,7 +342,7 @@ class _LibraryBookCardState extends State<LibraryBookCard> {
                                             children: [
                                               ColoredBox(
                                                 color: theme.colorScheme.primary
-                                                    .withOpacity(0.16),
+                                                    .withValues(alpha: 0.16),
                                               ),
                                               FractionallySizedBox(
                                                 alignment: Alignment.centerLeft,

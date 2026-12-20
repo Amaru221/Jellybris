@@ -36,6 +36,8 @@ analyzer:
     - ios/**
     - linux/**
     - windows/**
+    - lib/**/*.g.dart
+    - lib/l10n/app_localizations*.dart
   plugins:
     - dart_code_linter
 

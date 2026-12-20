@@ -213,14 +213,15 @@ void main() {
       url: 'http://server/Items/book-2/Download',
       headers: headers(),
     );
+    // Pause first so no task can complete before the partial file is set up.
+    await manager.pause(task.id);
+    await _waitFor(manager, 'book-2', (t) => t.state == DownloadTaskState.paused);
     // Simulate a partial file left by a previous run.
     final partial = bytes.sublist(0, 80);
     await File(task.tempPath).writeAsBytes(partial);
     task.receivedBytes = partial.length;
     task.totalBytes = bytes.length;
     task.etag = '"v1"';
-    await manager.pause(task.id);
-    // Put it in paused state and resume.
     task.state = DownloadTaskState.paused;
     await manager.resume(task.id);
     await _waitFor(
@@ -234,7 +235,10 @@ void main() {
 
   test('restarts from zero when the server ignores Range', () async {
     final bytes = Uint8List.fromList(List.generate(120, (i) => i + 1));
-    final adapter = _FakeAdapter([bytes])..ignoreRange = true;
+    final adapter = _FakeAdapter([bytes])
+      ..ignoreRange = true
+      ..chunkDelay = const Duration(milliseconds: 5)
+      ..chunkSize = 8;
     final manager = newManager(adapter);
     final task = await manager.enqueue(
       entryId: 'book-3',
@@ -242,6 +246,10 @@ void main() {
       url: 'http://server/Items/book-3/Download',
       headers: headers(),
     );
+    // Pause first so the initial run cannot race with the partial file setup.
+    await manager.pause(task.id);
+    await _waitFor(manager, 'book-3', (t) => t.state == DownloadTaskState.paused);
+    adapter.chunkDelay = Duration.zero;
     await File(task.tempPath).writeAsBytes(bytes.sublist(0, 50));
     task.receivedBytes = 50;
     task.state = DownloadTaskState.paused;

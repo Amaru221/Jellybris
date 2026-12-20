@@ -56,9 +56,13 @@ En el primer arranque con esta versión, `ProfileManager.initialize`:
 **Configuración → Perfiles y cambio de cuenta**:
 
 - Lista de perfiles guardados con indicador de perfil activo.
-- Tocar otro perfil (o **Cambiar a este perfil**) cierra Isar, restaura sus
-  preferencias y credenciales, abre su base de datos aislada y vuelve a la
-  pantalla principal sin pedir contraseña.
+- Tocar otro perfil (o **Cambiar a este perfil**) usa
+  `ProfileSwitchCoordinator` (E10-T8): pausa las descargas activas del perfil
+  anterior, cancela timers/listeners y espera a que terminen las
+  sincronizaciones en curso de anotaciones, progreso y ajustes del lector
+  antes de cerrar Isar; después restaura preferencias/credenciales, abre la
+  base aislada del nuevo perfil, reinicia los controladores con estado limpio
+  y vuelve a la pantalla principal sin pedir contraseña.
 - **Añadir otro perfil** abre el login de Jellyfin; al autenticarse se crea o
   activa el perfil correspondiente.
 - **Renombrar** y **Quitar perfil** (los perfiles inactivos pueden eliminarse

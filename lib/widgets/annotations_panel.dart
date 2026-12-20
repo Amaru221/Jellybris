@@ -4,7 +4,7 @@
 // layouts open it as a bottom sheet via [showAnnotationsBottomSheet].
 // Includes type/color filters, sync status, jump, edit and delete actions.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/screens/annotations_search_screen.dart';
@@ -12,6 +12,7 @@ import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 /// Width threshold used to decide between the desktop side panel and the
 /// mobile bottom sheet.
@@ -174,24 +175,24 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
           child: Row(
             children: [
               _TypeChip(
-                label: 'Todos',
+                label: context.l10n.all,
                 selected: _typeFilter == _TypeFilter.all,
                 onSelected: () => setState(() => _typeFilter = _TypeFilter.all),
               ),
               _TypeChip(
-                label: 'Marcadores',
+                label: context.l10n.bookmarks,
                 selected: _typeFilter == _TypeFilter.bookmark,
                 onSelected: () =>
                     setState(() => _typeFilter = _TypeFilter.bookmark),
               ),
               _TypeChip(
-                label: 'Notas',
+                label: context.l10n.notes,
                 selected: _typeFilter == _TypeFilter.note,
                 onSelected: () =>
                     setState(() => _typeFilter = _TypeFilter.note),
               ),
               _TypeChip(
-                label: 'Resaltados',
+                label: context.l10n.highlights,
                 selected: _typeFilter == _TypeFilter.highlight,
                 onSelected: () =>
                     setState(() => _typeFilter = _TypeFilter.highlight),
@@ -199,7 +200,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
             ],
           ),
         ),
-        const SizedBox(height: 4),
+        SizedBox(height: 4),
         Wrap(
           spacing: 6,
           runSpacing: 2,
@@ -219,7 +220,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                         : theme.colorScheme.outlineVariant,
                   ),
                 ),
-                child: Text('Todos los colores',
+                child: Text(context.l10n.allColors,
                     style: theme.textTheme.labelSmall),
               ),
             ),
@@ -230,7 +231,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                 label: 'Filtrar por color',
                 child: InkWell(
                   key: Key('annotationFilterColor-$color'),
-                  customBorder: const CircleBorder(),
+                  customBorder: CircleBorder(),
                   onTap: () => setState(() {
                     _colorFilter = _colorFilter == color ? null : color;
                   }),
@@ -272,7 +273,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
               children: [
                 Icon(Icons.bookmarks_outlined,
                     color: theme.colorScheme.onSurfaceVariant),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     'Anotaciones (${_annotations.length})',
@@ -282,20 +283,20 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                   ),
                 ),
                 IconButton(
-                  key: const Key('annotationsSearchButton'),
+                  key: Key('annotationsSearchButton'),
                   tooltip: 'Buscar anotaciones',
-                  icon: const Icon(Icons.search),
+                  icon: Icon(Icons.search),
                   onPressed: () => Navigator.of(context).push(
                     MaterialPageRoute(
-                      builder: (_) => const AnnotationsSearchScreen(),
+                      builder: (_) => AnnotationsSearchScreen(),
                     ),
                   ),
                 ),
-                const AnnotationConflictsIconButton(),
+                AnnotationConflictsIconButton(),
                 if (widget.onClose != null)
                   IconButton(
                     tooltip: 'Cerrar',
-                    icon: const Icon(Icons.close),
+                    icon: Icon(Icons.close),
                     onPressed: widget.onClose,
                   ),
               ],
@@ -317,7 +318,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
           ),
-          const Divider(height: 1),
+          Divider(height: 1),
           Expanded(
             child: filtered.isEmpty
                 ? Center(
@@ -336,7 +337,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                 : ListView.separated(
                     padding: EdgeInsets.zero,
                     itemCount: filtered.length,
-                    separatorBuilder: (_, __) => const Divider(height: 1),
+                    separatorBuilder: (_, __) => Divider(height: 1),
                     itemBuilder: (context, index) {
                       final annotation = filtered[index];
                       final status = annotationSyncStatus(annotation);
@@ -360,7 +361,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                                   size: 22,
                                 ),
                               ),
-                              const SizedBox(width: 10),
+                              SizedBox(width: 10),
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -374,7 +375,7 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                                               fontWeight: FontWeight.w600),
                                     ),
                                     if (subtitle.isNotEmpty) ...[
-                                      const SizedBox(height: 2),
+                                      SizedBox(height: 2),
                                       Text(
                                         subtitle,
                                         maxLines: 3,
@@ -386,13 +387,13 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                                         ),
                                       ),
                                     ],
-                                    const SizedBox(height: 5),
+                                    SizedBox(height: 5),
                                     Row(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
                                         Icon(_syncIcon(status),
                                             size: 14, color: syncColor),
-                                        const SizedBox(width: 4),
+                                        SizedBox(width: 4),
                                         Flexible(
                                           child: Text(
                                             annotationSyncLabel(status),
@@ -412,14 +413,14 @@ class _AnnotationsPanelState extends State<AnnotationsPanel> {
                                   IconButton(
                                     tooltip: 'Editar',
                                     visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.edit_outlined,
+                                    icon: Icon(Icons.edit_outlined,
                                         size: 20),
                                     onPressed: () => widget.onEdit(annotation),
                                   ),
                                   IconButton(
                                     tooltip: 'Eliminar',
                                     visualDensity: VisualDensity.compact,
-                                    icon: const Icon(Icons.delete_outline,
+                                    icon: Icon(Icons.delete_outline,
                                         size: 20),
                                     onPressed: () => _delete(annotation),
                                   ),
@@ -480,7 +481,7 @@ Future<void> showAnnotationsBottomSheet(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    constraints: const BoxConstraints(maxWidth: 720),
+    constraints: BoxConstraints(maxWidth: 720),
     builder: (sheetContext) => FractionallySizedBox(
       heightFactor: 0.82,
       child: AnnotationsPanel(

@@ -51,9 +51,10 @@ void main() {
     test('legacy EPUB menu also exposes the lookup actions', () {
       final source = File('lib/screens/readingScreens/legacyEpubReader.dart')
           .readAsStringSync();
-      expect(source, contains("title: Text('Definir')"));
-      expect(source, contains("title: Text('Traducir')"));
-      expect(source, contains("title: Text('Buscar en Wikipedia')"));
+      expect(source, contains('title: Text(context.l10n.actionDefine)'));
+      expect(source, contains('title: Text(context.l10n.actionTranslate)'));
+      expect(source,
+          contains('title: Text(context.l10n.actionSearchWikipedia)'));
       expect(source, contains('showLookupDialog'));
     });
 

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
 
 /// Reader toolbar menu to choose the EPUB font family, including the option

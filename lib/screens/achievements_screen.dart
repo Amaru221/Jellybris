@@ -1,7 +1,7 @@
 // Full achievements screen: summary, filters, responsive grid with all 84
 // cards (counter + progress bar + locked/unlocked phases) and sync controls.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/data/achievements_catalog.dart';
 import 'package:jellybris/models/achievement.dart';
 import 'package:jellybris/services/achievement_controller.dart';

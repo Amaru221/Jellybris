@@ -638,12 +638,32 @@
     annotationCfi.delete(id);
   }
 
-  function next() {
+  function nextRaw() {
     return rendition ? rendition.next().catch(function (e) { call('onError', { message: '' + e }); }) : Promise.resolve();
   }
 
-  function prev() {
+  function prevRaw() {
     return rendition ? rendition.prev().catch(function (e) { call('onError', { message: '' + e }); }) : Promise.resolve();
+  }
+
+  // User-initiated page turns are routed through Dart so the configured page
+  // transition (slide / 3D turn) can capture the outgoing WebView page and
+  // animate it. TTS auto page turns call rendition.next/prev directly inside
+  // makeTtsHighlightVisible so they stay instantaneous.
+  function next() {
+    if (hasBridge()) {
+      call('onPageTurn', { forward: true });
+      return Promise.resolve();
+    }
+    return nextRaw();
+  }
+
+  function prev() {
+    if (hasBridge()) {
+      call('onPageTurn', { forward: false });
+      return Promise.resolve();
+    }
+    return prevRaw();
   }
 
   function onKeyDown(event) {
@@ -1120,8 +1140,10 @@
   }
 
   window.JellybrisReader = {
-    next: next,
-    prev: prev,
+    next: nextRaw,
+    prev: prevRaw,
+    nextRaw: nextRaw,
+    prevRaw: prevRaw,
     goTo: goTo,
     addAnnotation: addAnnotation,
     removeAnnotation: removeAnnotation,

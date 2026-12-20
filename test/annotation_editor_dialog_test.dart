@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 
 void main() {
   Future<AnnotationDraft?> openDialog(
@@ -15,6 +16,9 @@ void main() {
     AnnotationDraft? result;
     var opened = false;
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: Builder(
           builder: (context) => Center(
@@ -94,6 +98,9 @@ void main() {
       (tester) async {
     AnnotationDraft? captured;
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: Builder(
           builder: (context) => Center(
@@ -133,6 +140,9 @@ void main() {
   testWidgets('cancel returns null', (tester) async {
     AnnotationDraft? captured = const AnnotationDraft(color: 0, note: 'old');
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: Builder(
           builder: (context) => Center(

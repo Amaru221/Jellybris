@@ -1,7 +1,7 @@
 // Achievements showcase embedded in the reading statistics screen. It works
 // offline and independently of the plugin statistics loader.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/data/achievements_catalog.dart';
 import 'package:jellybris/models/achievement.dart';
 import 'package:jellybris/screens/achievements_screen.dart';

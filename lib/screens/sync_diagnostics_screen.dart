@@ -4,7 +4,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
@@ -14,6 +14,7 @@ import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/sync_diagnostics_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 typedef SyncDiagnosticsReportLoader = Future<SyncHealthReport> Function();
 typedef SyncDiagnosticsSyncNowHandler = Future<void> Function();
@@ -169,7 +170,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
       widget.onOpenConflicts!();
     } else {
       await Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const AnnotationConflictsScreen()),
+        MaterialPageRoute(builder: (_) => AnnotationConflictsScreen()),
       );
     }
     if (!mounted) return;
@@ -181,21 +182,21 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Diagnóstico de sincronización',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
           IconButton(
-            key: const Key('syncDiagnosticsRefresh'),
+            key: Key('syncDiagnosticsRefresh'),
             tooltip: 'Actualizar',
             onPressed: () => unawaited(_load()),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _error != null
               ? Center(
                   child: Padding(
@@ -205,16 +206,16 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                       children: [
                         Icon(Icons.error_outline_rounded,
                             color: theme.colorScheme.error, size: 40),
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                         Text(
                           'No se pudo cargar el diagnóstico: $_error',
                           textAlign: TextAlign.center,
                         ),
-                        const SizedBox(height: 12),
+                        SizedBox(height: 12),
                         OutlinedButton.icon(
                           onPressed: () => unawaited(_load()),
-                          icon: const Icon(Icons.refresh_rounded),
-                          label: const Text('Reintentar'),
+                          icon: Icon(Icons.refresh_rounded),
+                          label: Text(context.l10n.actionRetry),
                         ),
                       ],
                     ),
@@ -233,28 +234,28 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
       onRefresh: () => _load(silent: true),
       child: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 960),
+          constraints: BoxConstraints(maxWidth: 960),
           child: ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
+            physics: AlwaysScrollableScrollPhysics(),
             padding: const EdgeInsets.all(12),
             children: [
               _buildSummaryCard(theme, report),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               _sectionTitle('Sesión y plugin', theme),
               _buildSessionCard(theme, report),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               _sectionTitle('Pendientes por libro', theme),
               _buildPendingSection(theme, report),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               _sectionTitle('Conflictos', theme),
               _buildConflictsCard(theme, report),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               _sectionTitle('Errores recientes', theme),
               _buildErrorsCard(theme, report),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               _sectionTitle('Causas y acciones', theme),
               _buildIssuesSection(theme, report),
-              const SizedBox(height: 24),
+              SizedBox(height: 24),
             ],
           ),
         ),
@@ -338,20 +339,20 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Icon(_levelIcon(report.level), color: levelColor, size: 28),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
                         report.levelLabel,
-                        key: const Key('syncDiagnosticsStatus'),
+                        key: Key('syncDiagnosticsStatus'),
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w800,
                           color: levelColor,
                         ),
                       ),
-                      const SizedBox(height: 2),
+                      SizedBox(height: 2),
                       Text(
                         'Actualizado: ${_formatDateTime(report.generatedAt)}',
                         style: theme.textTheme.bodySmall?.copyWith(
@@ -363,7 +364,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -371,12 +372,12 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                 _metricChip(
                   theme,
                   'Última sincronización: ${_formatDateTime(report.lastSyncedAt) ?? 'Nunca'}',
-                  key: const Key('syncDiagnosticsLastSync'),
+                  key: Key('syncDiagnosticsLastSync'),
                 ),
                 _metricChip(
                   theme,
                   'Pendientes: ${report.pendingTotal}',
-                  key: const Key('syncDiagnosticsPendingTotal'),
+                  key: Key('syncDiagnosticsPendingTotal'),
                   color: report.pendingTotal > 0
                       ? Colors.orange.shade800
                       : Colors.green.shade700,
@@ -384,7 +385,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                 _metricChip(
                   theme,
                   'Conflictos: ${report.conflictCount}',
-                  key: const Key('syncDiagnosticsConflicts'),
+                  key: Key('syncDiagnosticsConflicts'),
                   color: report.conflictCount > 0
                       ? theme.colorScheme.error
                       : Colors.green.shade700,
@@ -392,7 +393,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                 _metricChip(
                   theme,
                   report.pluginStatusLabel,
-                  key: const Key('syncDiagnosticsPluginStatus'),
+                  key: Key('syncDiagnosticsPluginStatus'),
                   color: report.pluginStatus == SyncPluginStatus.available
                       ? Colors.green.shade700
                       : report.pluginStatus == SyncPluginStatus.unknown
@@ -402,35 +403,35 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                 _metricChip(
                   theme,
                   _sessionLabel(report.session),
-                  key: const Key('syncDiagnosticsSessionStatus'),
+                  key: Key('syncDiagnosticsSessionStatus'),
                   color: report.session.authenticated
                       ? Colors.green.shade700
                       : theme.colorScheme.error,
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  key: const Key('syncDiagnosticsSyncNow'),
+                  key: Key('syncDiagnosticsSyncNow'),
                   onPressed: _syncing ? null : _syncNow,
                   icon: syncing
-                      ? const SizedBox(
+                      ? SizedBox(
                           width: 16,
                           height: 16,
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
-                      : const Icon(Icons.sync_rounded, size: 18),
+                      : Icon(Icons.sync_rounded, size: 18),
                   label:
                       Text(_syncing ? 'Sincronizando…' : 'Sincronizar ahora'),
                 ),
                 OutlinedButton.icon(
                   onPressed: () => unawaited(_load()),
-                  icon: const Icon(Icons.refresh_rounded, size: 18),
-                  label: const Text('Actualizar diagnóstico'),
+                  icon: Icon(Icons.refresh_rounded, size: 18),
+                  label: Text(context.l10n.refreshDiagnostics),
                 ),
               ],
             ),
@@ -472,7 +473,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                   ? 'Sin sesión de lectura activa'
                   : session.activeSessionId!,
             ),
-            const Divider(height: 20),
+            Divider(height: 20),
             _infoRow(
               theme,
               report.pluginStatus == SyncPluginStatus.available
@@ -542,7 +543,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -554,7 +555,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 1),
+                SizedBox(height: 1),
                 Text(
                   value,
                   softWrap: true,
@@ -580,9 +581,9 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
             children: [
               Icon(Icons.check_circle_outline_rounded,
                   color: Colors.green.shade700),
-              const SizedBox(width: 10),
-              const Expanded(
-                child: Text('No hay cambios pendientes de sincronizar.'),
+              SizedBox(width: 10),
+              Expanded(
+                child: Text(context.l10n.noPendingSyncChanges),
               ),
             ],
           ),
@@ -604,7 +605,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                     children: [
                       Icon(Icons.book_outlined,
                           color: theme.colorScheme.primary),
-                      const SizedBox(width: 8),
+                      SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           book.title,
@@ -616,21 +617,21 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Wrap(
                     spacing: 10,
                     runSpacing: 4,
                     children: [
-                      Text('Progreso: ${book.progressCount}'),
-                      Text('Ajustes: ${book.blobCount}'),
-                      Text('Anotaciones: ${book.annotationCount}'),
-                      Text('Total: ${book.total}'),
+                      Text(context.l10n.progressCount('${book.progressCount}')),
+                      Text(context.l10n.settingsCount('${book.blobCount}')),
+                      Text(context.l10n.annotationsCount('${book.annotationCount}')),
+                      Text(context.l10n.totalCount('${book.total}')),
                       if (book.latestChangeAt != null)
                         Text(
                             'Último cambio: ${_formatDateTime(book.latestChangeAt)}'),
                     ],
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
                     children: [
@@ -640,13 +641,13 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                             ? () => _retryItem(book.itemId)
                             : null,
                         icon: _retryingItemId == book.itemId
-                            ? const SizedBox(
+                            ? SizedBox(
                                 width: 14,
                                 height: 14,
                                 child:
                                     CircularProgressIndicator(strokeWidth: 2),
                               )
-                            : const Icon(Icons.refresh_rounded, size: 16),
+                            : Icon(Icons.refresh_rounded, size: 16),
                         label: Text(_retryingItemId == book.itemId
                             ? 'Reintentando…'
                             : 'Reintentar este libro'),
@@ -677,7 +678,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                       ? theme.colorScheme.error
                       : Colors.green.shade700,
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     hasConflicts
@@ -693,14 +694,14 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
               ],
             ),
             if (hasConflicts) ...[
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Align(
                 alignment: Alignment.centerRight,
                 child: FilledButton.tonalIcon(
-                  key: const Key('syncDiagnosticsOpenConflicts'),
+                  key: Key('syncDiagnosticsOpenConflicts'),
                   onPressed: () => unawaited(_openConflicts()),
-                  icon: const Icon(Icons.compare_arrows_rounded, size: 18),
-                  label: const Text('Revisar conflictos'),
+                  icon: Icon(Icons.compare_arrows_rounded, size: 18),
+                  label: Text(context.l10n.reviewConflicts),
                 ),
               ),
             ],
@@ -718,8 +719,8 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
           child: Row(
             children: [
               Icon(Icons.verified_outlined, color: Colors.green.shade700),
-              const SizedBox(width: 10),
-              const Expanded(child: Text('No hay errores recientes.')),
+              SizedBox(width: 10),
+              Expanded(child: Text(context.l10n.noRecentErrors)),
             ],
           ),
         ),
@@ -764,7 +765,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(error.message, softWrap: true),
-          const SizedBox(height: 2),
+          SizedBox(height: 2),
           Text(
             _formatDateTime(error.occurredAt) ?? '',
             style: theme.textTheme.bodySmall?.copyWith(
@@ -785,8 +786,8 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
             children: [
               Icon(Icons.check_circle_outline_rounded,
                   color: Colors.green.shade700),
-              const SizedBox(width: 10),
-              const Expanded(
+              SizedBox(width: 10),
+              Expanded(
                 child: Text(
                   'Sin incidencias detectadas. La sincronización está al día.',
                 ),
@@ -815,7 +816,7 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                         ? theme.colorScheme.error
                         : Colors.orange.shade800,
                   ),
-                  const SizedBox(width: 10),
+                  SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -825,9 +826,9 @@ class _SyncDiagnosticsScreenState extends State<SyncDiagnosticsScreen> {
                           style: theme.textTheme.titleSmall
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                        const SizedBox(height: 3),
+                        SizedBox(height: 3),
                         Text(issue.description, softWrap: true),
-                        const SizedBox(height: 6),
+                        SizedBox(height: 6),
                         Text(
                           'Acción: ${issue.actionLabel}',
                           style: theme.textTheme.bodySmall?.copyWith(

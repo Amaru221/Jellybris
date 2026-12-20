@@ -1,10 +1,9 @@
 // Deletes a downloaded book from disk and resets its local state.
 
-import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/variables.dart';

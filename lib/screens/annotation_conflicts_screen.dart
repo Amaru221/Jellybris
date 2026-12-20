@@ -4,7 +4,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/annotation_conflict.dart';
 import 'package:jellybris/models/book_annotation.dart';
@@ -14,6 +14,7 @@ import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 enum AnnotationConflictAction { keepLocal, keepRemote, keepBoth, markResolved }
 
@@ -85,7 +86,7 @@ class AnnotationConflictsScreen extends StatefulWidget {
 }
 
 class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
-  List<AnnotationConflict> _conflicts = const [];
+  List<AnnotationConflict> _conflicts = [];
   final Map<String, String> _titles = <String, String>{};
   bool _loading = true;
   String? _error;
@@ -95,7 +96,6 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
   String _userId = '';
   AnnotationConflictRepository? _conflictRepository;
   AnnotationConflictResolver? _resolver;
-  AnnotationSyncController? _annotationSyncController;
 
   @override
   void initState() {
@@ -198,14 +198,14 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Conflicto resuelto.')),
+          SnackBar(content: Text(context.l10n.conflictResolved)),
         );
       }
       await _load();
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo resolver el conflicto: $error')),
+          SnackBar(content: Text(context.l10n.conflictResolveError('$error'))),
         );
       }
     } finally {
@@ -229,9 +229,9 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
         title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.sync_problem_outlined, size: 22),
-            const SizedBox(width: 8),
-            const Flexible(
+            Icon(Icons.sync_problem_outlined, size: 22),
+            SizedBox(width: 8),
+            Flexible(
               child: Text(
                 'Conflictos de anotaciones',
                 overflow: TextOverflow.ellipsis,
@@ -239,9 +239,9 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
               ),
             ),
             if (_conflicts.isNotEmpty) ...[
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Container(
-                key: const Key('annotationConflictsCount'),
+                key: Key('annotationConflictsCount'),
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.errorContainer,
@@ -262,13 +262,13 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _loading ? null : _load,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
+          constraints: BoxConstraints(maxWidth: 1040),
           child: _buildBody(context, theme),
         ),
       ),
@@ -277,7 +277,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
 
   Widget _buildBody(BuildContext context, ThemeData theme) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
       return Center(
@@ -288,14 +288,14 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
             children: [
               Icon(Icons.error_outline,
                   size: 48, color: theme.colorScheme.error),
-              const SizedBox(height: 12),
-              Text('No se pudieron cargar los conflictos.\n$_error',
+              SizedBox(height: 12),
+              Text(context.l10n.conflictsLoadError('$_error'),
                   textAlign: TextAlign.center),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               FilledButton.tonalIcon(
                 onPressed: _load,
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reintentar'),
+                icon: Icon(Icons.refresh),
+                label: Text(context.l10n.actionRetry),
               ),
             ],
           ),
@@ -311,13 +311,13 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
             children: [
               Icon(Icons.task_alt_rounded,
                   size: 56, color: theme.colorScheme.primary),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Text(
                 'No hay conflictos de anotaciones pendientes.',
                 textAlign: TextAlign.center,
                 style: theme.textTheme.titleMedium,
               ),
-              const SizedBox(height: 6),
+              SizedBox(height: 6),
               Text(
                 'Las anotaciones locales y las del servidor están sincronizadas.',
                 textAlign: TextAlign.center,
@@ -332,7 +332,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
     return ListView.separated(
       padding: const EdgeInsets.all(14),
       itemCount: _conflicts.length,
-      separatorBuilder: (_, __) => const SizedBox(height: 12),
+      separatorBuilder: (_, __) => SizedBox(height: 12),
       itemBuilder: (context, index) =>
           _buildConflictCard(context, theme, _conflicts[index]),
     );
@@ -367,7 +367,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
               children: [
                 Icon(Icons.menu_book_outlined,
                     color: theme.colorScheme.primary, size: 21),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -379,7 +379,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                         style: theme.textTheme.titleSmall
                             ?.copyWith(fontWeight: FontWeight.w700),
                       ),
-                      const SizedBox(height: 2),
+                      SizedBox(height: 2),
                       Text(
                         '${annotationConflictKindLabel(local.kind)} · '
                         '${local.format.toUpperCase()} · $detected',
@@ -392,7 +392,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             LayoutBuilder(
               builder: (context, constraints) {
                 final wide = constraints.maxWidth >= 620;
@@ -415,7 +415,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(child: localCard),
-                      const SizedBox(width: 12),
+                      SizedBox(width: 12),
                       Expanded(child: remoteCard),
                     ],
                   );
@@ -423,13 +423,13 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                 return Column(
                   children: [
                     localCard,
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     remoteCard,
                   ],
                 );
               },
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
@@ -440,8 +440,8 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                       ? null
                       : () => _resolve(
                           conflict, AnnotationConflictAction.keepLocal),
-                  icon: const Icon(Icons.phone_android_rounded, size: 17),
-                  label: const Text('Conservar local'),
+                  icon: Icon(Icons.phone_android_rounded, size: 17),
+                  label: Text(context.l10n.keepLocal),
                 ),
                 FilledButton.tonalIcon(
                   key: Key('conflictKeepRemote-${conflict.id}'),
@@ -449,8 +449,8 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                       ? null
                       : () => _resolve(
                           conflict, AnnotationConflictAction.keepRemote),
-                  icon: const Icon(Icons.cloud_done_outlined, size: 17),
-                  label: const Text('Conservar remota'),
+                  icon: Icon(Icons.cloud_done_outlined, size: 17),
+                  label: Text(context.l10n.keepRemote),
                 ),
                 OutlinedButton.icon(
                   key: Key('conflictKeepBoth-${conflict.id}'),
@@ -458,8 +458,8 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                       ? null
                       : () =>
                           _resolve(conflict, AnnotationConflictAction.keepBoth),
-                  icon: const Icon(Icons.copy_all_outlined, size: 17),
-                  label: const Text('Conservar ambas'),
+                  icon: Icon(Icons.copy_all_outlined, size: 17),
+                  label: Text(context.l10n.keepBoth),
                 ),
                 TextButton.icon(
                   key: Key('conflictMarkResolved-${conflict.id}'),
@@ -467,8 +467,8 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                       ? null
                       : () => _resolve(
                           conflict, AnnotationConflictAction.markResolved),
-                  icon: const Icon(Icons.check_rounded, size: 17),
-                  label: const Text('Marcar resuelto'),
+                  icon: Icon(Icons.check_rounded, size: 17),
+                  label: Text(context.l10n.markResolved),
                 ),
               ],
             ),
@@ -513,7 +513,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                 size: 18,
                 color: statusColor,
               ),
-              const SizedBox(width: 7),
+              SizedBox(width: 7),
               Expanded(
                 child: Text(
                   label,
@@ -525,7 +525,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 4),
+          SizedBox(height: 4),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
             decoration: BoxDecoration(
@@ -540,7 +540,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
                   ?.copyWith(color: statusColor, fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           _fieldRow(
               theme, 'Tipo', annotationConflictKindLabel(annotation.kind)),
           _fieldRow(
@@ -552,7 +552,7 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
             theme,
             'Ubicación',
             annotation.page > 0
-                ? 'Página ${annotation.page}'
+                ? context.l10n.pageNumberLabel('${annotation.page}')
                 : (annotation.cfiStart.isNotEmpty
                     ? 'CFI ${annotation.cfiStart}'
                     : 'Sin localizador'),
@@ -563,26 +563,25 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
             _formatDateTime(annotation.updatedAt),
           ),
           if (!deleted && annotation.selectedText.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(
               'Texto seleccionado',
               style: theme.textTheme.labelSmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 2),
+            SizedBox(height: 2),
             SelectableText(
               annotation.selectedText,
               style: theme.textTheme.bodySmall,
             ),
           ],
           if (!deleted && annotation.note.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Nota',
+            SizedBox(height: 6),
+            Text(context.l10n.note,
               style: theme.textTheme.labelSmall
                   ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
             ),
-            const SizedBox(height: 2),
+            SizedBox(height: 2),
             SelectableText(
               annotation.note,
               style: theme.textTheme.bodySmall,
@@ -643,7 +642,7 @@ Future<int> loadAnnotationConflictCount({String? userId}) async {
     final prefs = await SharedPreferences.getInstance();
     final resolved = userId?.trim() ?? prefs.getString('UserId')?.trim() ?? '';
     if (resolved.isEmpty) return 0;
-    return AnnotationConflictRepository(isar).countForUser(resolved);
+    return await AnnotationConflictRepository(isar).countForUser(resolved);
   } catch (_) {
     // Databases opened before E7 or in tests without the conflict schema.
     return 0;
@@ -678,7 +677,7 @@ class _AnnotationConflictsIconButtonState
   @override
   Widget build(BuildContext context) {
     return IconButton(
-      key: const Key('annotationConflictsButton'),
+      key: Key('annotationConflictsButton'),
       tooltip: _count > 0
           ? 'Conflictos de anotaciones ($_count pendientes)'
           : 'Conflictos de anotaciones',
@@ -693,7 +692,7 @@ class _AnnotationConflictsIconButtonState
       icon: Badge.count(
         count: _count,
         isLabelVisible: _count > 0,
-        child: const Icon(Icons.sync_problem_outlined),
+        child: Icon(Icons.sync_problem_outlined),
       ),
     );
   }

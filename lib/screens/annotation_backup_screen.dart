@@ -7,9 +7,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/annotation_transfer_service.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
@@ -17,6 +16,7 @@ import 'package:jellybris/services/library_backup_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 typedef AnnotationSaveFileCallback = Future<bool> Function(
   String suggestedName,
@@ -179,7 +179,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                     data.titleFor(annotation).toLowerCase().contains(query);
               }).toList();
               return AlertDialog(
-                title: const Text('Seleccionar anotaciones'),
+                title: Text(context.l10n.selectAnnotations),
                 content: SizedBox(
                   width: 520,
                   height: 460,
@@ -188,17 +188,17 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                       TextField(
                         controller: queryController,
                         onChanged: (_) => setDialogState(() {}),
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           prefixIcon: Icon(Icons.search),
                           hintText: 'Buscar por texto o libro',
                           isDense: true,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      SizedBox(height: 8),
                       Expanded(
                         child: annotations.isEmpty
-                            ? const Center(
-                                child: Text('No hay anotaciones para mostrar.'))
+                            ? Center(
+                                child: Text(context.l10n.noAnnotationsToShow))
                             : ListView.builder(
                                 itemCount: annotations.length,
                                 itemBuilder: (context, index) {
@@ -239,11 +239,11 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                 actions: [
                   TextButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancelar'),
+                    child: Text(context.l10n.cancel),
                   ),
                   FilledButton(
                     onPressed: () => Navigator.of(context).pop(selected),
-                    child: const Text('Usar selección'),
+                    child: Text(context.l10n.useSelection),
                   ),
                 ],
               );
@@ -256,7 +256,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
         _selectedIds = result.isEmpty ? null : result;
       });
     } catch (error) {
-      _showMessage('No se pudieron cargar las anotaciones: $error');
+      _showMessage(context.l10n.annotationsLoadError('$error'));
     }
   }
 
@@ -308,7 +308,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
     final service = _importService;
     if (service == null) return;
     try {
-      final bytes = await _pickFile('Anotaciones JSON', const ['json']);
+      final bytes = await _pickFile('Anotaciones JSON', ['json']);
       if (bytes == null) return;
       final text = utf8.decode(bytes);
       final preview = await service.preview(userId: _userId, jsonText: text);
@@ -417,7 +417,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
     final service = _backupService;
     if (service == null) return;
     try {
-      final bytes = await _pickFile('Backup Jellybris', const ['zip', 'json']);
+      final bytes = await _pickFile('Backup Jellybris', ['zip', 'json']);
       if (bytes == null) return;
       setState(() => _busy = true);
       final isZip = bytes.length >= 2 && bytes[0] == 0x50 && bytes[1] == 0x4B;
@@ -453,13 +453,13 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Exportar, importar y backup',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : _initError != null
               ? Center(
                   child: Padding(
@@ -469,20 +469,20 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                 )
               : Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 960),
+                    constraints: BoxConstraints(maxWidth: 960),
                     child: ListView(
                       padding: const EdgeInsets.all(12),
                       children: [
-                        if (_busy) const LinearProgressIndicator(),
+                        if (_busy) LinearProgressIndicator(),
                         _sectionTitle('Exportar anotaciones', theme),
                         _buildExportCard(theme),
-                        const SizedBox(height: 18),
+                        SizedBox(height: 18),
                         _sectionTitle('Importar anotaciones', theme),
                         _buildImportCard(theme),
-                        const SizedBox(height: 18),
+                        SizedBox(height: 18),
                         _sectionTitle('Backup de biblioteca local', theme),
                         _buildBackupCard(theme),
-                        const SizedBox(height: 24),
+                        SizedBox(height: 24),
                       ],
                     ),
                   ),
@@ -517,48 +517,48 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
               style: theme.textTheme.bodyMedium
                   ?.copyWith(fontWeight: FontWeight.w600),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 OutlinedButton.icon(
-                  key: const Key('backupPickAnnotations'),
+                  key: Key('backupPickAnnotations'),
                   onPressed: _busy ? null : _pickAnnotations,
-                  icon: const Icon(Icons.checklist_rounded, size: 18),
-                  label: const Text('Elegir anotaciones'),
+                  icon: Icon(Icons.checklist_rounded, size: 18),
+                  label: Text(context.l10n.chooseAnnotations),
                 ),
                 if (_selectedIds != null)
                   TextButton(
                     onPressed: _busy
                         ? null
                         : () => setState(() => _selectedIds = null),
-                    child: const Text('Usar todas'),
+                    child: Text(context.l10n.useAll),
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  key: const Key('backupExportJson'),
+                  key: Key('backupExportJson'),
                   onPressed: _busy ? null : () => _exportAnnotations('json'),
-                  icon: const Icon(Icons.data_object_rounded, size: 18),
-                  label: const Text('Exportar JSON'),
+                  icon: Icon(Icons.data_object_rounded, size: 18),
+                  label: Text(context.l10n.exportJson),
                 ),
                 OutlinedButton.icon(
-                  key: const Key('backupExportMarkdown'),
+                  key: Key('backupExportMarkdown'),
                   onPressed: _busy ? null : () => _exportAnnotations('md'),
-                  icon: const Icon(Icons.description_outlined, size: 18),
-                  label: const Text('Exportar Markdown'),
+                  icon: Icon(Icons.description_outlined, size: 18),
+                  label: Text(context.l10n.exportMarkdown),
                 ),
                 OutlinedButton.icon(
-                  key: const Key('backupExportCsv'),
+                  key: Key('backupExportCsv'),
                   onPressed: _busy ? null : () => _exportAnnotations('csv'),
-                  icon: const Icon(Icons.table_chart_outlined, size: 18),
-                  label: const Text('Exportar CSV'),
+                  icon: Icon(Icons.table_chart_outlined, size: 18),
+                  label: Text(context.l10n.exportCsv),
                 ),
               ],
             ),
@@ -582,17 +582,17 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
               runSpacing: 8,
               children: [
                 FilledButton.tonalIcon(
-                  key: const Key('backupPickImport'),
+                  key: Key('backupPickImport'),
                   onPressed: _busy ? null : _pickImportFile,
-                  icon: const Icon(Icons.file_open_outlined, size: 18),
-                  label: const Text('Elegir JSON de anotaciones'),
+                  icon: Icon(Icons.file_open_outlined, size: 18),
+                  label: Text(context.l10n.chooseAnnotationsJson),
                 ),
               ],
             ),
             if (preview != null) ...[
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Container(
-                key: const Key('backupImportPreview'),
+                key: Key('backupImportPreview'),
                 width: double.infinity,
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -608,14 +608,14 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                       style: theme.textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Wrap(
                       spacing: 12,
                       runSpacing: 4,
                       children: [
-                        Text('Total: ${preview.annotations.length}'),
-                        Text('Nuevas: ${preview.newCount}'),
-                        Text('Existentes: ${preview.existingCount}'),
+                        Text(context.l10n.totalCount('${preview.annotations.length}')),
+                        Text(context.l10n.newCount('${preview.newCount}')),
+                        Text(context.l10n.existingCount('${preview.existingCount}')),
                         Text(
                           'Conflictos: ${preview.conflictCount}',
                           style: TextStyle(
@@ -629,24 +629,24 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Text(
                       'Estrategia de fusión',
                       style: theme.textTheme.labelMedium
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                     DropdownButton<AnnotationImportStrategy>(
-                      key: const Key('backupImportStrategy'),
+                      key: Key('backupImportStrategy'),
                       value: _strategy,
                       isExpanded: true,
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: AnnotationImportStrategy.addNewOnly,
-                          child: Text('Añadir solo nuevas (omitir existentes)'),
+                          child: Text(context.l10n.importAddNewOnly),
                         ),
                         DropdownMenuItem(
                           value: AnnotationImportStrategy.updateExisting,
-                          child: Text('Añadir nuevas y actualizar existentes'),
+                          child: Text(context.l10n.importAddAndUpdate),
                         ),
                         DropdownMenuItem(
                           value: AnnotationImportStrategy.keepBothOnConflict,
@@ -660,7 +660,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                       },
                     ),
                     if (preview.conflicts.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       ExpansionTile(
                         tilePadding: EdgeInsets.zero,
                         title: Text(
@@ -691,17 +691,17 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                         ],
                       ),
                     ],
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
                       children: [
                         FilledButton.icon(
-                          key: const Key('backupApplyImport'),
+                          key: Key('backupApplyImport'),
                           onPressed: _busy ? null : _applyImport,
                           icon:
-                              const Icon(Icons.download_done_rounded, size: 18),
-                          label: const Text('Aplicar importación'),
+                              Icon(Icons.download_done_rounded, size: 18),
+                          label: Text(context.l10n.applyImport),
                         ),
                         TextButton(
                           onPressed: _busy
@@ -710,7 +710,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                                     _importPreview = null;
                                     _importText = null;
                                   }),
-                          child: const Text('Cancelar'),
+                          child: Text(context.l10n.cancel),
                         ),
                       ],
                     ),
@@ -719,9 +719,9 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
               ),
             ],
             if (result != null) ...[
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Card(
-                key: const Key('backupImportResult'),
+                key: Key('backupImportResult'),
                 margin: EdgeInsets.zero,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
@@ -748,46 +748,46 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             CheckboxListTile(
-              key: const Key('backupIncludeCovers'),
+              key: Key('backupIncludeCovers'),
               contentPadding: EdgeInsets.zero,
               value: _includeCovers,
               onChanged: (value) {
                 if (value == null) return;
                 setState(() => _includeCovers = value);
               },
-              title: const Text('Incluir portadas en el ZIP'),
-              subtitle: const Text(
+              title: Text(context.l10n.includeCoversInZip),
+              subtitle: Text(
                   'Añade portadas locales y notas en Markdown/JSON al backup ZIP.'),
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
                 FilledButton.icon(
-                  key: const Key('backupCreateZip'),
+                  key: Key('backupCreateZip'),
                   onPressed: _busy ? null : _createBackupZip,
-                  icon: const Icon(Icons.archive_outlined, size: 18),
-                  label: const Text('Crear backup ZIP'),
+                  icon: Icon(Icons.archive_outlined, size: 18),
+                  label: Text(context.l10n.createBackupZip),
                 ),
                 OutlinedButton.icon(
-                  key: const Key('backupCreateJson'),
+                  key: Key('backupCreateJson'),
                   onPressed: _busy ? null : _createBackupJson,
-                  icon: const Icon(Icons.save_outlined, size: 18),
-                  label: const Text('Backup JSON'),
+                  icon: Icon(Icons.save_outlined, size: 18),
+                  label: Text(context.l10n.backupJson),
                 ),
                 OutlinedButton.icon(
-                  key: const Key('backupRestore'),
+                  key: Key('backupRestore'),
                   onPressed: _busy ? null : _restoreBackup,
-                  icon: const Icon(Icons.restore_rounded, size: 18),
-                  label: const Text('Restaurar backup'),
+                  icon: Icon(Icons.restore_rounded, size: 18),
+                  label: Text(context.l10n.restoreBackup),
                 ),
               ],
             ),
             if (restore != null) ...[
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Container(
-                key: const Key('backupRestoreResult'),
+                key: Key('backupRestoreResult'),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: Colors.green.withValues(alpha: 0.10),
@@ -801,7 +801,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                 ),
               ),
             ],
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             Text(
               'El backup incluye libros/descargas locales (metadatos), colecciones, anotaciones y conflictos del usuario. '
               'La restauración valida el checksum SHA-256 antes de escribir y nunca borra datos existentes que no estén en el backup.',

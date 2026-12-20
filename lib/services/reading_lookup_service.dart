@@ -10,6 +10,7 @@ import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/variables.dart';
 
 const String lookupExternalEnabledPreference = 'lookupExternalEnabled';
 const String lookupCacheEnabledPreference = 'lookupCacheEnabled';
@@ -323,7 +324,7 @@ class ReadingLookupService {
           });
         }
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in reading_lookup_service.dart: $e'); }
   }
 
   Future<void> _persistDiskCache() async {
@@ -331,7 +332,7 @@ class ReadingLookupService {
       if (cacheStorage != null) return;
       final prefs = await _getPrefs();
       await prefs.setString(lookupCacheStorageKey, jsonEncode(_diskCache));
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in reading_lookup_service.dart: $e'); }
   }
 
   String _cacheKey(LookupAction action, String query, LookupSettings settings) {
@@ -372,7 +373,7 @@ class ReadingLookupService {
               Map<String, dynamic>.from(jsonDecode(raw) as Map));
           _memoryCache[key] = decoded;
           return decoded.copyWith(fromCache: true);
-        } catch (_) {}
+        } catch (e) { logger.w('Swallowed error in reading_lookup_service.dart: $e'); }
       }
     }
 

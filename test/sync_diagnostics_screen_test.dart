@@ -1,5 +1,6 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/screens/sync_diagnostics_screen.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
@@ -48,7 +49,12 @@ SyncHealthReport _report({
   );
 }
 
-Widget _app(Widget child) => MaterialApp(home: child);
+Widget _app(Widget child) => MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: child,
+    );
 
 void main() {
   testWidgets('shows health summary, pending books, errors and causes',

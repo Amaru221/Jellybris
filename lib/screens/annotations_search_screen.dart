@@ -4,7 +4,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/screens/readingScreen.dart';
@@ -13,6 +13,7 @@ import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 typedef AnnotationSearchOpenCallback = Future<void> Function(
   BookAnnotation annotation,
@@ -47,8 +48,8 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
 
   BookAnnotationRepository? _repository;
   String _userId = '';
-  AnnotationSearchFilter _filter = const AnnotationSearchFilter();
-  List<BookAnnotation> _items = const [];
+  AnnotationSearchFilter _filter = AnnotationSearchFilter();
+  List<BookAnnotation> _items = [];
   Map<String, String> _titles = const {};
   int _total = 0;
   bool _hasMore = false;
@@ -162,7 +163,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
     _filter = _filter.copyWith(query: value);
     setState(() {});
     _debounce?.cancel();
-    _debounce = Timer(const Duration(milliseconds: 250), () {
+    _debounce = Timer(Duration(milliseconds: 250), () {
       unawaited(_runSearch(reset: true));
     });
   }
@@ -217,7 +218,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
         ? DateTimeRange(
             start: localDate(_filter.updatedFrom!),
             end: localDate(
-                _filter.updatedBefore!.subtract(const Duration(days: 1))),
+                _filter.updatedBefore!.subtract(Duration(days: 1))),
           )
         : null;
     final range = await showDateRangePicker(
@@ -233,7 +234,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
       range.end.year,
       range.end.month,
       range.end.day,
-    ).add(const Duration(days: 1)).toUtc();
+    ).add(Duration(days: 1)).toUtc();
     _updateFilter(_filter.copyWith(updatedFrom: from, updatedBefore: before));
   }
 
@@ -248,13 +249,13 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
     }
 
     if (_filter.updatedFrom != null && _filter.updatedBefore != null) {
-      final end = _filter.updatedBefore!.subtract(const Duration(days: 1));
+      final end = _filter.updatedBefore!.subtract(Duration(days: 1));
       return '${format(_filter.updatedFrom!)} – ${format(end)}';
     }
     if (_filter.updatedFrom != null) {
       return 'Desde ${format(_filter.updatedFrom!)}';
     }
-    return 'Hasta ${format(_filter.updatedBefore!.subtract(const Duration(days: 1)))}';
+    return 'Hasta ${format(_filter.updatedBefore!.subtract(Duration(days: 1)))}';
   }
 
   @override
@@ -262,7 +263,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Búsqueda global',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
@@ -270,30 +271,30 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
           IconButton(
             tooltip: 'Actualizar',
             onPressed: () => unawaited(_runSearch(reset: true)),
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1040),
+          constraints: BoxConstraints(maxWidth: 1040),
           child: Column(
             children: [
               Padding(
                 padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
                 child: TextField(
-                  key: const Key('annotationSearchField'),
+                  key: Key('annotationSearchField'),
                   controller: _queryController,
                   onChanged: _onQueryChanged,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                     hintText: 'Buscar por nota, texto o título del libro',
-                    prefixIcon: const Icon(Icons.search),
+                    prefixIcon: Icon(Icons.search),
                     suffixIcon: _queryController.text.isEmpty
                         ? null
                         : IconButton(
                             tooltip: 'Limpiar búsqueda',
-                            icon: const Icon(Icons.close),
+                            icon: Icon(Icons.close),
                             onPressed: () {
                               _queryController.clear();
                               _onQueryChanged('');
@@ -320,42 +321,42 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                   children: [
                     Text(
                       '$_total resultado${_total == 1 ? '' : 's'}',
-                      key: const Key('annotationSearchCount'),
+                      key: Key('annotationSearchCount'),
                       style: theme.textTheme.labelLarge?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                     DropdownButton<AnnotationGlobalSort>(
-                      key: const Key('annotationSearchSort'),
+                      key: Key('annotationSearchSort'),
                       value: _filter.sort,
                       isDense: true,
                       underline: const SizedBox.shrink(),
                       style: theme.textTheme.bodySmall,
-                      items: const [
+                      items: [
                         DropdownMenuItem(
                           value: AnnotationGlobalSort.updatedNewest,
-                          child: Text('Recientes primero'),
+                          child: Text(context.l10n.sortNewestFirst),
                         ),
                         DropdownMenuItem(
                           value: AnnotationGlobalSort.updatedOldest,
-                          child: Text('Más antiguos primero'),
+                          child: Text(context.l10n.sortOldestFirst),
                         ),
                         DropdownMenuItem(
                           value: AnnotationGlobalSort.createdNewest,
-                          child: Text('Creados recientemente'),
+                          child: Text(context.l10n.sortRecentlyCreated),
                         ),
                         DropdownMenuItem(
                           value: AnnotationGlobalSort.createdOldest,
-                          child: Text('Creados primero'),
+                          child: Text(context.l10n.sortCreatedFirst),
                         ),
                         DropdownMenuItem(
                           value: AnnotationGlobalSort.bookTitle,
-                          child: Text('Título del libro (A-Z)'),
+                          child: Text(context.l10n.sortBookTitleAZ),
                         ),
                         DropdownMenuItem(
                           value: AnnotationGlobalSort.page,
-                          child: Text('Página'),
+                          child: Text(context.l10n.pageLabel),
                         ),
                       ],
                       onChanged: (value) {
@@ -367,7 +368,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                 ),
               ),
               ExpansionTile(
-                key: const Key('annotationSearchFilters'),
+                key: Key('annotationSearchFilters'),
                 tilePadding: const EdgeInsets.symmetric(horizontal: 14),
                 childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
                 title: Text(
@@ -377,10 +378,10 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                   style: theme.textTheme.labelLarge
                       ?.copyWith(fontWeight: FontWeight.w600),
                 ),
-                trailing: const Icon(Icons.tune_rounded),
+                trailing: Icon(Icons.tune_rounded),
                 children: [_buildFilters(theme)],
               ),
-              const Divider(height: 1),
+              Divider(height: 1),
               Expanded(child: _buildResults(theme)),
             ],
           ),
@@ -399,47 +400,47 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
           runSpacing: 6,
           children: [
             ChoiceChip(
-              key: const Key('annotationSearchKindAll'),
-              label: const Text('Todos'),
+              key: Key('annotationSearchKindAll'),
+              label: Text(context.l10n.all),
               selected: filter.kind == null,
               onSelected: (_) =>
                   _updateFilter(filter.copyWith(clearKind: true)),
             ),
             ChoiceChip(
-              key: const Key('annotationSearchKindHighlight'),
-              label: const Text('Subrayados'),
+              key: Key('annotationSearchKindHighlight'),
+              label: Text(context.l10n.highlights),
               selected: filter.kind == AnnotationKind.highlight,
               onSelected: (_) => _updateFilter(
                   filter.copyWith(kind: AnnotationKind.highlight)),
             ),
             ChoiceChip(
-              key: const Key('annotationSearchKindNote'),
-              label: const Text('Notas'),
+              key: Key('annotationSearchKindNote'),
+              label: Text(context.l10n.notes),
               selected: filter.kind == AnnotationKind.note,
               onSelected: (_) =>
                   _updateFilter(filter.copyWith(kind: AnnotationKind.note)),
             ),
             ChoiceChip(
-              key: const Key('annotationSearchKindBookmark'),
-              label: const Text('Marcadores'),
+              key: Key('annotationSearchKindBookmark'),
+              label: Text(context.l10n.bookmarks),
               selected: filter.kind == AnnotationKind.bookmark,
               onSelected: (_) =>
                   _updateFilter(filter.copyWith(kind: AnnotationKind.bookmark)),
             ),
           ],
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
             ChoiceChip(
-              label: const Text('Todos los formatos'),
+              label: Text(context.l10n.allFormats),
               selected: filter.format == null,
               onSelected: (_) =>
                   _updateFilter(filter.copyWith(clearFormat: true)),
             ),
-            for (final format in const ['epub', 'pdf', 'cbz', 'cbr'])
+            for (final format in ['epub', 'pdf', 'cbz', 'cbr'])
               ChoiceChip(
                 key: Key('annotationSearchFormat-$format'),
                 label: Text(format.toUpperCase()),
@@ -449,7 +450,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 6,
@@ -470,7 +471,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                 label: 'Filtrar por color',
                 child: InkWell(
                   key: Key('annotationSearchColor-$color'),
-                  customBorder: const CircleBorder(),
+                  customBorder: CircleBorder(),
                   onTap: () => _updateFilter(
                     filter.copyWith(
                       color: filter.color == color ? null : color,
@@ -495,13 +496,13 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Wrap(
           spacing: 6,
           runSpacing: 6,
           children: [
             ChoiceChip(
-              label: const Text('Cualquier estado'),
+              label: Text(context.l10n.anyStatus),
               selected: filter.syncStatus == null,
               onSelected: (_) =>
                   _updateFilter(filter.copyWith(clearSyncStatus: true)),
@@ -516,16 +517,16 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
               ),
           ],
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 6,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             OutlinedButton.icon(
-              key: const Key('annotationSearchDateRange'),
+              key: Key('annotationSearchDateRange'),
               onPressed: _pickDateRange,
-              icon: const Icon(Icons.date_range_outlined, size: 18),
+              icon: Icon(Icons.date_range_outlined, size: 18),
               label: Text(_dateFilterLabel()),
             ),
             if (filter.updatedFrom != null || filter.updatedBefore != null)
@@ -534,19 +535,19 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                   clearUpdatedFrom: true,
                   clearUpdatedBefore: true,
                 )),
-                child: const Text('Quitar fecha'),
+                child: Text(context.l10n.clearDate),
               ),
             if (_activeFilterCount > 0)
               TextButton.icon(
-                key: const Key('annotationSearchClearFilters'),
+                key: Key('annotationSearchClearFilters'),
                 onPressed: () => _updateFilter(
                   AnnotationSearchFilter(
                     query: _filter.query,
                     sort: _filter.sort,
                   ),
                 ),
-                icon: const Icon(Icons.filter_alt_off_outlined, size: 18),
-                label: const Text('Limpiar filtros'),
+                icon: Icon(Icons.filter_alt_off_outlined, size: 18),
+                label: Text(context.l10n.clearFilters),
               ),
           ],
         ),
@@ -556,7 +557,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
 
   Widget _buildResults(ThemeData theme) {
     if (_loading) {
-      return const Center(child: CircularProgressIndicator());
+      return Center(child: CircularProgressIndicator());
     }
     if (_error != null) {
       return Center(
@@ -567,14 +568,14 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
             children: [
               Icon(Icons.error_outline,
                   size: 48, color: theme.colorScheme.error),
-              const SizedBox(height: 10),
-              Text('No se pudieron cargar las anotaciones.\n$_error',
+              SizedBox(height: 10),
+              Text(context.l10n.annotationsLoadError('$_error'),
                   textAlign: TextAlign.center),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               FilledButton.tonalIcon(
                 onPressed: () => unawaited(_runSearch(reset: true)),
-                icon: const Icon(Icons.refresh),
-                label: const Text('Reintentar'),
+                icon: Icon(Icons.refresh),
+                label: Text(context.l10n.actionRetry),
               ),
             ],
           ),
@@ -590,7 +591,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
             children: [
               Icon(Icons.search_off_rounded,
                   size: 56, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(height: 10),
+              SizedBox(height: 10),
               Text(
                 _filter.hasActiveFilters
                     ? 'No hay anotaciones que coincidan con la búsqueda.'
@@ -615,14 +616,14 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
       );
     }
     return ListView.separated(
-      key: const Key('annotationSearchResults'),
+      key: Key('annotationSearchResults'),
       controller: _scrollController,
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 20),
       itemCount: _items.length + (_loadingMore ? 1 : 0),
-      separatorBuilder: (_, __) => const SizedBox(height: 8),
+      separatorBuilder: (_, __) => SizedBox(height: 8),
       itemBuilder: (context, index) {
         if (index >= _items.length) {
-          return const Padding(
+          return Padding(
             padding: EdgeInsets.symmetric(vertical: 12),
             child: Center(
               child: SizedBox(
@@ -646,7 +647,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
     final status = annotationSyncStatus(annotation);
     final title = _titleFor(annotation);
     final location = annotation.page > 0
-        ? 'Página ${annotation.page}'
+        ? context.l10n.pageNumberLabel('${annotation.page}')
         : (annotation.cfiStart.isNotEmpty
             ? 'CFI ${annotation.cfiStart}'
             : 'Sin localizador');
@@ -671,7 +672,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                   borderRadius: BorderRadius.circular(3),
                 ),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: 10),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -680,7 +681,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                       children: [
                         Icon(_kindIcon(annotation.kind),
                             size: 17, color: theme.colorScheme.primary),
-                        const SizedBox(width: 6),
+                        SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             title,
@@ -692,7 +693,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    SizedBox(height: 3),
                     Wrap(
                       spacing: 8,
                       runSpacing: 2,
@@ -714,7 +715,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                           children: [
                             Icon(_syncIcon(status),
                                 size: 13, color: _syncColor(status, theme)),
-                            const SizedBox(width: 3),
+                            SizedBox(width: 3),
                             Text(
                               annotationSyncLabel(status),
                               style: theme.textTheme.labelSmall?.copyWith(
@@ -726,7 +727,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                       ],
                     ),
                     if (preview.isNotEmpty) ...[
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         preview,
                         maxLines: 3,
@@ -736,7 +737,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                     ],
                     if (annotation.selectedText.isNotEmpty &&
                         annotation.note.isNotEmpty) ...[
-                      const SizedBox(height: 3),
+                      SizedBox(height: 3),
                       Text(
                         annotation.selectedText,
                         maxLines: 2,
@@ -747,7 +748,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                         ),
                       ),
                     ],
-                    const SizedBox(height: 5),
+                    SizedBox(height: 5),
                     Text(
                       _formatDateTime(annotation.updatedAt),
                       style: theme.textTheme.labelSmall?.copyWith(
@@ -757,7 +758,7 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
                   ],
                 ),
               ),
-              const SizedBox(width: 4),
+              SizedBox(width: 4),
               Icon(Icons.chevron_right_rounded,
                   color: theme.colorScheme.onSurfaceVariant),
             ],

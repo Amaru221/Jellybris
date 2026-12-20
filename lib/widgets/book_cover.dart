@@ -4,7 +4,7 @@
 import 'dart:io';
 
 import 'package:fancy_shimmer_image/fancy_shimmer_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 class BookCover extends StatelessWidget {
   final String imageUrl;
@@ -75,7 +75,7 @@ class BookCover extends StatelessWidget {
               height: 112,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: palette.$3.withOpacity(0.12),
+                color: palette.$3.withValues(alpha: 0.12),
               ),
             ),
           ),
@@ -88,7 +88,7 @@ class BookCover extends StatelessWidget {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: palette.$3.withOpacity(0.16),
+                  color: palette.$3.withValues(alpha: 0.16),
                   width: 14,
                 ),
               ),
@@ -103,7 +103,7 @@ class BookCover extends StatelessWidget {
                   width: 26,
                   height: 2,
                   decoration: BoxDecoration(
-                    color: palette.$3.withOpacity(0.9),
+                    color: palette.$3.withValues(alpha: 0.9),
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -112,7 +112,7 @@ class BookCover extends StatelessWidget {
                   Icon(
                     fallbackIcon,
                     size: 18,
-                    color: palette.$3.withOpacity(0.9),
+                    color: palette.$3.withValues(alpha: 0.9),
                   ),
                   const SizedBox(height: 8),
                 ],
@@ -122,14 +122,14 @@ class BookCover extends StatelessWidget {
                     maxLines: 4,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: Colors.white.withOpacity(0.95),
+                      color: Colors.white.withValues(alpha: 0.95),
                       fontSize: 15,
                       fontWeight: FontWeight.w800,
                       height: 1.18,
                       letterSpacing: -0.1,
                       shadows: [
                         Shadow(
-                          color: Colors.black.withOpacity(0.25),
+                          color: Colors.black.withValues(alpha: 0.25),
                           blurRadius: 8,
                           offset: const Offset(0, 2),
                         ),
@@ -144,7 +144,7 @@ class BookCover extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: palette.$3.withOpacity(0.82),
+                      color: palette.$3.withValues(alpha: 0.82),
                       fontSize: 10.5,
                       fontWeight: FontWeight.w600,
                       letterSpacing: 0.2,
@@ -156,8 +156,8 @@ class BookCover extends StatelessWidget {
                   width: 18,
                   height: 1,
                   color: isDark
-                      ? Colors.white.withOpacity(0.28)
-                      : Colors.white.withOpacity(0.38),
+                      ? Colors.white.withValues(alpha: 0.28)
+                      : Colors.white.withValues(alpha: 0.38),
                 ),
               ],
             ),
@@ -206,7 +206,7 @@ class BookCover extends StatelessWidget {
           borderRadius: radius,
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.5 : 0.24),
+              color: Colors.black.withValues(alpha: isDark ? 0.5 : 0.24),
               blurRadius: 14,
               offset: const Offset(0, 7),
             ),
@@ -227,9 +227,9 @@ class BookCover extends StatelessWidget {
                       end: Alignment.centerRight,
                       stops: const [0.0, 0.045, 0.075, 0.16, 1.0],
                       colors: [
-                        Colors.black.withOpacity(0.34),
-                        Colors.black.withOpacity(0.16),
-                        Colors.white.withOpacity(0.12),
+                        Colors.black.withValues(alpha: 0.34),
+                        Colors.black.withValues(alpha: 0.16),
+                        Colors.white.withValues(alpha: 0.12),
                         Colors.transparent,
                         Colors.transparent,
                       ],
@@ -246,10 +246,10 @@ class BookCover extends StatelessWidget {
                       end: Alignment.bottomRight,
                       stops: const [0.0, 0.3, 0.62, 1.0],
                       colors: [
-                        Colors.white.withOpacity(isDark ? 0.12 : 0.16),
-                        Colors.white.withOpacity(0.015),
+                        Colors.white.withValues(alpha: isDark ? 0.12 : 0.16),
+                        Colors.white.withValues(alpha: 0.015),
                         Colors.transparent,
-                        Colors.black.withOpacity(0.10),
+                        Colors.black.withValues(alpha: 0.10),
                       ],
                     ),
                   ),
@@ -260,7 +260,7 @@ class BookCover extends StatelessWidget {
                   decoration: BoxDecoration(
                     borderRadius: radius,
                     border: Border.all(
-                      color: Colors.white.withOpacity(isDark ? 0.10 : 0.22),
+                      color: Colors.white.withValues(alpha: isDark ? 0.10 : 0.22),
                       width: 1,
                     ),
                   ),

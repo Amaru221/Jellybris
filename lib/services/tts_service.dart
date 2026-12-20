@@ -11,6 +11,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:jellybris/services/achievement_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/variables.dart';
 
 const String ttsRatePreference = 'ttsSpeechRate';
 const String ttsLanguagePreference = 'ttsLanguage';
@@ -719,7 +720,7 @@ class FlutterTtsEngine implements TtsEngine {
       } else {
         await _tts.setVoice({'name': voiceName});
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 
   @override
@@ -727,7 +728,7 @@ class FlutterTtsEngine implements TtsEngine {
     await _configure();
     try {
       await _tts.setLanguage(languageCode);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 
   @override
@@ -735,7 +736,7 @@ class FlutterTtsEngine implements TtsEngine {
     await _configure();
     try {
       await _tts.setPitch(pitch);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 
   @override
@@ -743,7 +744,7 @@ class FlutterTtsEngine implements TtsEngine {
     await _configure();
     try {
       await _tts.setSpeechRate(rate);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 
   @override
@@ -756,14 +757,14 @@ class FlutterTtsEngine implements TtsEngine {
   Future<void> pause() async {
     try {
       await _tts.pause();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 
   @override
   Future<void> stop() async {
     try {
       await _tts.stop();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 }
 
@@ -866,7 +867,7 @@ class TtsController extends ChangeNotifier {
       } else {
         await prefs.setString(key, value.toString());
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 
   Future<void> setLanguage(String code) async {
@@ -894,7 +895,7 @@ class TtsController extends ChangeNotifier {
       } else {
         await prefs.setString(ttsVoicePreference, selectedVoice!);
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
     _notify();
   }
 
@@ -963,7 +964,7 @@ class TtsController extends ChangeNotifier {
     _notify();
     try {
       await _engine.pause();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 
   Future<void> resume() async {
@@ -984,7 +985,7 @@ class TtsController extends ChangeNotifier {
     _notify();
     try {
       await _engine.stop();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
   }
 
   Future<void> skipNext() async {
@@ -1068,7 +1069,7 @@ class TtsController extends ChangeNotifier {
     _playbackGeneration++;
     try {
       _engine.stop();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in tts_service.dart: $e'); }
     super.dispose();
   }
 }

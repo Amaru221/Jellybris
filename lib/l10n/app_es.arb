@@ -285,5 +285,461 @@
   "code": "Código",
   "@code": {},
   "deleteDownload": "Eliminar descarga",
-  "@deleteDownload": {}
+  "@deleteDownload": {},
+  "pageTransitionDisabled": "Desactivada",
+  "@pageTransitionDisabled": {},
+  "pageTransitionSlide": "Deslizar",
+  "@pageTransitionSlide": {},
+  "pageTransitionTurn": "Giro 3D de página",
+  "@pageTransitionTurn": {},
+  "pageTransitionSubtitle": "Efecto al pasar página en los lectores CBZ/CBR, PDF y EPUB",
+  "@pageTransitionSubtitle": {},
+  "actionRetry": "Reintentar",
+  "@actionRetry": {},
+  "actionClose": "Cerrar",
+  "@actionClose": {},
+  "actionDelete": "Eliminar",
+  "@actionDelete": {},
+  "actionCopy": "Copiar",
+  "@actionCopy": {},
+  "actionSave": "Guardar",
+  "@actionSave": {},
+  "actionApply": "Aplicar",
+  "@actionApply": {},
+  "actionGo": "Ir",
+  "@actionGo": {},
+  "actionPause": "Pausar",
+  "@actionPause": {},
+  "actionResume": "Reanudar",
+  "@actionResume": {},
+  "actionDone": "Hecho",
+  "@actionDone": {},
+  "actionDefine": "Definir",
+  "@actionDefine": {},
+  "actionTranslate": "Traducir",
+  "@actionTranslate": {},
+  "actionSearchWikipedia": "Buscar en Wikipedia",
+  "@actionSearchWikipedia": {},
+  "textCopiedToClipboard": "Texto copiado al portapapeles",
+  "@textCopiedToClipboard": {},
+  "copyText": "Copiar texto",
+  "@copyText": {},
+  "color": "Color",
+  "@color": {},
+  "note": "Nota",
+  "@note": {},
+  "noAnnotationsInBook": "No hay anotaciones en este libro",
+  "@noAnnotationsInBook": {},
+  "noAnnotationsInComic": "No hay anotaciones en este cómic",
+  "@noAnnotationsInComic": {},
+  "externalServices": "Servicios externos",
+  "@externalServices": {},
+  "all": "Todos",
+  "@all": {},
+  "allFormats": "Todos los formatos",
+  "@allFormats": {},
+  "anyStatus": "Cualquier estado",
+  "@anyStatus": {},
+  "highlights": "Resaltados",
+  "@highlights": {},
+  "notes": "Notas",
+  "@notes": {},
+  "bookmarks": "Marcadores",
+  "@bookmarks": {},
+  "allColors": "Todos los colores",
+  "@allColors": {},
+  "clearDate": "Quitar fecha",
+  "@clearDate": {},
+  "clearFilters": "Limpiar filtros",
+  "@clearFilters": {},
+  "sortNewestFirst": "Recientes primero",
+  "@sortNewestFirst": {},
+  "sortOldestFirst": "Más antiguos primero",
+  "@sortOldestFirst": {},
+  "sortRecentlyCreated": "Creados recientemente",
+  "@sortRecentlyCreated": {},
+  "sortCreatedFirst": "Creados primero",
+  "@sortCreatedFirst": {},
+  "sortBookTitleAZ": "Título del libro (A-Z)",
+  "@sortBookTitleAZ": {},
+  "pageLabel": "Página",
+  "@pageLabel": {},
+  "selectAnnotations": "Seleccionar anotaciones",
+  "@selectAnnotations": {},
+  "noAnnotationsToShow": "No hay anotaciones para mostrar.",
+  "@noAnnotationsToShow": {},
+  "useSelection": "Usar selección",
+  "@useSelection": {},
+  "chooseAnnotations": "Elegir anotaciones",
+  "@chooseAnnotations": {},
+  "useAll": "Usar todas",
+  "@useAll": {},
+  "exportJson": "Exportar JSON",
+  "@exportJson": {},
+  "exportMarkdown": "Exportar Markdown",
+  "@exportMarkdown": {},
+  "exportCsv": "Exportar CSV",
+  "@exportCsv": {},
+  "chooseAnnotationsJson": "Elegir JSON de anotaciones",
+  "@chooseAnnotationsJson": {},
+  "importAddNewOnly": "Añadir solo nuevas (omitir existentes)",
+  "@importAddNewOnly": {},
+  "importAddAndUpdate": "Añadir nuevas y actualizar existentes",
+  "@importAddAndUpdate": {},
+  "applyImport": "Aplicar importación",
+  "@applyImport": {},
+  "includeCoversInZip": "Incluir portadas en el ZIP",
+  "@includeCoversInZip": {},
+  "createBackupZip": "Crear backup ZIP",
+  "@createBackupZip": {},
+  "backupJson": "Backup JSON",
+  "@backupJson": {},
+  "restoreBackup": "Restaurar backup",
+  "@restoreBackup": {},
+  "conflictResolved": "Conflicto resuelto.",
+  "@conflictResolved": {},
+  "keepLocal": "Conservar local",
+  "@keepLocal": {},
+  "keepRemote": "Conservar remota",
+  "@keepRemote": {},
+  "keepBoth": "Conservar ambas",
+  "@keepBoth": {},
+  "markResolved": "Marcar resuelto",
+  "@markResolved": {},
+  "openLibraryFolder": "Abrir carpeta de la biblioteca",
+  "@openLibraryFolder": {},
+  "originalJellybookMit": "Original JellyBook (MIT)",
+  "@originalJellybookMit": {},
+  "checkForUpdates": "Buscar actualizaciones",
+  "@checkForUpdates": {},
+  "viewReleaseOnGitHub": "Ver release en GitHub",
+  "@viewReleaseOnGitHub": {},
+  "notifyNewVersion": "Avisarme cuando haya una nueva versión",
+  "@notifyNewVersion": {},
+  "lookupCache": "Caché de consultas",
+  "@lookupCache": {},
+  "connected": "Conectado",
+  "@connected": {},
+  "noteCopied": "Nota copiada",
+  "@noteCopied": {},
+  "editNote": "Editar nota",
+  "@editNote": {},
+  "readAloud": "Leer en voz alta",
+  "@readAloud": {},
+  "noteSaved": "Nota guardada",
+  "@noteSaved": {},
+  "openClassicReader": "Abrir lector clásico",
+  "@openClassicReader": {},
+  "loadingIndex": "Cargando índice…",
+  "@loadingIndex": {},
+  "waitChapterLoad": "Espera a que cargue el capítulo.",
+  "@waitChapterLoad": {},
+  "bookmarkRemoved": "Marcador eliminado",
+  "@bookmarkRemoved": {},
+  "bookmarkAdded": "Marcador añadido",
+  "@bookmarkAdded": {},
+  "addNote": "Añadir nota",
+  "@addNote": {},
+  "cancelSelection": "Cancelar selección",
+  "@cancelSelection": {},
+  "goToPage": "Ir a la página",
+  "@goToPage": {},
+  "chapterSection": "Capítulo / sección",
+  "@chapterSection": {},
+  "voiceAndLanguage": "Voz e idioma",
+  "@voiceAndLanguage": {},
+  "defaultVoice": "Voz predeterminada",
+  "@defaultVoice": {},
+  "speedLabel": "Velocidad",
+  "@speedLabel": {},
+  "readingColors": "Colores de lectura",
+  "@readingColors": {},
+  "noReadingTimePerBook": "Todavía no hay tiempo de lectura por libro.",
+  "@noReadingTimePerBook": {},
+  "noLast30DaysData": "Sin datos de los últimos 30 días.",
+  "@noLast30DaysData": {},
+  "refreshDiagnostics": "Actualizar diagnóstico",
+  "@refreshDiagnostics": {},
+  "noPendingSyncChanges": "No hay cambios pendientes de sincronizar.",
+  "@noPendingSyncChanges": {},
+  "reviewConflicts": "Revisar conflictos",
+  "@reviewConflicts": {},
+  "noRecentErrors": "No hay errores recientes.",
+  "@noRecentErrors": {},
+  "cacheLabel": "Caché",
+  "@cacheLabel": {},
+  "enableExternalServices": "Activar servicios externos",
+  "@enableExternalServices": {},
+  "translationCopied": "Traducción copiada",
+  "@translationCopied": {},
+  "openInBrowser": "Abrir en el navegador",
+  "@openInBrowser": {},
+  "saveResultsInCache": "Guardar resultados en caché",
+  "@saveResultsInCache": {},
+  "newVersionAvailable": "Nueva versión disponible",
+  "@newVersionAvailable": {},
+  "releaseNotes": "Notas de la versión",
+  "@releaseNotes": {},
+  "skipThisVersion": "Omitir esta versión",
+  "@skipThisVersion": {},
+  "later": "Más tarde",
+  "@later": {},
+  "githubLabel": "GitHub",
+  "@githubLabel": {},
+  "openOnGitHub": "Abrir en GitHub",
+  "@openOnGitHub": {},
+  "profilesTitle": "Perfiles",
+  "@profilesTitle": {},
+  "profilesIntro": "Cambia de cuenta al instante. Cada perfil tiene su propia biblioteca, descargas, progreso, anotaciones, tarjetas de estudio y ajustes.",
+  "@profilesIntro": {},
+  "addAnotherProfile": "Añadir otro perfil",
+  "@addAnotherProfile": {},
+  "renameProfile": "Renombrar perfil",
+  "@renameProfile": {},
+  "profileNameLabel": "Nombre",
+  "@profileNameLabel": {},
+  "removeProfileTitle": "Quitar perfil",
+  "@removeProfileTitle": {},
+  "removeAction": "Quitar",
+  "@removeAction": {},
+  "profileActive": "Activo",
+  "@profileActive": {},
+  "profileOptions": "Opciones",
+  "@profileOptions": {},
+  "switchToThisProfile": "Cambiar a este perfil",
+  "@switchToThisProfile": {},
+  "renameAction": "Renombrar",
+  "@renameAction": {},
+  "loginTagline": "Tu biblioteca de Jellyfin, nativa en Windows.\\nLee ebooks, cómics y PDFs, y escucha audiolibros.",
+  "@loginTagline": {},
+  "allowSelfSignedTitle": "Aceptar certificado autofirmado (HTTPS)",
+  "@allowSelfSignedTitle": {},
+  "allowSelfSignedSubtitle": "Solo para este servidor Jellyfin. Los servicios externos mantienen TLS estricto.",
+  "@allowSelfSignedSubtitle": {},
+  "showPassword": "Mostrar contraseña",
+  "@showPassword": {},
+  "hidePassword": "Ocultar contraseña",
+  "@hidePassword": {},
+  "libraryFilterFavorites": "Favoritos",
+  "@libraryFilterFavorites": {},
+  "noFavoritesYet": "Aún no tienes favoritos",
+  "@noFavoritesYet": {},
+  "noFavoritesMessage": "Abre cualquier libro y pulsa el corazón para verlo aquí.",
+  "@noFavoritesMessage": {},
+  "viewAllBooks": "Ver toda la biblioteca",
+  "@viewAllBooks": {},
+  "libraryEmptyHint": "Añade libros, cómics o audiolibros a una biblioteca de tipo Books en Jellyfin y actualiza.",
+  "@libraryEmptyHint": {},
+  "continueReadingEmptyHint": "Los libros que empieces en cualquier dispositivo aparecerán aquí.",
+  "@continueReadingEmptyHint": {},
+  "bookmarkRemovedPage": "Marcador eliminado de la página {page}",
+  "@bookmarkRemovedPage": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "bookmarkAddedPage": "Marcador añadido en la página {page}",
+  "@bookmarkAddedPage": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "pageNumberLabel": "Página {page}",
+  "@pageNumberLabel": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsLoadError": "No se pudieron cargar las anotaciones.\\n{error}",
+  "@annotationsLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "conflictsLoadError": "No se pudieron cargar los conflictos.\\n{error}",
+  "@conflictsLoadError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "conflictResolveError": "No se pudo resolver el conflicto: {error}",
+  "@conflictResolveError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "totalCount": "Total: {count}",
+  "@totalCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "newCount": "Nuevas: {count}",
+  "@newCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "existingCount": "Existentes: {count}",
+  "@existingCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "progressCount": "Progreso: {count}",
+  "@progressCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "settingsCount": "Ajustes: {count}",
+  "@settingsCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationsCount": "Anotaciones: {count}",
+  "@annotationsCount": {
+    "placeholders": {
+      "count": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotOpenFolder": "No se pudo abrir la carpeta: {error}",
+  "@couldNotOpenFolder": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "couldNotUseFolder": "No se pudo usar esa carpeta: {error}",
+  "@couldNotUseFolder": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "updateToVersion": "Actualizar a {version}",
+  "@updateToVersion": {
+    "placeholders": {
+      "version": {
+        "type": "String"
+      }
+    }
+  },
+  "speedValue": "Velocidad: {speed}x",
+  "@speedValue": {
+    "placeholders": {
+      "speed": {
+        "type": "String"
+      }
+    }
+  },
+  "noteAddedPage": "Nota añadida en la página {page}",
+  "@noteAddedPage": {
+    "placeholders": {
+      "page": {
+        "type": "String"
+      }
+    }
+  },
+  "removeProfileConfirm": "¿Quitar el perfil \"{name}\" de este dispositivo? Se borrarán sus datos locales y ajustes.",
+  "@removeProfileConfirm": {
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "annotationPluginUnavailableMessage": "El plugin Jellybris no está instalado o está desactualizado en este servidor. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.",
+  "@annotationPluginUnavailableMessage": {},
+  "readingPluginUnavailableMessage": "El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.",
+  "@readingPluginUnavailableMessage": {},
+  "noActiveJellyfinSession": "No hay una sesión de Jellyfin activa. Inicia sesión primero.",
+  "@noActiveJellyfinSession": {},
+  "syncAnnotationPluginUnavailable": "Sincronización no disponible: el plugin Jellybris no está instalado o no está activo en Jellyfin. Tus anotaciones siguen funcionando en local.",
+  "@syncAnnotationPluginUnavailable": {},
+  "syncAnnotationNotConfigured": "Inicia sesión en Jellyfin para sincronizar las anotaciones.",
+  "@syncAnnotationNotConfigured": {},
+  "syncAnnotationNotAuthenticated": "La sesión de Jellyfin ha caducado. Vuelve a iniciar sesión.",
+  "@syncAnnotationNotAuthenticated": {},
+  "syncAnnotationForbidden": "No tienes acceso a este libro en Jellyfin.",
+  "@syncAnnotationForbidden": {},
+  "syncAnnotationServerError": "El servidor Jellyfin ha devuelto un error. Las anotaciones siguen guardadas en local.",
+  "@syncAnnotationServerError": {},
+  "syncAnnotationNetworkError": "Sin conexión con Jellyfin. Las anotaciones se guardarán en local y se subirán al reconectar.",
+  "@syncAnnotationNetworkError": {},
+  "syncAnnotationInvalidResponse": "El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.",
+  "@syncAnnotationInvalidResponse": {},
+  "syncReadingPluginUnavailable": "Sincronización de lectura no disponible: instala o actualiza el plugin Jellybris a la versión 0.2.0.0 en Jellyfin. El progreso y tus datos siguen guardándose en local.",
+  "@syncReadingPluginUnavailable": {},
+  "syncReadingNotConfigured": "Inicia sesión en Jellyfin para sincronizar el progreso de lectura.",
+  "@syncReadingNotConfigured": {},
+  "syncReadingNotAuthenticated": "La sesión de Jellyfin ha caducado. Vuelve a iniciar sesión.",
+  "@syncReadingNotAuthenticated": {},
+  "syncReadingForbidden": "No tienes acceso a este libro en Jellyfin.",
+  "@syncReadingForbidden": {},
+  "syncReadingServerError": "El servidor Jellyfin ha devuelto un error. El progreso sigue guardado en local.",
+  "@syncReadingServerError": {},
+  "syncReadingNetworkError": "Sin conexión con Jellyfin. El progreso se guardará en local y se subirá al reconectar.",
+  "@syncReadingNetworkError": {},
+  "syncReadingInvalidResponse": "El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.",
+  "@syncReadingInvalidResponse": {},
+  "syncUnexpectedError": "No se pudo sincronizar. Tus cambios siguen guardados en local.",
+  "@syncUnexpectedError": {},
+  "downloadRejected": "Jellyfin rechazó la descarga (HTTP {code}). Cierra sesión y vuelve a iniciarla.",
+  "@downloadRejected": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadHttpError": "El servidor devolvió HTTP {code} durante la descarga.",
+  "@downloadHttpError": {
+    "placeholders": {
+      "code": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadTimeout": "La conexión agotó el tiempo de espera. Comprueba tu servidor e inténtalo de nuevo.",
+  "@downloadTimeout": {},
+  "downloadConnectionError": "No se pudo conectar al servidor. Comprueba tu conexión e inténtalo de nuevo.",
+  "@downloadConnectionError": {},
+  "downloadWriteError": "No se pudo escribir en la carpeta de la biblioteca: {error}",
+  "@downloadWriteError": {
+    "placeholders": {
+      "error": {
+        "type": "String"
+      }
+    }
+  },
+  "downloadRangeRestartError": "El servidor no pudo reanudar la descarga. Inténtalo de nuevo.",
+  "@downloadRangeRestartError": {}
 }

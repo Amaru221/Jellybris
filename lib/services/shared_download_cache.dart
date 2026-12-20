@@ -7,6 +7,7 @@
 // downloaded by several profiles is never stored twice. Files are deleted only
 // when the last profile releases its reference.
 
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -27,6 +28,18 @@ class SharedCachedDownload {
   final String filePath;
   const SharedCachedDownload(
       {required this.folderPath, required this.filePath});
+}
+
+class _RefsReadResult {
+  final Map<String, List<String>> refs;
+  final bool exists;
+  final bool corrupt;
+
+  const _RefsReadResult(
+    this.refs, {
+    required this.exists,
+    required this.corrupt,
+  });
 }
 
 class SharedDownloadCache {
@@ -119,22 +132,62 @@ class SharedDownloadCache {
   Future<File> _refsFile() async =>
       File(p.join(await rootDirectory(), _refsFileName));
 
-  Future<Map<String, List<String>>> _readRefs() async {
+  Future<void> _refsChain = Future<void>.value();
+
+  /// Serializes read-modify-write operations on `.refs.json` so concurrent
+  /// downloads/releases cannot lose profile references (E10-T6).
+  Future<T> _withRefsLock<T>(Future<T> Function() action) {
+    final completer = Completer<T>();
+    _refsChain = _refsChain.then((_) async {
+      try {
+        completer.complete(await action());
+      } catch (e, s) {
+        completer.completeError(e, s);
+      }
+    });
+    return completer.future;
+  }
+
+  Future<_RefsReadResult> _readRefsDetailed() async {
     try {
       final file = await _refsFile();
-      if (!await file.exists()) return <String, List<String>>{};
-      final decoded = jsonDecode(await file.readAsString());
-      if (decoded is! Map) return <String, List<String>>{};
+      if (!await file.exists()) {
+        return _RefsReadResult(<String, List<String>>{},
+            exists: false, corrupt: false);
+      }
+      final raw = await file.readAsString();
+      if (raw.trim().isEmpty) {
+        return _RefsReadResult(<String, List<String>>{},
+            exists: true, corrupt: true);
+      }
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) {
+        return _RefsReadResult(<String, List<String>>{},
+            exists: true, corrupt: true);
+      }
       final result = <String, List<String>>{};
       decoded.forEach((key, value) {
         if (value is List) {
           result[key.toString()] = value.map((e) => e.toString()).toList();
         }
       });
-      return result;
+      return _RefsReadResult(result, exists: true, corrupt: false);
     } catch (e) {
       logger.w('Could not read shared download references: $e');
-      return <String, List<String>>{};
+      return _RefsReadResult(<String, List<String>>{},
+          exists: true, corrupt: true);
+    }
+  }
+
+  Future<void> _backupCorruptRefs() async {
+    try {
+      final file = await _refsFile();
+      if (!await file.exists()) return;
+      final backup = File(
+          '${file.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
+      await file.rename(backup.path);
+    } catch (e) {
+      logger.w('Could not back up corrupt shared download references: $e');
     }
   }
 
@@ -150,7 +203,7 @@ class SharedDownloadCache {
       await file.writeAsString(jsonEncode(refs), flush: true);
       try {
         if (await tmp.exists()) await tmp.delete();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
     }
   }
 
@@ -158,20 +211,74 @@ class SharedDownloadCache {
     if (targetDir.trim().isEmpty) return;
     final normalized = p.normalize(targetDir);
     final pid = profileId ?? await currentProfileId();
-    final refs = await _readRefs();
-    final set = refs.putIfAbsent(normalized, () => <String>[]);
-    if (!set.contains(pid)) {
-      set.add(pid);
-      await _writeRefs(refs);
-    }
+    await _withRefsLock(() async {
+      final read = await _readRefsDetailed();
+      if (read.corrupt) {
+        // Preserve the corrupt file for diagnosis and start a fresh registry;
+        // release() is conservative while the registry is missing/corrupt.
+        await _backupCorruptRefs();
+      }
+      final refs = read.corrupt
+          ? <String, List<String>>{}
+          : read.refs;
+      final set = refs.putIfAbsent(normalized, () => <String>[]);
+      if (!set.contains(pid)) {
+        set.add(pid);
+        await _writeRefs(refs);
+      }
+    });
   }
 
   Future<bool> hasOtherReferences(String targetDir, String profileId) async {
     final normalized = p.normalize(targetDir);
-    final refs = await _readRefs();
-    final set = refs[normalized];
-    if (set == null) return false;
-    return set.any((id) => id != profileId);
+    return _withRefsLock(() async {
+      final read = await _readRefsDetailed();
+      if (read.corrupt) return true;
+      final set = read.refs[normalized];
+      if (set == null) return false;
+      return set.any((id) => id != profileId);
+    });
+  }
+
+  /// Returns true when the given path points to an existing, non-empty file.
+  static Future<bool> _isNonEmptyFile(String filePath) async {
+    if (filePath.trim().isEmpty) return false;
+    try {
+      final file = File(filePath);
+      if (!await file.exists()) return false;
+      return await file.length() > 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Returns true when [folderPath] exists and contains at least one
+  /// non-empty file (used to avoid marking missing/empty downloads as valid).
+  static Future<bool> hasNonEmptyFileInFolder(String folderPath) async {
+    if (folderPath.trim().isEmpty) return false;
+    try {
+      final directory = Directory(folderPath);
+      if (!await directory.exists()) return false;
+      await for (final entity
+          in directory.list(recursive: true, followLinks: false)) {
+        if (entity is File) {
+          try {
+            if (await entity.length() > 0) return true;
+          } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+        }
+      }
+    } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+    return false;
+  }
+
+  /// Validates a downloaded entry: either its file exists and is non-empty, or
+  /// its folder contains non-empty files (for extracted archives).
+  static Future<bool> isValidDownload({
+    required String folderPath,
+    String filePath = '',
+  }) async {
+    if (await _isNonEmptyFile(filePath)) return true;
+    return hasNonEmptyFileInFolder(folderPath);
   }
 
   Map<String, String> _mappedPaths(Entry entry, String canonicalDir) {
@@ -193,7 +300,9 @@ class SharedDownloadCache {
   }
 
   /// Finds an already cached copy for a book (for example downloaded by another
-  /// profile) without touching the network.
+  /// profile) without touching the network. Only returns a download when the
+  /// target file (or an extracted folder with content) actually exists and is
+  /// non-empty (E10-T6).
   Future<SharedCachedDownload?> findCachedDownload({
     required String entryId,
     required String title,
@@ -204,16 +313,41 @@ class SharedDownloadCache {
       final targetDir = p.join(serverDir, downloadFolderName(entryId, title));
       final directory = Directory(targetDir);
       if (!await directory.exists()) return null;
-      final items = await directory.list().toList();
-      if (items.isEmpty) return null;
       final safeName = remoteName.trim().isNotEmpty
           ? sanitizeFileName(remoteName)
           : sanitizeFileName(title);
-      final candidateFile = File(p.join(targetDir, safeName));
-      final filePath = await candidateFile.exists()
-          ? candidateFile.path
-          : p.join(p.dirname(targetDir), safeName);
-      return SharedCachedDownload(folderPath: targetDir, filePath: filePath);
+      final candidateInside = p.join(targetDir, safeName);
+      if (await _isNonEmptyFile(candidateInside)) {
+        return SharedCachedDownload(
+          folderPath: targetDir,
+          filePath: candidateInside,
+        );
+      }
+      // Archives (CBZ/CBR) keep the archive file next to the extracted folder.
+      final candidateSibling = p.join(p.dirname(targetDir), safeName);
+      if (await _isNonEmptyFile(candidateSibling) &&
+          await hasNonEmptyFileInFolder(targetDir)) {
+        return SharedCachedDownload(
+          folderPath: targetDir,
+          filePath: candidateSibling,
+        );
+      }
+      // Fallback: accept any non-empty file inside the folder (e.g. when the
+      // server used a different Content-Disposition file name).
+      await for (final entity
+          in directory.list(recursive: true, followLinks: false)) {
+        if (entity is File) {
+          try {
+            if (await entity.length() > 0) {
+              return SharedCachedDownload(
+                folderPath: targetDir,
+                filePath: entity.path,
+              );
+            }
+          } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+        }
+      }
+      return null;
     } catch (e) {
       logger.w('Could not inspect shared download cache: $e');
       return null;
@@ -242,7 +376,7 @@ class SharedDownloadCache {
       await _copyDirectory(source, destination);
       try {
         await source.delete(recursive: true);
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
     }
   }
 
@@ -285,7 +419,7 @@ class SharedDownloadCache {
           if (!oldInsideShared) {
             try {
               await oldDir.delete(recursive: true);
-            } catch (_) {}
+            } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
           }
         }
         // Remove archive sibling that lived next to the old folder.
@@ -296,7 +430,7 @@ class SharedDownloadCache {
               oldFileNormalized != p.normalize(newFile)) {
             try {
               if (await oldFile.exists()) await oldFile.delete();
-            } catch (_) {}
+            } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
           }
         }
       }
@@ -318,7 +452,9 @@ class SharedDownloadCache {
   }
 
   /// Releases one profile's reference. Physical files are deleted only when
-  /// no other profile still references the cached book.
+  /// this was the last known reference. If `.refs.json` is missing or corrupt,
+  /// shared folders are kept to avoid deleting files still used by another
+  /// profile (E10-T6).
   Future<void> release(
     String targetDir, {
     String? profileId,
@@ -330,44 +466,55 @@ class SharedDownloadCache {
     final root = p.normalize(await rootDirectory());
     final insideShared =
         p.isWithin(root, normalized) || p.equals(root, normalized);
-    final refs = await _readRefs();
-    final refs2 = refs[normalized];
-    if (refs2 != null) {
-      refs2.remove(pid);
-      if (refs2.isEmpty) {
-        refs.remove(normalized);
-      }
-      await _writeRefs(refs);
-    }
-    final hasRefs = refs[normalized] != null && refs[normalized]!.isNotEmpty;
-    if (hasRefs) {
-      return;
-    }
-    if (!insideShared && refs2 == null) {
-      // Legacy unmanaged path: keep the previous delete behavior.
-      try {
-        final folder = Directory(targetDir);
-        if (await folder.exists()) await folder.delete(recursive: true);
-      } catch (e) {
-        logger.w('Error deleting download folder: $e');
-      }
-      for (final filePath in extraFiles) {
-        if (filePath.trim().isEmpty) continue;
-        try {
-          final file = File(filePath);
-          final insideFolder = p.isWithin(normalized, p.normalize(filePath));
-          if (!insideFolder && await file.exists()) await file.delete();
-        } catch (e) {
-          logger.w('Error deleting download file: $e');
+    await _withRefsLock(() async {
+      final read = await _readRefsDetailed();
+      if (read.corrupt) {
+        logger.w(
+            'Shared download references are corrupt; keeping $normalized to avoid data loss');
+        if (!insideShared) {
+          await _deletePhysical(normalized, extraFiles);
         }
+        return;
       }
-      return;
-    }
+      if (!read.exists) {
+        if (!insideShared) {
+          // Legacy unmanaged path: keep the previous delete behavior.
+          await _deletePhysical(normalized, extraFiles);
+        } else {
+          logger.w(
+              'Shared download references are missing; keeping $normalized to avoid deleting files used by other profiles');
+        }
+        return;
+      }
+      final refs = read.refs;
+      final refsForDir = refs[normalized];
+      if (refsForDir == null) {
+        if (!insideShared) {
+          await _deletePhysical(normalized, extraFiles);
+        } else {
+          logger.w(
+              'No reference record for $normalized; keeping shared folder');
+        }
+        return;
+      }
+      refsForDir.remove(pid);
+      final removedLast = refsForDir.isEmpty;
+      if (removedLast) refs.remove(normalized);
+      await _writeRefs(refs);
+      if (!removedLast) return;
+      await _deletePhysical(normalized, extraFiles);
+    });
+  }
+
+  Future<void> _deletePhysical(
+    String normalized,
+    List<String> extraFiles,
+  ) async {
     try {
       final folder = Directory(normalized);
       if (await folder.exists()) await folder.delete(recursive: true);
     } catch (e) {
-      logger.w('Error deleting shared download folder: $e');
+      logger.w('Error deleting download folder: $e');
     }
     for (final filePath in extraFiles) {
       if (filePath.trim().isEmpty) continue;
@@ -376,7 +523,7 @@ class SharedDownloadCache {
         final insideFolder = p.isWithin(normalized, p.normalize(filePath));
         if (!insideFolder && await file.exists()) await file.delete();
       } catch (e) {
-        logger.w('Error deleting shared download file: $e');
+        logger.w('Error deleting download file: $e');
       }
     }
   }

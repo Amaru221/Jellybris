@@ -1,10 +1,10 @@
 // Main shell: a Windows-style left navigation sidebar on desktop and the
 // original bottom navigation bar on phones/tablets.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/screens/MainScreens/continueReadingScreen.dart';
 import 'package:jellybris/screens/MainScreens/downloadsScreen.dart';
 import 'package:jellybris/screens/MainScreens/mainMenu.dart';
@@ -109,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> {
               borderRadius: BorderRadius.circular(22),
               boxShadow: [
                 BoxShadow(
-                  color: Colors.black.withOpacity(0.28),
+                  color: Colors.black.withValues(alpha: 0.28),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
@@ -126,8 +126,8 @@ class _HomeScreenState extends State<HomeScreen> {
                 tabBorderRadius: 16,
                 tabBackgroundGradient: LinearGradient(
                   colors: [
-                    const Color(0xFFAA5CC3).withOpacity(0.75),
-                    const Color(0xFF00A4DC).withOpacity(0.75),
+                    const Color(0xFFAA5CC3).withValues(alpha: 0.75),
+                    const Color(0xFF00A4DC).withValues(alpha: 0.75),
                   ],
                 ),
                 tabActiveBorder: Theme.of(context).brightness == Brightness.dark
@@ -269,7 +269,7 @@ class _DesktopSidebar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 child: Material(
                   color: theme.colorScheme.surfaceContainerHighest
-                      .withOpacity(isDark ? 0.45 : 1),
+                      .withValues(alpha: isDark ? 0.45 : 1),
                   borderRadius: BorderRadius.circular(10),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(10),
@@ -371,7 +371,7 @@ class _SidebarItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final selectedBg = theme.colorScheme.primary.withOpacity(0.14);
+    final selectedBg = theme.colorScheme.primary.withValues(alpha: 0.14);
     final selectedFg = theme.colorScheme.primary;
     final child = Material(
       color: selected ? selectedBg : Colors.transparent,

@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Thin reading-progress line intended for the bottom of a reader's [AppBar].
 /// It spans the full width of the navigation bar. While [loading] is true it
@@ -70,7 +70,7 @@ class _ReaderProgressBarState extends State<ReaderProgressBar>
         ? 0.0
         : (widget.value ?? 0).clamp(0.0, 1.0).toDouble();
     final trackColor =
-        widget.backgroundColor ?? theme.colorScheme.primary.withOpacity(0.18);
+        widget.backgroundColor ?? theme.colorScheme.primary.withValues(alpha: 0.18);
     final barColor = widget.color ?? theme.colorScheme.primary;
 
     if (widget.loading) {
@@ -106,9 +106,9 @@ class _ReaderProgressBarState extends State<ReaderProgressBar>
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 colors: [
-                                  barColor.withOpacity(0.0),
+                                  barColor.withValues(alpha: 0.0),
                                   barColor,
-                                  barColor.withOpacity(0.0),
+                                  barColor.withValues(alpha: 0.0),
                                 ],
                                 stops: const [0.0, 0.5, 1.0],
                               ),

@@ -1,7 +1,8 @@
 // TTS controls shared by the EPUB and PDF readers (E8-T2).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/services/tts_service.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 /// Speaks [text] and shows a clear message when TTS is unavailable.
 Future<bool> speakTextWithFeedback(
@@ -16,7 +17,7 @@ Future<bool> speakTextWithFeedback(
   if (!controller.supported) {
     if (context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
+        SnackBar(
           content: Text(
               'La lectura en voz alta no está disponible en esta plataforma.'),
         ),
@@ -36,7 +37,7 @@ class TtsSegment {
   /// selected EPUB chapter or PDF page so highlighting/page-turn can follow).
   final Future<void> Function()? onActivate;
 
-  const TtsSegment({
+  TtsSegment({
     required this.title,
     required this.loadText,
     this.onActivate,
@@ -142,23 +143,23 @@ class _TtsPanelState extends State<TtsPanel> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.record_voice_over_outlined, size: 48),
-                const SizedBox(height: 12),
+                Icon(Icons.record_voice_over_outlined, size: 48),
+                SizedBox(height: 12),
                 Text(
                   'Lectura en voz alta no disponible',
                   style: theme.textTheme.titleMedium
                       ?.copyWith(fontWeight: FontWeight.bold),
                 ),
-                const SizedBox(height: 8),
-                const Text(
+                SizedBox(height: 8),
+                Text(
                   'La síntesis de voz del sistema no está disponible en esta plataforma o dispositivo. '
                   'Puedes seguir leyendo y usando el resto de funciones con normalidad.',
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 16),
+                SizedBox(height: 16),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: const Text('Cerrar'),
+                  child: Text(context.l10n.actionClose),
                 ),
               ],
             ),
@@ -180,14 +181,14 @@ class _TtsPanelState extends State<TtsPanel> {
         return SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
-            key: const Key('ttsPanel'),
+            key: Key('ttsPanel'),
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Row(
                 children: [
-                  const Icon(Icons.record_voice_over),
-                  const SizedBox(width: 10),
+                  Icon(Icons.record_voice_over),
+                  SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       'Lectura en voz alta (TTS)',
@@ -197,30 +198,30 @@ class _TtsPanelState extends State<TtsPanel> {
                   ),
                   IconButton(
                     tooltip: 'Cerrar',
-                    icon: const Icon(Icons.close),
+                    icon: Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
               ),
-              const SizedBox(height: 4),
+              SizedBox(height: 4),
               Text(
                 'Modo audiolibro: lee frases completas sin vocalizar puntos, comas, comillas ni otros signos.',
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
               if (hasSegments) ...[
-                const SizedBox(height: 10),
-                Text('Capítulo / sección',
+                SizedBox(height: 10),
+                Text(context.l10n.chapterSection,
                     style: theme.textTheme.labelLarge),
-                const SizedBox(height: 6),
+                SizedBox(height: 6),
                 Row(
                   children: [
                     Expanded(
                       child: DropdownButtonFormField<int>(
-                        key: const Key('ttsChapterSelector'),
+                        key: Key('ttsChapterSelector'),
                         value: safeIndex,
                         isExpanded: true,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           border: OutlineInputBorder(),
                           isDense: true,
                         ),
@@ -242,49 +243,49 @@ class _TtsPanelState extends State<TtsPanel> {
                         },
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    SizedBox(width: 8),
                     FilledButton.icon(
-                      key: const Key('ttsStartButton'),
+                      key: Key('ttsStartButton'),
                       onPressed: _loadingText ? null : _playSelected,
                       icon: _loadingText
-                          ? const SizedBox(
+                          ? SizedBox(
                               width: 16,
                               height: 16,
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
-                          : const Icon(Icons.play_arrow),
-                      label: const Text('Leer'),
+                          : Icon(Icons.play_arrow),
+                      label: Text(context.l10n.read),
                     ),
                   ],
                 ),
               ],
               if (_loadError != null) ...[
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   _loadError!,
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: theme.colorScheme.error),
                 ),
               ],
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surfaceContainerHighest
-                      .withOpacity(0.5),
+                      .withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(
                   children: [
                     Text(
                       _statusLabel(c),
-                      key: const Key('ttsStatusLabel'),
+                      key: Key('ttsStatusLabel'),
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleSmall,
                     ),
                     if (c.currentText.isNotEmpty &&
                         c.state != TtsPlaybackState.idle) ...[
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         '«${c.currentText.length > 160 ? '${c.currentText.substring(0, 160)}…' : c.currentText}»',
                         maxLines: 2,
@@ -294,20 +295,20 @@ class _TtsPanelState extends State<TtsPanel> {
                             ?.copyWith(fontStyle: FontStyle.italic),
                       ),
                     ],
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                     Wrap(
                       alignment: WrapAlignment.center,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       spacing: 4,
                       children: [
                         IconButton(
-                          key: const Key('ttsPreviousButton'),
+                          key: Key('ttsPreviousButton'),
                           tooltip: 'Fragmento anterior',
-                          icon: const Icon(Icons.skip_previous),
+                          icon: Icon(Icons.skip_previous),
                           onPressed: c.isActive ? c.skipPrevious : null,
                         ),
                         IconButton.filled(
-                          key: const Key('ttsPlayPauseButton'),
+                          key: Key('ttsPlayPauseButton'),
                           tooltip: c.isSpeaking ? 'Pausar' : 'Reproducir',
                           icon: Icon(c.isSpeaking
                               ? Icons.pause
@@ -321,15 +322,15 @@ class _TtsPanelState extends State<TtsPanel> {
                           },
                         ),
                         IconButton(
-                          key: const Key('ttsNextButton'),
+                          key: Key('ttsNextButton'),
                           tooltip: 'Fragmento siguiente',
-                          icon: const Icon(Icons.skip_next),
+                          icon: Icon(Icons.skip_next),
                           onPressed: c.isActive ? c.skipNext : null,
                         ),
                         IconButton(
-                          key: const Key('ttsStopButton'),
+                          key: Key('ttsStopButton'),
                           tooltip: 'Detener',
-                          icon: const Icon(Icons.stop),
+                          icon: Icon(Icons.stop),
                           onPressed: c.isActive ? c.stop : null,
                         ),
                       ],
@@ -338,26 +339,26 @@ class _TtsPanelState extends State<TtsPanel> {
                 ),
               ),
               if (c.error != null) ...[
-                const SizedBox(height: 8),
+                SizedBox(height: 8),
                 Text(
                   c.error!,
                   style: theme.textTheme.bodySmall
                       ?.copyWith(color: theme.colorScheme.error),
                 ),
               ],
-              const SizedBox(height: 16),
-              Text('Voz e idioma', style: theme.textTheme.labelLarge),
-              const SizedBox(height: 6),
+              SizedBox(height: 16),
+              Text(context.l10n.voiceAndLanguage, style: theme.textTheme.labelLarge),
+              SizedBox(height: 6),
               Row(
                 children: [
                   Expanded(
                     child: DropdownButtonFormField<String>(
-                      key: const Key('ttsLanguageSelector'),
+                      key: Key('ttsLanguageSelector'),
                       value: ttsLanguages.any((l) => l['code'] == c.language)
                           ? c.language
                           : ttsLanguages.first['code'],
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Idioma',
                         border: OutlineInputBorder(),
                         isDense: true,
@@ -374,23 +375,23 @@ class _TtsPanelState extends State<TtsPanel> {
                       },
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  SizedBox(width: 8),
                   Expanded(
                     child: DropdownButtonFormField<String?>(
-                      key: const Key('ttsVoiceSelector'),
+                      key: Key('ttsVoiceSelector'),
                       value: voiceOptions.any((v) => v.name == c.selectedVoice)
                           ? c.selectedVoice
                           : null,
                       isExpanded: true,
-                      decoration: const InputDecoration(
+                      decoration: InputDecoration(
                         labelText: 'Voz',
                         border: OutlineInputBorder(),
                         isDense: true,
                       ),
                       items: [
-                        const DropdownMenuItem<String?>(
+                        DropdownMenuItem<String?>(
                           value: null,
-                          child: Text('Voz predeterminada'),
+                          child: Text(context.l10n.defaultVoice),
                         ),
                         for (final voice in voiceOptions)
                           DropdownMenuItem<String?>(
@@ -404,13 +405,13 @@ class _TtsPanelState extends State<TtsPanel> {
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
               Row(
                 children: [
-                  Text('Velocidad', style: theme.textTheme.labelLarge),
+                  Text(context.l10n.speedLabel, style: theme.textTheme.labelLarge),
                   Expanded(
                     child: Slider(
-                      key: const Key('ttsRateSlider'),
+                      key: Key('ttsRateSlider'),
                       value: c.rate.clamp(ttsMinRate, ttsMaxRate),
                       min: ttsMinRate,
                       max: ttsMaxRate,
@@ -429,7 +430,7 @@ class _TtsPanelState extends State<TtsPanel> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Text(
                 'La lectura en voz alta usa la voz instalada en el dispositivo; '
                 'el texto no se envía a Internet. Se omiten los signos de puntuación '
@@ -484,14 +485,14 @@ class TtsMiniBar extends StatelessWidget {
         return Material(
           color: theme.colorScheme.secondaryContainer,
           child: InkWell(
-            key: const Key('ttsMiniBar'),
+            key: Key('ttsMiniBar'),
             onTap: onOpenPanel,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               child: Row(
                 children: [
-                  const Icon(Icons.record_voice_over, size: 20),
-                  const SizedBox(width: 8),
+                  Icon(Icons.record_voice_over, size: 20),
+                  SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       controller.currentTitle.isEmpty
@@ -503,7 +504,7 @@ class TtsMiniBar extends StatelessWidget {
                     ),
                   ),
                   IconButton(
-                    key: const Key('ttsMiniPlayPause'),
+                    key: Key('ttsMiniPlayPause'),
                     tooltip: controller.isSpeaking ? 'Pausar' : 'Reproducir',
                     icon: Icon(controller.isSpeaking
                         ? Icons.pause
@@ -512,16 +513,16 @@ class TtsMiniBar extends StatelessWidget {
                     visualDensity: VisualDensity.compact,
                   ),
                   IconButton(
-                    key: const Key('ttsMiniNext'),
+                    key: Key('ttsMiniNext'),
                     tooltip: 'Fragmento siguiente',
-                    icon: const Icon(Icons.skip_next),
+                    icon: Icon(Icons.skip_next),
                     onPressed: controller.skipNext,
                     visualDensity: VisualDensity.compact,
                   ),
                   IconButton(
-                    key: const Key('ttsMiniStop'),
+                    key: Key('ttsMiniStop'),
                     tooltip: 'Detener',
-                    icon: const Icon(Icons.stop),
+                    icon: Icon(Icons.stop),
                     onPressed: controller.stop,
                     visualDensity: VisualDensity.compact,
                   ),

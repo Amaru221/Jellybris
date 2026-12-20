@@ -8,7 +8,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-Future<void> parseXML(Entry entry) async {
+Future<void> parseXML(Entry entry, {Isar? isarOverride}) async {
   // find the ComicInfo.xml file
   final files = Directory(entry.folderPath).listSync();
   File? xmlFile;
@@ -88,10 +88,11 @@ Future<void> parseXML(Entry entry) async {
   }
 
   // save to database
-  final isar = Isar.getInstance();
+  final isar = isarOverride ?? Isar.getInstance();
+  if (isar == null) return;
   SharedPreferences prefs = await SharedPreferences.getInstance();
   var useSentry = prefs.getBool('useSentry') ?? false;
-  await isar!.writeTxn(() async {
+  await isar.writeTxn(() async {
     await isar.entrys.put(entry);
   }).catchError((error, stackTrace) async {
     if (useSentry) await Sentry.captureException(error, stackTrace: stackTrace);

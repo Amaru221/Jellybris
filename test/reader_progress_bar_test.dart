@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/utils/reading_progress.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';

@@ -49,11 +49,19 @@ selección no distingue mayúsculas/minúsculas):
 | macOS | `Jellybris-macOS-<arch>.zip` o `.dmg` | Automática: reemplaza `Jellybris.app` y lo vuelve a abrir. |
 | iOS | — | No permite autoinstalación: se abre la página de la release en GitHub (App Store/TestFlight llegará con E3-T5 y la publicación iOS). |
 
-Opcionalmente, por cada asset se puede publicar `<asset>.sha256` (formato
-`<hash>  <archivo>` o solo el hash). Si existe, el actualizador descarga el
-archivo de checksum, verifica el SHA-256 del paquete descargado y cancela la
-instalación si no coincide. El script `scripts/package_windows.ps1` genera `dist/Jellybris-Windows-x64.zip`,
-`dist/Jellybris-Setup-Windows-x64.exe` y sus `.sha256`.
+- La verificación **SHA-256 es obligatoria**: cada release debe publicar
+  `<asset>.sha256` (formato `<hash>  <archivo>` o solo el hash) para el asset
+  instalable. Si falta, no se puede descargar o no coincide con el paquete
+  descargado, la instalación se cancela (fail-closed) y se borra el archivo
+  descargado.
+- El actualizador solo acepta URLs `https://` (salvo el mock local de
+  desarrollo en loopback) y valida que los ZIP/TAR no contengan rutas
+  absolutas, unidades de disco ni segmentos `..` antes de extraer. Los
+  scripts de reemplazo guardan una copia de respaldo y la restauran si falla
+  la copia/instalación.
+- Los scripts `scripts/package_windows.ps1` / `scripts/package_linux.sh`
+  generan `dist/Jellybris-Windows-x64.zip`, `dist/Jellybris-Setup-Windows-x64.exe`
+  y sus `.sha256`.
 
 Si la release no incluye un asset instalable para la plataforma actual, el
 diálogo lo indica y el botón principal abre la página de la release en GitHub.

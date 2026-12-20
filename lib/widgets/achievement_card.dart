@@ -1,7 +1,7 @@
 // Achievement card (medallion + title + rarity chips + phases + counter/bar)
 // and detail dialog shared by the showcase and the full achievements screen.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/models/achievement.dart';
 import 'package:jellybris/widgets/achievement_badge.dart';
 import 'package:jellybris/widgets/rarity_frame_painter.dart';

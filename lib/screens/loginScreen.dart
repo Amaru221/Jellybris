@@ -2,18 +2,18 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/providers/login.dart';
 import 'package:jellybris/screens/homeScreen.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
+import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:jellybris/variables.dart';
 
 class LoginScreen extends StatefulWidget {
   final String? url;
@@ -32,6 +32,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   final _focusNodePassword = FocusNode();
   bool _passwordVisible = false;
+  bool _allowSelfSigned = false;
   bool _loading = false;
   String _error = '';
   SharedPreferences? prefs;
@@ -43,15 +44,20 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((value) {
-      if (mounted) setState(() => prefs = value);
+      if (!mounted) return;
+      setState(() {
+        prefs = value;
+        _allowSelfSigned =
+            value.getBool(allowSelfSignedServerCertificatePreference) ?? false;
+      });
+      if (_hasSavedCredentials) {
+        _url.text = widget.url!;
+        _username.text = widget.username!;
+        _password.text = widget.password ?? '';
+        setState(() => _loading = true);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
+      }
     });
-    if (_hasSavedCredentials) {
-      _url.text = widget.url!;
-      _username.text = widget.username!;
-      _password.text = widget.password ?? '';
-      _loading = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
-    }
   }
 
   @override
@@ -71,11 +77,15 @@ class _LoginScreenState extends State<LoginScreen> {
       });
     }
     FocusScope.of(context).unfocus();
+    final sharedPrefsForTls = await SharedPreferences.getInstance();
+    await sharedPrefsForTls.setBool(
+        allowSelfSignedServerCertificatePreference, _allowSelfSigned);
     final value = await LoginProvider.loginStatic(
       _url.text,
       _username.text,
       context,
-      _password.text,
+      password: _password.text,
+      allowSelfSigned: _allowSelfSigned,
     );
     if (!mounted) return;
     if (value == 'true') {
@@ -159,7 +169,19 @@ class _LoginScreenState extends State<LoginScreen> {
                   prefixIcon: const Icon(Icons.dns_outlined),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const Key('allowSelfSignedSwitch'),
+                contentPadding: EdgeInsets.zero,
+                value: _allowSelfSigned,
+                onChanged: _loading
+                    ? null
+                    : (value) => setState(() => _allowSelfSigned = value),
+                title: Text(context.l10n.allowSelfSignedTitle),
+                subtitle: Text(
+                    context.l10n.allowSelfSignedSubtitle),
+              ),
+              const SizedBox(height: 10),
               TextField(
                 key: const Key('usernameField'),
                 controller: _username,
@@ -186,8 +208,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   labelText: loc?.pageLoginPassword ?? 'Password',
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    tooltip:
-                        _passwordVisible ? 'Hide password' : 'Show password',
+                    tooltip: _passwordVisible
+                        ? context.l10n.hidePassword
+                        : context.l10n.showPassword,
                     icon: Icon(_passwordVisible
                         ? Icons.visibility
                         : Icons.visibility_off),
@@ -330,9 +353,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 10),
         Text(
           large
-              ? (Localizations.localeOf(context).languageCode == 'es'
-                  ? 'Tu biblioteca de Jellyfin, nativa en Windows.\nLee ebooks, cómics y PDFs, y escucha audiolibros.'
-                  : 'Your Jellyfin library, native on Windows.\nRead ebooks, comics and PDFs, and listen to audiobooks.')
+              ? context.l10n.loginTagline
               : (loc?.appName ?? 'Jellybris'),
           textAlign: large ? TextAlign.left : TextAlign.center,
           style: theme.textTheme.titleMedium?.copyWith(

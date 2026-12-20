@@ -4,7 +4,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
@@ -13,6 +13,7 @@ import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/item_id.dart';
 import 'package:jellybris/widgets/achievement_showcase.dart';
 import 'package:jellybris/widgets/reading_sync_status_banner.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 class ReadingStatisticsScreen extends StatefulWidget {
   final Future<ReadingStatisticsDto> Function()? statisticsLoader;
@@ -99,7 +100,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
     final theme = Theme.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text(
+        title: Text(
           'Estadísticas de lectura',
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
@@ -107,13 +108,13 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
           IconButton(
             tooltip: 'Actualizar',
             onPressed: _load,
-            icon: const Icon(Icons.refresh_rounded),
+            icon: Icon(Icons.refresh_rounded),
           ),
         ],
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
+          constraints: BoxConstraints(maxWidth: 1000),
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
@@ -123,7 +124,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                 future: _future,
                 builder: (context, snapshot) {
                   if (snapshot.connectionState != ConnectionState.done) {
-                    return const Padding(
+                    return Padding(
                       padding: EdgeInsets.symmetric(vertical: 48),
                       child: Center(child: CircularProgressIndicator()),
                     );
@@ -163,7 +164,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
     final unavailable =
         error is AnnotationApiException && error.isPluginUnavailable;
     return Card(
-      key: const Key('readingStatsErrorCard'),
+      key: Key('readingStatsErrorCard'),
       child: Padding(
         padding: const EdgeInsets.all(18),
         child: Column(
@@ -177,7 +178,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                       ? Colors.orange.shade800
                       : theme.colorScheme.error,
                 ),
-                const SizedBox(width: 10),
+                SizedBox(width: 10),
                 Expanded(
                   child: Text(
                     unavailable
@@ -189,19 +190,19 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             Text(
               message,
               style: theme.textTheme.bodyMedium?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
-            const SizedBox(height: 12),
+            SizedBox(height: 12),
             FilledButton.tonalIcon(
-              key: const Key('readingStatsRetryButton'),
+              key: Key('readingStatsRetryButton'),
               onPressed: _load,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Reintentar'),
+              icon: Icon(Icons.refresh),
+              label: Text(context.l10n.actionRetry),
             ),
           ],
         ),
@@ -279,7 +280,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                               children: [
                                 Icon(card.icon,
                                     size: 17, color: theme.colorScheme.primary),
-                                const SizedBox(width: 7),
+                                SizedBox(width: 7),
                                 Expanded(
                                   child: Text(
                                     card.label,
@@ -292,7 +293,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
+                            SizedBox(height: 8),
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
@@ -312,7 +313,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
             );
           },
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         Text(
           'ÚLTIMOS 30 DÍAS',
           style: theme.textTheme.labelMedium?.copyWith(
@@ -321,15 +322,15 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
             letterSpacing: 1.1,
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Card(
-          key: const Key('readingStatsLast30Days'),
+          key: Key('readingStatsLast30Days'),
           child: Padding(
             padding: const EdgeInsets.all(14),
             child: _Last30DaysChart(days: stats.last30Days),
           ),
         ),
-        const SizedBox(height: 18),
+        SizedBox(height: 18),
         Text(
           'TIEMPO POR LIBRO',
           style: theme.textTheme.labelMedium?.copyWith(
@@ -338,20 +339,20 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
             letterSpacing: 1.1,
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Card(
-          key: const Key('readingStatsTimePerBook'),
+          key: Key('readingStatsTimePerBook'),
           child: stats.timePerBook.isEmpty
-              ? const Padding(
+              ? Padding(
                   padding: EdgeInsets.all(18),
-                  child: Text('Todavía no hay tiempo de lectura por libro.'),
+                  child: Text(context.l10n.noReadingTimePerBook),
                 )
               : Column(
                   children: [
                     for (var index = 0;
                         index < stats.timePerBook.length;
                         index++) ...[
-                      if (index > 0) const Divider(height: 1),
+                      if (index > 0) Divider(height: 1),
                       Builder(builder: (context) {
                         final book = stats.timePerBook[index];
                         final title = bookTitles[book.itemId] ??
@@ -362,7 +363,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                             book.sessions == 1 ? '1 sesión' : '${book.sessions} sesiones';
                         return ListTile(
                           dense: true,
-                          leading: const Icon(Icons.book_outlined),
+                          leading: Icon(Icons.book_outlined),
                           title: Text(
                             title,
                             maxLines: 2,
@@ -371,7 +372,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                           subtitle: Text(sessionsLabel),
                           trailing: Text(
                             formatReadingDuration(book.readingSeconds),
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(fontWeight: FontWeight.w700),
                           ),
                         );
                       }),
@@ -379,7 +380,7 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                   ],
                 ),
         ),
-        const SizedBox(height: 24),
+        SizedBox(height: 24),
       ],
     );
   }
@@ -394,7 +395,7 @@ class _Last30DaysChart extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     if (days.isEmpty) {
-      return const Text('Sin datos de los últimos 30 días.');
+      return Text(context.l10n.noLast30DaysData);
     }
     final maxSeconds = days.fold<int>(
       0,
@@ -434,7 +435,7 @@ class _Last30DaysChart extends StatelessWidget {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         Text(
           '${_formatDay(days.first.date)} — ${_formatDay(days.last.date)} · '
           '${formatReadingDuration(total)} en 30 días',

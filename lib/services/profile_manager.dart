@@ -24,7 +24,9 @@ import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/study_card.dart';
 import 'package:jellybris/services/achievement_controller.dart';
 import 'package:jellybris/services/secure_storage_service.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
+import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:path/path.dart' as p;
@@ -42,6 +44,7 @@ const Set<String> _globalPreferenceKeys = {
   'updateLastCheck',
   'updateSkippedVersion',
   'updateNotifyOnStartup',
+  'allowSelfSignedServerCertificate',
 };
 
 const Set<String> profileCredentialKeys = {
@@ -121,7 +124,8 @@ class ProfileRecord {
         'serverId': serverId,
         'libraryPath': libraryPath,
         'deviceId': deviceId,
-        'accessToken': accessToken,
+        // accessToken is intentionally NOT serialized here (E10-T3); it is
+        // stored only in the platform secure store.
         'prefsSnapshot': prefsSnapshot,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'lastUsedAt': lastUsedAt.toUtc().toIso8601String(),
@@ -178,10 +182,13 @@ class ProfileManager {
   List<ProfileRecord> _profiles = [];
   String? _activeProfileId;
   bool _initialized = false;
+  String? _baseDataDir;
 
   List<ProfileRecord> get profiles => List.unmodifiable(_profiles);
 
   String? get activeProfileId => _activeProfileId;
+
+  String? get baseDataDir => _baseDataDir;
 
   ProfileRecord? get activeProfile {
     final id = _activeProfileId;
@@ -197,6 +204,7 @@ class ProfileManager {
     _profiles = [];
     _activeProfileId = null;
     _initialized = false;
+    _baseDataDir = null;
   }
 
   Future<void> _loadRegistry(SharedPreferences prefs) async {
@@ -295,7 +303,11 @@ class ProfileManager {
     await prefs.setString('username', profile.username);
     await prefs.setString('UserId', profile.userId);
     await prefs.setString('ServerId', profile.serverId);
-    await prefs.setString('accessToken', profile.accessToken);
+    // Token lives in memory/secure store, never in SharedPreferences.
+    await prefs.remove('accessToken');
+    if (profile.accessToken.isNotEmpty) {
+      SessionStore.setAccessToken(profile.accessToken);
+    }
     final device = prefs.getString('device');
     final deviceId = profile.deviceId.isNotEmpty
         ? profile.deviceId
@@ -304,6 +316,12 @@ class ProfileManager {
     await prefs.setString('deviceId', deviceId);
     await prefs.setString('client', 'Jellybris');
     await prefs.setString('version', prefs.getString('version') ?? '2.6.0');
+    TlsPolicy.configure(
+      serverUrl: profile.server,
+      allowSelfSigned: prefs.getBool(
+              allowSelfSignedServerCertificatePreference) ??
+          false,
+    );
   }
 
   /// Loads or creates the profile registry and migrates the legacy single
@@ -313,6 +331,7 @@ class ProfileManager {
     SharedPreferences? prefs,
   }) async {
     final preferences = prefs ?? await SharedPreferences.getInstance();
+    _baseDataDir = baseDataDir;
     await _loadRegistry(preferences);
     final now = DateTime.now().toUtc();
 
@@ -335,6 +354,7 @@ class ProfileManager {
       await Directory(libraryPath).create(recursive: true);
       final hasLegacyDb =
           File(p.join(baseDataDir, 'default.isar')).existsSync();
+      final legacyToken = (preferences.getString('accessToken') ?? '').trim();
       final profile = ProfileRecord(
         id: id,
         label: preferences.getString('username') ?? 'Perfil principal',
@@ -344,16 +364,17 @@ class ProfileManager {
         serverId: preferences.getString('ServerId') ?? '',
         libraryPath: libraryPath,
         deviceId: preferences.getString('deviceId') ?? '',
-        accessToken: preferences.getString('accessToken') ?? '',
+        accessToken: legacyToken,
         prefsSnapshot: snapshotScopedPreferences(preferences),
         createdAt: now,
         lastUsedAt: now,
       );
-      if (hasLegacySession) {
-        await preferences.setString(libraryPathPreference, libraryPath);
-      } else {
-        await preferences.setString(libraryPathPreference, libraryPath);
+      if (legacyToken.isNotEmpty) {
+        SessionStore.setAccessToken(legacyToken);
       }
+      await preferences.remove('accessToken');
+      await preferences.remove('password');
+      await preferences.setString(libraryPathPreference, libraryPath);
       _profiles = [profile];
       _activeProfileId = profile.id;
       if (hasLegacyDb) {
@@ -361,6 +382,12 @@ class ProfileManager {
       }
       await _saveRegistry(preferences);
       await _saveProfileSecureSession(profile, preferences);
+      TlsPolicy.configure(
+        serverUrl: profile.server,
+        allowSelfSigned: preferences.getBool(
+                allowSelfSignedServerCertificatePreference) ??
+            false,
+      );
       _initialized = true;
       return profile;
     }
@@ -374,11 +401,46 @@ class ProfileManager {
     if ((preferences.getString(libraryPathPreference) ?? '').isEmpty) {
       await preferences.setString(libraryPathPreference, active.libraryPath);
     }
+    // Restore the active profile's token from the secure store (never from
+    // the registry JSON) and migrate legacy plaintext tokens if present.
+    if (active.accessToken.isEmpty) {
+      try {
+        final session =
+            await SecureStorageService.readProfileSession(active.id);
+        if ((session['accessToken'] ?? '').isNotEmpty) {
+          active.accessToken = session['accessToken']!;
+        }
+        if ((session['password'] ?? '').isNotEmpty) {
+          SessionStore.setPassword(session['password']!);
+        }
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
+    } else {
+      await _saveProfileSecureSession(active, preferences);
+    }
+    if (active.accessToken.isNotEmpty) {
+      SessionStore.setAccessToken(active.accessToken);
+    }
+    final legacyPrefsToken = preferences.getString('accessToken');
+    if (legacyPrefsToken != null) {
+      if (active.accessToken.isEmpty && legacyPrefsToken.trim().isNotEmpty) {
+        active.accessToken = legacyPrefsToken.trim();
+        SessionStore.setAccessToken(active.accessToken);
+        await _saveProfileSecureSession(active, preferences);
+      }
+      await preferences.remove('accessToken');
+    }
+    await preferences.remove('password');
     // Ensure credentials for the active profile are present (e.g. first launch
     // after upgrading from a build without profile sessions).
     if ((preferences.getString('UserId') ?? '').isEmpty) {
       await _applyCredentialsToPreferences(preferences, active);
     }
+    TlsPolicy.configure(
+      serverUrl: preferences.getString('server') ?? active.server,
+      allowSelfSigned: preferences.getBool(
+              allowSelfSignedServerCertificatePreference) ??
+          false,
+    );
     await _saveRegistry(preferences);
     _initialized = true;
     return active;
@@ -386,14 +448,23 @@ class ProfileManager {
 
   Future<void> _saveProfileSecureSession(
     ProfileRecord profile,
-    SharedPreferences prefs,
-  ) async {
+    SharedPreferences prefs, {
+    String? password,
+  }) async {
     try {
-      await SecureStorageService.saveProfileSession(
-        profile.id,
+      var effectivePassword = password ?? SessionStore.password;
+      if (effectivePassword.isEmpty) {
+        try {
+          final existing =
+              await SecureStorageService.readProfileSession(profile.id);
+          effectivePassword = existing['password'] ?? '';
+        } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
+      }
+      await SessionStore.saveProfileSession(
+        profileId: profile.id,
         server: profile.server,
         username: profile.username,
-        password: prefs.getString('password') ?? '',
+        password: effectivePassword,
         accessToken: profile.accessToken,
         serverId: profile.serverId,
         userId: profile.userId,
@@ -403,7 +474,7 @@ class ProfileManager {
         version: prefs.getString('version') ?? '2.6.0',
       );
     } catch (_) {
-      // Secure storage is best-effort; the registry keeps the session fields.
+      // Secure storage is best-effort; the in-memory session keeps working.
     }
   }
 
@@ -431,6 +502,7 @@ class ProfileManager {
 
   /// Opens the active profile database (used by main at startup and switches).
   Future<Isar> openActiveDatabase(String baseDataDir) async {
+    _baseDataDir = baseDataDir;
     final id = _activeProfileId ?? defaultProfileId;
     if (_activeProfileId == null) {
       _activeProfileId = id;
@@ -441,10 +513,11 @@ class ProfileManager {
     if (existing != null) {
       try {
         await existing.close();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
     }
     final isar = await Isar.open(profileSchemas, directory: dir.path);
     try {
+      await _applyPendingDownloadCompletions(isar, id);
       await SharedDownloadCache.instance.migrateProfileDownloads(
         isar,
         profileId: id,
@@ -453,6 +526,139 @@ class ProfileManager {
       logger.w('Could not migrate profile downloads to shared cache: $e');
     }
     return isar;
+  }
+
+  /// Runs [action] against the Isar database that belongs to [profileId].
+  ///
+  /// Isar only allows one open instance per name, so a background download can
+  /// only write directly when its owner profile is the active one. For any
+  /// other profile the completion is journaled by [queueDownloadCompletion]
+  /// and applied when that profile is opened (E10-T4).
+  Future<void> runInProfileDatabase(
+    String profileId,
+    Future<void> Function(Isar isar) action,
+  ) async {
+    final activeIsar = Isar.getInstance();
+    if (_activeProfileId == profileId && activeIsar != null) {
+      await action(activeIsar);
+      return;
+    }
+    if (_baseDataDir == null &&
+        activeIsar != null &&
+        (_activeProfileId == profileId || _activeProfileId == null)) {
+      await action(activeIsar);
+    }
+  }
+
+  File _pendingDownloadsFile(String baseDataDir, String profileId) => File(
+        p.join(
+          profileDatabaseDirectory(baseDataDir, profileId),
+          'pending_downloads.json',
+        ),
+      );
+
+  Future<void> _pendingWriteChain = Future<void>.value();
+
+  /// Journals a completed download for [profileId] so it is applied to that
+  /// profile's Isar database even if another profile is active right now.
+  Future<void> queueDownloadCompletion({
+    required String profileId,
+    required String entryId,
+    required String folderPath,
+    required String filePath,
+  }) async {
+    final pid = profileId.trim();
+    if (pid.isEmpty || entryId.isEmpty) return;
+    final activeIsar = Isar.getInstance();
+    if (_activeProfileId == pid && activeIsar != null) {
+      await _applyDownloadCompletion(
+        activeIsar,
+        entryId: entryId,
+        folderPath: folderPath,
+        filePath: filePath,
+      );
+      return;
+    }
+    final base = _baseDataDir;
+    if (base == null) return;
+    if (_profiles.isNotEmpty && !_profiles.any((p) => p.id == pid)) return;
+    _pendingWriteChain = _pendingWriteChain.then((_) async {
+      try {
+        final file = _pendingDownloadsFile(base, pid);
+        await file.parent.create(recursive: true);
+        Map<String, dynamic> pending = <String, dynamic>{};
+        if (await file.exists()) {
+          try {
+            final decoded = jsonDecode(await file.readAsString());
+            if (decoded is Map) {
+              pending = Map<String, dynamic>.from(decoded);
+            }
+          } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
+        }
+        pending[entryId] = <String, String>{
+          'folderPath': folderPath,
+          'filePath': filePath,
+        };
+        await file.writeAsString(jsonEncode(pending), flush: true);
+      } catch (e) {
+        logger.w('Could not journal download completion for $pid: $e');
+      }
+    });
+    await _pendingWriteChain;
+  }
+
+  Future<void> _applyDownloadCompletion(
+    Isar isar, {
+    required String entryId,
+    required String folderPath,
+    required String filePath,
+  }) async {
+    try {
+      final entry =
+          await isar.entrys.where().idEqualTo(entryId).findFirst();
+      if (entry == null) return;
+      entry.downloaded = true;
+      entry.progress = 0.0;
+      entry.pageNum = 0;
+      entry.folderPath = folderPath;
+      entry.filePath = filePath;
+      await isar.writeTxn(() async {
+        await isar.entrys.put(entry);
+      });
+    } catch (e) {
+      logger.w('Could not apply download completion for $entryId: $e');
+    }
+  }
+
+  Future<void> _applyPendingDownloadCompletions(
+    Isar isar,
+    String profileId,
+  ) async {
+    final base = _baseDataDir;
+    if (base == null) return;
+    final file = _pendingDownloadsFile(base, profileId);
+    try {
+      if (!await file.exists()) return;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) {
+        await file.delete();
+        return;
+      }
+      for (final item in decoded.entries) {
+        final entryId = item.key.toString();
+        final value = item.value;
+        if (value is! Map) continue;
+        await _applyDownloadCompletion(
+          isar,
+          entryId: entryId,
+          folderPath: (value['folderPath'] ?? '').toString(),
+          filePath: (value['filePath'] ?? '').toString(),
+        );
+      }
+      await file.delete();
+    } catch (e) {
+      logger.w('Could not apply pending download completions for $profileId: $e');
+    }
   }
 
   /// Called after a successful Jellyfin login. Creates or activates the
@@ -469,7 +675,10 @@ class ProfileManager {
     final username = prefs.getString('username') ?? '';
     final userId = prefs.getString('UserId') ?? '';
     final serverId = prefs.getString('ServerId') ?? '';
-    final accessToken = prefs.getString('accessToken') ?? '';
+    final legacyPrefToken = (prefs.getString('accessToken') ?? '').trim();
+    final accessToken = legacyPrefToken.isNotEmpty
+        ? legacyPrefToken
+        : SessionStore.accessToken;
     final id = profileIdFor(server, userId.isEmpty ? username : userId);
     final now = DateTime.now().toUtc();
     var profile = _profiles.where((p) => p.id == id).firstOrNull;
@@ -531,8 +740,10 @@ class ProfileManager {
     await _applyCredentialsToPreferences(prefs, profile);
     await prefs.setString(libraryPathPreference, profile.libraryPath);
     await prefs.setString('device', device);
+    await prefs.remove('accessToken');
+    await prefs.remove('password');
     await _saveRegistry(prefs);
-    await _saveProfileSecureSession(profile, prefs);
+    await _saveProfileSecureSession(profile, prefs, password: password);
 
     final isar = await openActiveDatabase(baseDataDir);
     try {
@@ -544,10 +755,11 @@ class ProfileManager {
       if (previous.isNotEmpty) {
         await isar.logins.deleteAll(previous.map((e) => e.isarId).toList());
       }
+      // The password is stored only in the platform secure store (E10-T3).
       await isar.logins.put(Login(
         serverUrl: server,
         username: username,
-        password: password,
+        password: '',
       ));
     });
     localPath = await resolveLibraryDirectory();
@@ -590,20 +802,36 @@ class ProfileManager {
     await _saveRegistry(preferences);
 
     // Restore secure-storage session when available (keeps secure store and
-    // registry in sync across devices/restarts).
+    // in-memory session in sync across restarts). Never restore the token from
+    // SharedPreferences or the registry JSON.
     try {
       final session = await SecureStorageService.readProfileSession(target.id);
       if (session.isNotEmpty) {
         if ((session['accessToken'] ?? '').isNotEmpty) {
           target.accessToken = session['accessToken']!;
-          await preferences.setString('accessToken', target.accessToken);
+        }
+        if ((session['password'] ?? '').isNotEmpty) {
+          SessionStore.setPassword(session['password']!);
         }
         if ((session['username'] ?? '').isNotEmpty) {
           target.username = session['username']!;
           await preferences.setString('username', target.username);
         }
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
+    if (target.accessToken.isNotEmpty) {
+      SessionStore.setAccessToken(target.accessToken);
+    } else {
+      SessionStore.setAccessToken('');
+    }
+    await preferences.remove('accessToken');
+    await preferences.remove('password');
+    TlsPolicy.configure(
+      serverUrl: target.server,
+      allowSelfSigned: preferences.getBool(
+              allowSelfSignedServerCertificatePreference) ??
+          false,
+    );
 
     final isar = await openActiveDatabase(baseDataDir);
     try {
@@ -626,17 +854,102 @@ class ProfileManager {
     }
     final index = _profiles.indexWhere((profile) => profile.id == profileId);
     if (index < 0) return;
-    final profile = _profiles.removeAt(index);
+    final profile = _profiles[index];
+
+    // Collect the profile's downloaded folders (and pending completions)
+    // before deleting its database, then release its shared-cache references
+    // without touching files still referenced by other profiles (E10-T6).
+    final downloadedPaths = await _readProfileDownloadedPaths(
+      baseDataDir,
+      profileId,
+    );
+
+    _profiles.removeAt(index);
     await _saveRegistry(preferences);
     try {
       await SecureStorageService.deleteProfileSession(profile.id);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
+    for (final item in downloadedPaths) {
+      try {
+        await SharedDownloadCache.instance.release(
+          item.$1,
+          profileId: profileId,
+          extraFiles: item.$2.isEmpty ? const [] : [item.$2],
+        );
+      } catch (e) {
+        logger.w('Could not release shared download for $profileId: $e');
+      }
+    }
     final dir = Directory(profileDatabaseDirectory(baseDataDir, profile.id));
     if (dir.existsSync()) {
       try {
         await dir.delete(recursive: true);
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
     }
+  }
+
+  Future<List<(String, String)>> _readProfileDownloadedPaths(
+    String baseDataDir,
+    String profileId,
+  ) async {
+    final paths = <(String, String)>[];
+    final profileDir = profileDatabaseDirectory(baseDataDir, profileId);
+    // Pending completions journaled while another profile was active.
+    try {
+      final pendingFile =
+          _pendingDownloadsFile(baseDataDir, profileId);
+      if (await pendingFile.exists()) {
+        final decoded = jsonDecode(await pendingFile.readAsString());
+        if (decoded is Map) {
+          for (final value in decoded.values) {
+            if (value is Map) {
+              final folder = (value['folderPath'] ?? '').toString();
+              final file = (value['filePath'] ?? '').toString();
+              if (folder.trim().isNotEmpty) paths.add((folder, file));
+            }
+          }
+        }
+      }
+    } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
+
+    // Copy the inactive profile DB to a temporary named instance so we can
+    // read its entries without disturbing the active Isar singleton.
+    final source = File(p.join(profileDir, 'default.isar'));
+    if (!await source.exists()) return paths;
+    Directory? tmpDir;
+    Isar? isar;
+    try {
+      tmpDir = await Directory.systemTemp.createTemp('jb_profile_remove');
+      final name = 'remove_${DateTime.now().microsecondsSinceEpoch}';
+      await source.copy(p.join(tmpDir.path, '$name.isar'));
+      isar = await Isar.open(
+        profileSchemas,
+        directory: tmpDir.path,
+        name: name,
+      );
+      final entries = await isar.entrys
+          .where()
+          .filter()
+          .downloadedEqualTo(true)
+          .findAll();
+      for (final entry in entries) {
+        if (entry.folderPath.trim().isNotEmpty) {
+          paths.add((entry.folderPath, entry.filePath));
+        }
+      }
+    } catch (e) {
+      logger.w('Could not inspect downloads of profile $profileId: $e');
+    } finally {
+      try {
+        await isar?.close();
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
+      try {
+        if (tmpDir != null && await tmpDir.exists()) {
+          await tmpDir.delete(recursive: true);
+        }
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
+    }
+    return paths;
   }
 
   Future<void> renameProfile({
@@ -653,13 +966,23 @@ class ProfileManager {
   }
 
   Future<void> signOutActive(SharedPreferences prefs) async {
-    await prefs.remove('accessToken');
-    await prefs.remove('UserId');
     final profile = activeProfile;
+    await SessionStore.clearSecureSession(profileId: profile?.id);
+    for (final key in const [
+      'accessToken',
+      'password',
+      'UserId',
+      'ServerId',
+      'server',
+      'username',
+    ]) {
+      await prefs.remove(key);
+    }
     if (profile != null) {
       profile.accessToken = '';
       await _saveRegistry(prefs);
     }
+    TlsPolicy.clear();
     final isar = Isar.getInstance();
     if (isar != null) {
       final logins = await isar.logins.where().findAll();

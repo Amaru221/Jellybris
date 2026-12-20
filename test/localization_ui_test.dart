@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
@@ -59,6 +59,11 @@ void main() {
     expect(es.inProgress, 'En progreso');
     expect(es.savedPosition('2h 5m'), 'Posición guardada: 2h 5m');
     expect(es.downloadedBooksHere, contains('aparecerán aquí'));
+    expect(es.pageTransition, 'Transición de página');
+    expect(es.pageTransitionDisabled, 'Desactivada');
+    expect(es.pageTransitionSlide, 'Deslizar');
+    expect(es.pageTransitionTurn, 'Giro 3D de página');
+    expect(es.pageTransitionSubtitle, contains('CBZ/CBR'));
   });
 
   testWidgets('EditScreen shows Spanish labels in edit and preview modes',

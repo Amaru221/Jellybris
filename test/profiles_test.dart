@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/services/profile_manager.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'test_bootstrap.dart';
@@ -144,7 +145,9 @@ void main() {
     expect(bob.libraryPath, isNot(alice.libraryPath));
     expect(prefs.getString('theme'), isNot('dark'));
     expect(prefs.getString('UserId'), 'user-bob');
-    expect(prefs.getString('accessToken'), 'token-bob');
+    // Tokens are never written to SharedPreferences (E10-T3).
+    expect(prefs.getString('accessToken'), isNull);
+    expect(SessionStore.accessToken, 'token-bob');
     expect(ProfileManager.instance.profiles, hasLength(2));
     await prefs.setString('theme', 'light');
 
@@ -163,7 +166,8 @@ void main() {
     expect(prefs.getString('theme'), 'dark');
     expect(prefs.get('epubFontScale'), 130);
     expect(prefs.getString('UserId'), 'user-alice');
-    expect(prefs.getString('accessToken'), 'token-alice');
+    expect(prefs.getString('accessToken'), isNull);
+    expect(SessionStore.accessToken, 'token-alice');
     expect(prefs.getString('libraryPath'), aliceLibrary);
     isar = Isar.getInstance()!;
     var entries = await isar.entrys.where().findAll();
@@ -213,6 +217,8 @@ void main() {
     await ProfileManager.instance.signOutActive(prefs);
     expect(prefs.getString('accessToken'), isNull);
     expect(prefs.getString('UserId'), isNull);
+    expect(SessionStore.accessToken, isEmpty);
+    expect(SessionStore.password, isEmpty);
     expect(ProfileManager.instance.profiles, hasLength(1));
     expect(ProfileManager.instance.activeProfile!.accessToken, isEmpty);
   });

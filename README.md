@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.6.0+16](https://img.shields.io/badge/Version-2.6.0%2B16-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.6.0)
+[![Version: 2.8.0+18](https://img.shields.io/badge/Version-2.8.0%2B18-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.8.0)
 
 Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
-| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.6.0+16_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.8.0+18_amd64.deb` (Debian/Ubuntu) |
 | **macOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 | **iOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 
@@ -40,7 +40,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 - **Resumable download queue** with priority, concurrency limit, pause/resume/cancel from the download screen and **Downloads**, automatic retries with exponential backoff, `Range`/`If-Range` resume, integrity verification (size, archive signature, SHA-256), cleanup of temporary files, and persistence to resume after restarting the app.
 - **Text-to-speech (TTS)** for EPUB and PDF: chapter/page selection, selected text, system voice/language, playback speed (0.5x–2.0x), play/pause/previous/next/stop controls and status in the UI. Audiobook mode reads sentence by sentence with timed pauses for commas, semicolons, sentence ends and paragraphs, strips punctuation/quotes/symbols that TTS engines may vocalize, expands abbreviations and normalizes numbers, URLs and e-mail addresses. While reading, the current sentence is highlighted in the text and the reader automatically turns pages as playback advances; platforms without an available TTS engine show a clear notice.
 - **Dictionary, translation and Wikipedia** actions on selected text in EPUB and PDF, with source/target languages, optional result cache, clear offline messages, privacy notice, and a switch in Settings to disable external services entirely.
-- Reader for **PDF**, **EPUB**, **CBZ/ZIP** comics, and **CBR/RAR**.
+- **Page transitions** for CBZ/CBR, PDF and EPUB: **Disabled**, **Slide**, or **3D page curl** in **Settings → Appearance → Page transition**. Uses a single temporary snapshot, respects reduced-motion settings, saves progress only when the transition commits, skips animation while zooming/panning PDFs, uses a slide for double-page EPUB spreads and shorter durations for TTS-driven page changes.
 - **Audiobook** player with playback speed and resume.
 - Optional background audio while reading a comic, PDF, or EPUB.
 - Reading progress saved locally and synced with Jellyfin.
@@ -115,7 +115,7 @@ Run `Uninstall-Jellybris.ps1` from the installation folder (or from the extracte
 ### Linux (x64)
 
 - **Portable package (`Jellybris-Linux-x64.tar.gz`)**: download it from [Releases](https://github.com/Amaru221/Jellybris/releases/latest), extract it, and run `./Jellybris-Linux-x64/jellybris` or `./install.sh` to install it for your user (`~/.local/opt/jellybris`, launcher, and shortcut). It includes `7zz` for CBR/RAR comics.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.6.0+16_amd64.deb` or `sudo dpkg -i jellybris_2.6.0+16_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.8.0+18_amd64.deb` or `sudo dpkg -i jellybris_2.8.0+18_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
 > To sync annotations, progress, sessions, reader settings, and statistics across Windows, Android, and Linux, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).
@@ -193,6 +193,7 @@ With the Jellyfin administrator role, open **Dashboard → Plugins → Jellybris
 
 - [`docs/downloads.md`](docs/downloads.md): resumable downloads, queue, retries, and integrity checks.
 - [`docs/reading-aids.md`](docs/reading-aids.md): TTS, dictionary, translation, Wikipedia, privacy, and offline behavior.
+- [`docs/page-transitions.md`](docs/page-transitions.md): page transition modes, 3D curl implementation, caching, and reader integration.
 
 ### Stage 7 and sync documentation
 

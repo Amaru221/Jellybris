@@ -2,7 +2,7 @@
 // overlay (heraldic / radiant / crystal / arcane), locked grayscale/dashed
 // state, effects and placeholder when no art exists.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/models/achievement.dart';
 import 'package:jellybris/widgets/rarity_frame_painter.dart';
 

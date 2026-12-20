@@ -8,13 +8,19 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:jellybris/l10n/service_localizations.dart';
 import 'package:jellybris/models/annotation_dto.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String annotationApiBasePath = '/Jellybris/Annotations';
 const String annotationPluginUnavailableMessage =
     'El plugin Jellybris no está instalado o está desactualizado en este servidor. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.';
+
+String localizedAnnotationPluginUnavailableMessage() =>
+    ServiceLocalizations.current?.annotationPluginUnavailableMessage ??
+    annotationPluginUnavailableMessage;
 
 enum AnnotationApiErrorKind {
   pluginUnavailable,
@@ -70,7 +76,7 @@ class AnnotationApiSession {
 
   factory AnnotationApiSession.fromPreferences(SharedPreferences prefs) {
     final server = prefs.getString('server')?.trim() ?? '';
-    final token = prefs.getString('accessToken')?.trim() ?? '';
+    final token = SessionStore.tokenFromPreferences(prefs);
     if (server.isEmpty || token.isEmpty) {
       throw const AnnotationApiException(
         'No active Jellyfin session. Sign in first.',
@@ -354,8 +360,8 @@ class AnnotationApi {
         final decoded = jsonDecode(data);
         if (decoded is List) return decoded;
       } on FormatException {
-        throw const AnnotationApiException(
-          annotationPluginUnavailableMessage,
+        throw AnnotationApiException(
+          localizedAnnotationPluginUnavailableMessage(),
           kind: AnnotationApiErrorKind.pluginUnavailable,
         );
       }
@@ -380,8 +386,8 @@ class AnnotationApi {
               .map((key, dynamic value) => MapEntry(key.toString(), value));
         }
       } on FormatException {
-        throw const AnnotationApiException(
-          annotationPluginUnavailableMessage,
+        throw AnnotationApiException(
+          localizedAnnotationPluginUnavailableMessage(),
           kind: AnnotationApiErrorKind.pluginUnavailable,
         );
       }
