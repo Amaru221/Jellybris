@@ -366,7 +366,12 @@ class _StartupGateState extends State<_StartupGate> {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
     if (_online == false) {
-      return OfflineBookReader(prefs: widget.prefs);
+      return OfflineBookReader(
+        prefs: widget.prefs,
+        onOnline: () {
+          _check();
+        },
+      );
     }
     return LoginScreen(
       url: widget.url,

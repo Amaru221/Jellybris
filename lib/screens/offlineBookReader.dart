@@ -1,5 +1,7 @@
 // The purpose of this screen is to allow the user to read the book offline
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -13,13 +15,11 @@ import 'package:fancy_shimmer_image/fancy_shimmer_image.dart';
 import 'package:jellybris/screens/infoScreen.dart';
 import 'package:isar/isar.dart';
 import 'package:isar_flutter_libs/isar_flutter_libs.dart';
-import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
 import 'package:jellybris/services/session_store.dart';
-import 'package:jellybris/main.dart';
 
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:provider/provider.dart';
@@ -66,72 +66,115 @@ OfflineBookLayout offlineBookLayout(double maxWidth) {
 }
 
 class OfflineBookReader extends StatefulWidget {
-  SharedPreferences prefs;
-  OfflineBookReader({Key? key, required this.prefs}) : super(key: key);
+  final SharedPreferences prefs;
+
+  /// Called when connectivity is restored or the user refreshes while online.
+  /// When null, the screen replaces itself with the login screen (never with a
+  /// nested MyApp/MaterialApp).
+  final VoidCallback? onOnline;
+
+  /// Injectable hooks for tests (default to Isar/Connectivity).
+  final Future<(List<Entry>, List<Folder>)> Function()? contentLoader;
+  final Future<bool> Function()? connectivityChecker;
+  final Stream<List<ConnectivityResult>>? connectivityStream;
+
+  const OfflineBookReader({
+    Key? key,
+    required this.prefs,
+    this.onOnline,
+    this.contentLoader,
+    this.connectivityChecker,
+    this.connectivityStream,
+  }) : super(key: key);
 
   @override
-  _OfflineBookReaderState createState() => _OfflineBookReaderState(prefs);
+  State<OfflineBookReader> createState() => _OfflineBookReaderState();
 }
 
 class _OfflineBookReaderState extends State<OfflineBookReader> {
-  SharedPreferences prefs;
-  _OfflineBookReaderState(this.prefs);
+  StreamSubscription<List<ConnectivityResult>>? _connectivitySubscription;
+  late Future<(List<Entry>, List<Folder>)> _contentFuture;
+  bool _onlineNavigationStarted = false;
 
   @override
   void initState() {
-    Connectivity()
-        .onConnectivityChanged
-        .listen((List<ConnectivityResult> status) {
-      // if the user is online
-      if (status.contains(ConnectivityResult.wifi) ||
-          status.contains(ConnectivityResult.mobile) ||
-          status.contains(ConnectivityResult.ethernet)) {
-        final isar = Isar.getInstance();
-        final login = isar?.logins.where().findFirstSync();
-        if (login != null &&
-            login.serverUrl.isNotEmpty &&
-            login.username.isNotEmpty) {
-          final url = login.serverUrl;
-          final username = login.username;
-          // Passwords are no longer stored in Isar; use the in-memory/secure
-          // session if available (E10-T3).
-          final password = SessionStore.password;
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (context) => MyApp(
-                url: url,
-                username: username,
-                password: password,
-                prefs: prefs,
-              ),
-            ),
-          );
-        } else {
-          Navigator.of(context).pushReplacement(
-            MaterialPageRoute(
-              builder: (context) => LoginScreen(),
-            ),
-          );
-        }
-        // go to the login screen
-      }
-    });
     super.initState();
+    _contentFuture = _loadContent();
+    final stream =
+        widget.connectivityStream ?? Connectivity().onConnectivityChanged;
+    _connectivitySubscription = stream.listen((status) {
+      if (_isOnlineStatus(status)) _handleOnline();
+    });
   }
 
   @override
   void dispose() {
+    _connectivitySubscription?.cancel();
+    _connectivitySubscription = null;
     super.dispose();
   }
 
-  // create a listener to see if the user is online or offline
-  Future<bool> checkConnectivity() async {
-    var connectivityResult = await (Connectivity().checkConnectivity());
-    if (connectivityResult.contains(ConnectivityResult.none)) {
+  Future<(List<Entry>, List<Folder>)> _loadContent() {
+    final loader = widget.contentLoader ?? getServerCategoriesOffline;
+    return loader();
+  }
+
+  bool _isOnlineStatus(List<ConnectivityResult> status) =>
+      status.isNotEmpty && !status.contains(ConnectivityResult.none);
+
+  Future<bool> _checkConnectivity() async {
+    try {
+      final checker = widget.connectivityChecker;
+      if (checker != null) return checker();
+      final result = await Connectivity().checkConnectivity();
+      return _isOnlineStatus(result);
+    } catch (_) {
       return false;
-    } else {
-      return true;
     }
+  }
+
+  void _handleOnline() {
+    if (!mounted) return;
+    final callback = widget.onOnline;
+    if (callback != null) {
+      callback();
+      return;
+    }
+    if (_onlineNavigationStarted) return;
+    _onlineNavigationStarted = true;
+    unawaited(_openLoginScreen());
+  }
+
+  Future<void> _openLoginScreen() async {
+    if (!mounted) return;
+    final isar = Isar.getInstance();
+    final login = isar?.logins.where().findFirstSync();
+    Widget next;
+    if (login != null &&
+        login.serverUrl.isNotEmpty &&
+        login.username.isNotEmpty) {
+      next = LoginScreen(
+        url: login.serverUrl,
+        username: login.username,
+        // Passwords are no longer stored in Isar; use the secure session.
+        password: SessionStore.password,
+      );
+    } else {
+      next = const LoginScreen();
+    }
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => next),
+    );
+  }
+
+  Future<void> _refresh() async {
+    if (!mounted) return;
+    setState(() {
+      _contentFuture = _loadContent();
+    });
+    final online = await _checkConnectivity();
+    if (!mounted) return;
+    if (online) _handleOnline();
   }
 
   @override
@@ -140,17 +183,10 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
+          key: const Key('offlineRefreshButton'),
           icon: const Icon(Icons.refresh_rounded),
           tooltip: loc?.refresh ?? "Refresh",
-          onPressed: () {
-            setState(() {
-              Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (context) => MyApp(prefs: prefs),
-                ),
-              );
-            });
-          },
+          onPressed: _refresh,
         ),
         title: Text(loc?.offlineBookReader ?? "Offline Book Reader"),
       ),
@@ -168,8 +204,8 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
               child: ListView(
                 children: <Widget>[
                   const SizedBox(height: 10),
-                  FutureBuilder(
-                    future: getServerCategoriesOffline(),
+                  FutureBuilder<(List<Entry>, List<Folder>)>(
+                    future: _contentFuture,
                     builder: (context, AsyncSnapshot snapshot) {
                       if (snapshot.connectionState != ConnectionState.done) {
                         return Padding(
