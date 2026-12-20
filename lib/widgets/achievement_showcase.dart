@@ -1,4 +1,4 @@
-// Achievements showcase embedded in the reading statistics screen. It works
+// Achievements showcase embedded in the account settings screen. It works
 // offline and independently of the plugin statistics loader.
 
 import 'package:material_ui/material_ui.dart';

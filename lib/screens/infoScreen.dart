@@ -211,6 +211,8 @@ class _InfoScreenState extends State<InfoScreen> {
       setState(() {
         entry.downloaded = stored?.downloaded ?? false;
         entry.folderPath = stored?.folderPath ?? '';
+        entry.filePath = stored?.filePath ?? '';
+        entry.pageNum = stored?.pageNum ?? 0;
         entry.progress = stored?.progress ?? 0;
       });
     }
@@ -222,6 +224,16 @@ class _InfoScreenState extends State<InfoScreen> {
     final theme = Theme.of(context);
     final width = MediaQuery.of(context).size.width;
     final wide = width >= 760;
+    final isAudio = entry.type == EntryType.audiobook;
+    final progressValue = entry.progress.clamp(0.0, 100.0).toDouble();
+    final isDark = theme.brightness == Brightness.dark;
+    final actionSurface = theme.cardTheme.color ??
+        (isDark
+            ? const Color(0xFF1C2029)
+            : theme.colorScheme.surfaceContainerLowest);
+    final actionBorder = isDark
+        ? Colors.white.withValues(alpha: 0.08)
+        : Colors.black.withValues(alpha: 0.08);
 
     final cover = RoundedImageWithShadow(
       imageUrl: entry.imagePath,
@@ -295,11 +307,19 @@ class _InfoScreenState extends State<InfoScreen> {
                 label: Text(loc?.availableOffline ?? 'Available offline'),
                 visualDensity: VisualDensity.compact,
               ),
-            if (entry.progress > 0 && entry.progress < 100)
+            if (progressValue > 0 && progressValue < 100)
               Chip(
-                label: Text(
-                    loc?.percentRead(entry.progress.clamp(0, 100).round()) ??
-                        '${entry.progress.toStringAsFixed(0)}% read'),
+                avatar: SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                    value: progressValue / 100,
+                    strokeWidth: 2.4,
+                    backgroundColor: theme.colorScheme.surfaceContainerHighest,
+                  ),
+                ),
+                label: Text(loc?.percentRead(progressValue.round()) ??
+                    '${progressValue.toStringAsFixed(0)}% read'),
                 visualDensity: VisualDensity.compact,
               ),
           ],
@@ -308,20 +328,31 @@ class _InfoScreenState extends State<InfoScreen> {
         Wrap(
           spacing: 10,
           runSpacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             if (entry.downloaded)
               FilledButton.icon(
+                key: const Key('infoPrimaryAction'),
                 onPressed: _read,
-                icon: Icon(entry.type == EntryType.audiobook
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                ),
+                icon: Icon(isAudio
                     ? Icons.headphones_rounded
                     : Icons.menu_book_rounded),
-                label: Text(entry.type == EntryType.audiobook
+                label: Text(isAudio
                     ? (loc?.listen ?? 'Listen')
                     : (loc?.read ?? 'Read')),
               )
             else
               FilledButton.icon(
+                key: const Key('infoPrimaryAction'),
                 onPressed: _busy || widget.offline ? null : _download,
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(0, 48),
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                ),
                 icon: const Icon(Icons.download_rounded),
                 label: Text(loc?.download ?? 'Download'),
               ),
@@ -332,43 +363,108 @@ class _InfoScreenState extends State<InfoScreen> {
                 label: Text(loc?.offline ?? 'Offline'),
               ),
             if (entry.downloaded)
-              OutlinedButton.icon(
-                onPressed: null,
-                icon: const Icon(Icons.download_done_rounded),
+              Chip(
+                avatar: Icon(Icons.download_done_rounded,
+                    size: 17, color: theme.colorScheme.primary),
                 label: Text(loc?.downloaded ?? 'Downloaded'),
+                visualDensity: VisualDensity.compact,
+                side: BorderSide(color: actionBorder),
+                backgroundColor: actionSurface,
               ),
-            OutlinedButton.icon(
-              onPressed: _toggleFavorite,
-              icon: Icon(
-                entry.isFavorited ? Icons.favorite : Icons.favorite_border,
-                color: entry.isFavorited ? Colors.redAccent : null,
-              ),
-              label: Text(entry.isFavorited
-                  ? (loc?.favorited ?? 'Favorited')
-                  : (loc?.favorite ?? 'Favorite')),
-            ),
-            OutlinedButton.icon(
-              onPressed: _toggleRead,
-              icon: Icon(entry.progress >= 100
-                  ? Icons.check_circle
-                  : Icons.check_circle_outline),
-              label: Text(entry.progress >= 100
-                  ? (loc?.readCompleted ?? 'Read')
-                  : (loc?.markAsRead ?? 'Mark as read')),
-            ),
-            if (entry.downloaded)
-              OutlinedButton.icon(
-                onPressed: _deleteDownload,
-                icon: const Icon(Icons.delete_outline),
-                label: Text(
-                    loc?.deleteDownload ?? loc?.delete ?? 'Delete download'),
-              ),
-            OutlinedButton.icon(
-              onPressed: _edit,
-              icon: const Icon(Icons.edit_outlined),
-              label: Text(loc?.edit ?? 'Edit'),
-            ),
           ],
+        ),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 12, 8),
+          decoration: BoxDecoration(
+            color: actionSurface,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: actionBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton.icon(
+                    key: const Key('infoFavoriteAction'),
+                    onPressed: _toggleFavorite,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      foregroundColor:
+                          entry.isFavorited ? Colors.redAccent : null,
+                      side: BorderSide(
+                        color: entry.isFavorited
+                            ? Colors.redAccent.withValues(alpha: 0.6)
+                            : actionBorder,
+                      ),
+                      backgroundColor: entry.isFavorited
+                          ? Colors.redAccent.withValues(alpha: 0.08)
+                          : null,
+                    ),
+                    icon: Icon(entry.isFavorited
+                        ? Icons.favorite
+                        : Icons.favorite_border),
+                    label: Text(entry.isFavorited
+                        ? (loc?.favorited ?? 'Favorited')
+                        : (loc?.favorite ?? 'Favorite')),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('infoReadAction'),
+                    onPressed: _toggleRead,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      side: BorderSide(color: actionBorder),
+                    ),
+                    icon: Icon(entry.progress >= 100
+                        ? Icons.check_circle
+                        : Icons.check_circle_outline),
+                    label: Text(entry.progress >= 100
+                        ? (loc?.readCompleted ?? 'Read')
+                        : (loc?.markAsRead ?? 'Mark as read')),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('infoEditAction'),
+                    onPressed: _edit,
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(0, 40),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      side: BorderSide(color: actionBorder),
+                    ),
+                    icon: const Icon(Icons.edit_outlined),
+                    label: Text(loc?.edit ?? 'Edit'),
+                  ),
+                ],
+              ),
+              if (entry.downloaded) ...[
+                const SizedBox(height: 10),
+                Divider(height: 1, color: actionBorder),
+                const SizedBox(height: 6),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: TextButton.icon(
+                    key: const Key('infoDeleteDownloadAction'),
+                    onPressed: _deleteDownload,
+                    style: TextButton.styleFrom(
+                      foregroundColor: theme.colorScheme.error,
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(10)),
+                    ),
+                    icon: const Icon(Icons.delete_outline),
+                    label: Text(loc?.deleteDownload ??
+                        loc?.delete ??
+                        'Delete download'),
+                  ),
+                ),
+              ],
+            ],
+          ),
         ),
         if (entry.tags.isNotEmpty) ...[
           const SizedBox(height: 18),
@@ -434,9 +530,36 @@ class _InfoScreenState extends State<InfoScreen> {
                     ),
                     selectable: true,
                     styleSheet: MarkdownStyleSheet(
-                      p: const TextStyle(
-                          inherit: true, fontSize: 15, height: 1.55),
+                      p: theme.textTheme.bodyMedium?.copyWith(
+                        fontSize: 15,
+                        height: 1.55,
+                        color: theme.colorScheme.onSurface,
+                      ),
                       pPadding: const EdgeInsets.only(bottom: 6),
+                      em: TextStyle(
+                        fontStyle: FontStyle.italic,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      strong: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: theme.colorScheme.onSurface,
+                      ),
+                      listBullet: theme.textTheme.bodyMedium
+                          ?.copyWith(color: theme.colorScheme.onSurface),
+                      blockquote: theme.textTheme.bodyMedium?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                        fontStyle: FontStyle.italic,
+                      ),
+                      a: TextStyle(
+                        color: theme.colorScheme.primary,
+                        decoration: TextDecoration.underline,
+                      ),
+                      code: theme.textTheme.bodySmall?.copyWith(
+                        fontFamily: 'monospace',
+                        color: theme.colorScheme.onSurface,
+                        backgroundColor:
+                            theme.colorScheme.surfaceContainerHighest,
+                      ),
                     ),
                   ),
                 ],

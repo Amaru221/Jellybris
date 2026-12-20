@@ -12,6 +12,7 @@ import 'package:jellybris/screens/readingScreens/epubReader.dart';
 import 'package:jellybris/screens/readingScreens/pdfReader.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/variables.dart';
 
 class ReadingScreen extends StatefulWidget {
@@ -117,6 +118,26 @@ class _ReadingScreenState extends State<ReadingScreen> {
           .timeout(const Duration(seconds: 3));
     } catch (_) {
       // Degraded/offline: continue with local Entry progress.
+    }
+    // Repair legacy entries whose filePath/folderPath were lost while the
+    // actual downloaded file is still present in the shared cache.
+    if (entry.downloaded &&
+        (entry.filePath.isEmpty || !File(entry.filePath).existsSync())) {
+      try {
+        final resolved =
+            await SharedDownloadCache.instance.resolveEntryDownload(entry);
+        if (resolved != null) {
+          entry.folderPath = resolved.folderPath;
+          entry.filePath = resolved.filePath;
+          await isar?.writeTxn(() async {
+            await isar.entrys.put(entry);
+          });
+          await SharedDownloadCache.instance
+              .addReference(resolved.folderPath);
+        }
+      } catch (e) {
+        logger.w('Could not repair download path for ${entry.id}: $e');
+      }
     }
     if (!mounted) return;
 

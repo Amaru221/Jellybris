@@ -523,6 +523,10 @@ class ProfileManager {
         isar,
         profileId: id,
       );
+      await SharedDownloadCache.instance.repairDownloadedEntries(
+        isar,
+        profileId: id,
+      );
     } catch (e) {
       logger.w('Could not migrate profile downloads to shared cache: $e');
     }

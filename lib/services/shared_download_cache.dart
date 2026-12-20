@@ -183,8 +183,8 @@ class SharedDownloadCache {
     try {
       final file = await _refsFile();
       if (!await file.exists()) return;
-      final backup = File(
-          '${file.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
+      final backup =
+          File('${file.path}.corrupt-${DateTime.now().millisecondsSinceEpoch}');
       await file.rename(backup.path);
     } catch (e) {
       logger.w('Could not back up corrupt shared download references: $e');
@@ -203,7 +203,9 @@ class SharedDownloadCache {
       await file.writeAsString(jsonEncode(refs), flush: true);
       try {
         if (await tmp.exists()) await tmp.delete();
-      } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+      } catch (e) {
+        logger.w('Swallowed error in shared_download_cache.dart: $e');
+      }
     }
   }
 
@@ -218,9 +220,7 @@ class SharedDownloadCache {
         // release() is conservative while the registry is missing/corrupt.
         await _backupCorruptRefs();
       }
-      final refs = read.corrupt
-          ? <String, List<String>>{}
-          : read.refs;
+      final refs = read.corrupt ? <String, List<String>>{} : read.refs;
       final set = refs.putIfAbsent(normalized, () => <String>[]);
       if (!set.contains(pid)) {
         set.add(pid);
@@ -264,10 +264,14 @@ class SharedDownloadCache {
         if (entity is File) {
           try {
             if (await entity.length() > 0) return true;
-          } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+          } catch (e) {
+            logger.w('Swallowed error in shared_download_cache.dart: $e');
+          }
         }
       }
-    } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+    } catch (e) {
+      logger.w('Swallowed error in shared_download_cache.dart: $e');
+    }
     return false;
   }
 
@@ -344,7 +348,9 @@ class SharedDownloadCache {
                 filePath: entity.path,
               );
             }
-          } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+          } catch (e) {
+            logger.w('Swallowed error in shared_download_cache.dart: $e');
+          }
         }
       }
       return null;
@@ -352,6 +358,190 @@ class SharedDownloadCache {
       logger.w('Could not inspect shared download cache: $e');
       return null;
     }
+  }
+
+  Future<String> _findFileInDirectory(
+    String directoryPath, {
+    String preferredName = '',
+    List<String> preferredExtensions = const [],
+  }) async {
+    if (directoryPath.trim().isEmpty) return '';
+    try {
+      final directory = Directory(directoryPath);
+      if (!await directory.exists()) return '';
+      final files = <File>[];
+      await for (final entity
+          in directory.list(recursive: true, followLinks: false)) {
+        if (entity is File) {
+          try {
+            if (await entity.length() > 0) files.add(entity);
+          } catch (_) {}
+        }
+      }
+      if (files.isEmpty) return '';
+      final preferred = preferredName.trim().toLowerCase();
+      if (preferred.isNotEmpty) {
+        for (final file in files) {
+          if (p.basename(file.path).toLowerCase() == preferred) {
+            return file.path;
+          }
+        }
+      }
+      for (final extension in preferredExtensions) {
+        final ext = extension.toLowerCase().replaceFirst('.', '');
+        if (ext.isEmpty) continue;
+        for (final file in files) {
+          if (p.extension(file.path).toLowerCase() == '.$ext') {
+            return file.path;
+          }
+        }
+      }
+      files.sort((a, b) => a.path.compareTo(b.path));
+      return files.first.path;
+    } catch (e) {
+      logger.w('Could not inspect download directory $directoryPath: $e');
+      return '';
+    }
+  }
+
+  /// Resolves the real file for a downloaded entry, repairing old entries
+  /// whose `folderPath`/`filePath` were lost (for example after an app update
+  /// or profile migration) even though the shared cache still has the file.
+  Future<SharedCachedDownload?> resolveEntryDownload(
+    Entry entry, {
+    String? profileId,
+  }) async {
+    final remoteName = remoteBaseName(entry.path);
+    final remoteExt = fileExtension(entry.path);
+    final preferredExtensions =
+        remoteExt.isNotEmpty ? <String>[remoteExt] : audioDownloadExtensions;
+
+    // 1. The recorded file still exists.
+    if (entry.filePath.trim().isNotEmpty &&
+        await _isNonEmptyFile(entry.filePath)) {
+      final folder = entry.folderPath.trim().isNotEmpty
+          ? entry.folderPath
+          : p.dirname(entry.filePath);
+      return SharedCachedDownload(folderPath: folder, filePath: entry.filePath);
+    }
+
+    // 2. The recorded folder still contains a file (or its archive sibling).
+    if (entry.folderPath.trim().isNotEmpty) {
+      final inside = await _findFileInDirectory(
+        entry.folderPath,
+        preferredName: remoteName,
+        preferredExtensions: preferredExtensions,
+      );
+      if (inside.isNotEmpty) {
+        return SharedCachedDownload(
+          folderPath: entry.folderPath,
+          filePath: inside,
+        );
+      }
+      if (remoteName.isNotEmpty) {
+        final sibling = p.join(p.dirname(entry.folderPath), remoteName);
+        if (await _isNonEmptyFile(sibling)) {
+          return SharedCachedDownload(
+            folderPath: entry.folderPath,
+            filePath: sibling,
+          );
+        }
+      }
+    }
+
+    // 3. The canonical shared-cache folder for this entry id.
+    try {
+      final serverDir = await serverDirectory();
+      final canonicalDir =
+          p.join(serverDir, downloadFolderName(entry.id, entry.title));
+      final inside = await _findFileInDirectory(
+        canonicalDir,
+        preferredName: remoteName,
+        preferredExtensions: preferredExtensions,
+      );
+      if (inside.isNotEmpty) {
+        return SharedCachedDownload(
+          folderPath: canonicalDir,
+          filePath: inside,
+        );
+      }
+      if (remoteName.isNotEmpty) {
+        final sibling = p.join(serverDir, remoteName);
+        if (await _isNonEmptyFile(sibling)) {
+          return SharedCachedDownload(
+            folderPath: canonicalDir,
+            filePath: sibling,
+          );
+        }
+      }
+
+      // 4. Legacy per-profile library locations.
+      final prefs = await SharedPreferences.getInstance();
+      final library = (prefs.getString(libraryPathPreference) ?? '').trim();
+      final pid = profileId ?? await currentProfileId();
+      if (library.isNotEmpty) {
+        final candidates = <String>[
+          p.join(library, downloadFolderName(entry.id, entry.title)),
+          p.join(library, pid, downloadFolderName(entry.id, entry.title)),
+          p.join(p.dirname(library), 'profiles', pid,
+              downloadFolderName(entry.id, entry.title)),
+        ];
+        for (final candidate in candidates) {
+          final legacy = await _findFileInDirectory(
+            candidate,
+            preferredName: remoteName,
+            preferredExtensions: preferredExtensions,
+          );
+          if (legacy.isNotEmpty) {
+            return SharedCachedDownload(
+              folderPath: candidate,
+              filePath: legacy,
+            );
+          }
+        }
+        if (remoteName.isNotEmpty) {
+          final legacyFile = p.join(library, remoteName);
+          if (await _isNonEmptyFile(legacyFile)) {
+            return SharedCachedDownload(
+              folderPath: p.dirname(legacyFile),
+              filePath: legacyFile,
+            );
+          }
+        }
+      }
+    } catch (e) {
+      logger.w('Could not resolve download path for ${entry.id}: $e');
+    }
+    return null;
+  }
+
+  /// Repairs downloaded entries with missing/stale paths using the shared
+  /// cache. Returns how many entries were updated.
+  Future<int> repairDownloadedEntries(Isar isar, {String? profileId}) async {
+    final entries =
+        await isar.entrys.where().filter().downloadedEqualTo(true).findAll();
+    if (entries.isEmpty) return 0;
+    final pid = profileId ?? await currentProfileId();
+    final updated = <Entry>[];
+    for (final entry in entries) {
+      final resolved = await resolveEntryDownload(entry, profileId: pid);
+      if (resolved == null) continue;
+      if (entry.folderPath != resolved.folderPath ||
+          entry.filePath != resolved.filePath) {
+        entry.folderPath = resolved.folderPath;
+        entry.filePath = resolved.filePath;
+        updated.add(entry);
+      }
+      try {
+        await addReference(resolved.folderPath, profileId: pid);
+      } catch (e) {
+        logger.w('Could not refresh shared download reference: $e');
+      }
+    }
+    if (updated.isNotEmpty) {
+      await isar.writeTxn(() => isar.entrys.putAll(updated));
+    }
+    return updated.length;
   }
 
   Future<void> _copyDirectory(Directory source, Directory destination) async {
@@ -376,7 +566,9 @@ class SharedDownloadCache {
       await _copyDirectory(source, destination);
       try {
         await source.delete(recursive: true);
-      } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+      } catch (e) {
+        logger.w('Swallowed error in shared_download_cache.dart: $e');
+      }
     }
   }
 
@@ -419,7 +611,9 @@ class SharedDownloadCache {
           if (!oldInsideShared) {
             try {
               await oldDir.delete(recursive: true);
-            } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+            } catch (e) {
+              logger.w('Swallowed error in shared_download_cache.dart: $e');
+            }
           }
         }
         // Remove archive sibling that lived next to the old folder.
@@ -430,7 +624,9 @@ class SharedDownloadCache {
               oldFileNormalized != p.normalize(newFile)) {
             try {
               if (await oldFile.exists()) await oldFile.delete();
-            } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
+            } catch (e) {
+              logger.w('Swallowed error in shared_download_cache.dart: $e');
+            }
           }
         }
       }
@@ -492,8 +688,8 @@ class SharedDownloadCache {
         if (!insideShared) {
           await _deletePhysical(normalized, extraFiles);
         } else {
-          logger.w(
-              'No reference record for $normalized; keeping shared folder');
+          logger
+              .w('No reference record for $normalized; keeping shared folder');
         }
         return;
       }

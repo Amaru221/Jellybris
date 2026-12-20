@@ -114,10 +114,28 @@ class _DownloadScreenState extends State<DownloadScreen> {
       setState(() => _startError = null);
     }
     _profileId = await SharedDownloadCache.instance.currentProfileId();
-    if (entry.downloaded && await _existingDownloadIsValid()) {
-      await SharedDownloadCache.instance
-          .addReference(entry.folderPath, profileId: _profileId);
-      return;
+    if (entry.downloaded) {
+      if (await _existingDownloadIsValid()) {
+        await SharedDownloadCache.instance
+            .addReference(entry.folderPath, profileId: _profileId);
+        return;
+      }
+      // The paths may be missing even though the shared cache still has the
+      // file (old entries/migrations). Repair them instead of re-downloading.
+      final resolved = await SharedDownloadCache.instance
+          .resolveEntryDownload(entry, profileId: _profileId);
+      if (resolved != null) {
+        entry.folderPath = resolved.folderPath;
+        entry.filePath = resolved.filePath;
+        final isar = Isar.getInstance();
+        await isar?.writeTxn(() async {
+          await isar.entrys.put(entry);
+        });
+        await SharedDownloadCache.instance
+            .addReference(resolved.folderPath, profileId: _profileId);
+        if (mounted) setState(() {});
+        return;
+      }
     }
     // The same book may already be cached by another profile on this device.
     final cached = await SharedDownloadCache.instance.findCachedDownload(

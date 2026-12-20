@@ -556,6 +556,7 @@ class _EditScreenState extends State<EditScreen> {
   }
 
   Widget _buildDescriptionPreview() {
+    final theme = Theme.of(context);
     return MarkdownBody(
       data: fixRichText(_descriptionController.text),
       extensionSet: md.ExtensionSet(
@@ -564,6 +565,21 @@ class _EditScreenState extends State<EditScreen> {
           md.EmojiSyntax(),
           ...md.ExtensionSet.gitHubFlavored.inlineSyntaxes
         ],
+      ),
+      styleSheet: MarkdownStyleSheet(
+        p: theme.textTheme.bodyMedium?.copyWith(
+          fontSize: 15,
+          height: 1.55,
+          color: theme.colorScheme.onSurface,
+        ),
+        em: TextStyle(
+          fontStyle: FontStyle.italic,
+          color: theme.colorScheme.onSurface,
+        ),
+        strong: TextStyle(
+          fontWeight: FontWeight.bold,
+          color: theme.colorScheme.onSurface,
+        ),
       ),
     );
   }

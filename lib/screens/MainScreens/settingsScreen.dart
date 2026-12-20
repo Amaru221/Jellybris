@@ -236,8 +236,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         label: _st(context, 'Cuenta', 'Account'),
         description: _st(
           context,
-          'Tu sesión, perfiles del dispositivo y cambio rápido de cuenta.',
-          'Your session, device profiles and quick account switching.',
+          'Tu sesión, perfiles del dispositivo, expositor de logros y cambio rápido de cuenta.',
+          'Your session, device profiles, achievements showcase and quick account switching.',
         ),
       ),
       (
@@ -246,8 +246,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         label: _st(context, 'Lectura', 'Reading'),
         description: _st(
           context,
-          'Sincronización de lectura, logros, ajustes del lector, modo estudio y ayudas al leer.',
-          'Reading sync, achievements, reader settings, study mode and reading aids.',
+          'Sincronización de lectura, ajustes del lector, modo estudio y ayudas al leer.',
+          'Reading sync, reader settings, study mode and reading aids.',
         ),
       ),
       (
@@ -457,6 +457,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _accountCard(theme),
           SizedBox(height: 12),
           _profilesCard(theme),
+          SizedBox(height: 12),
+          const AchievementsShowcase(),
         ];
       case 'reading':
         return [
@@ -467,8 +469,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _studyModeCard(theme),
           SizedBox(height: 12),
           _readingAidsCard(theme),
-          SizedBox(height: 12),
-          const AchievementsShowcase(),
         ];
       case 'annotations':
         return [

@@ -181,7 +181,8 @@ void main() {
 
   test('concurrent addReference calls do not lose profile references',
       () async {
-    final cachedDir = Directory(p.join(sharedRoot, 'server-1', 'book-concurrent'));
+    final cachedDir =
+        Directory(p.join(sharedRoot, 'server-1', 'book-concurrent'));
     await cachedDir.create(recursive: true);
     await File(p.join(cachedDir.path, 'book.epub')).writeAsString('bytes');
 
@@ -192,8 +193,7 @@ void main() {
     final refsFile = File(p.join(sharedRoot, '.refs.json'));
     final refs = Map<String, dynamic>.from(
         jsonDecode(await refsFile.readAsString()) as Map);
-    final stored = List<String>.from(
-        refs[p.normalize(cachedDir.path)] as List);
+    final stored = List<String>.from(refs[p.normalize(cachedDir.path)] as List);
     expect(stored.toSet(), profiles.toSet());
     expect(stored, hasLength(profiles.length));
 
@@ -402,5 +402,56 @@ void main() {
       Directory(profileDatabaseDirectory(baseDataDir, alice.id)).existsSync(),
       isFalse,
     );
+  });
+
+  test('repairs downloaded entries with missing paths from shared cache',
+      () async {
+    final isarDir = p.join(tempDir.path, 'isar-repair');
+    await Directory(isarDir).create(recursive: true);
+    final isar = await Isar.open(profileSchemas, directory: isarDir);
+    final canonicalDir = p.join(
+      sharedRoot,
+      'server-1',
+      downloadFolderName('audio-1', 'El Señor de los Anillos'),
+    );
+    await Directory(canonicalDir).create(recursive: true);
+    final audioFile = File(p.join(
+      canonicalDir,
+      'El Señor de los Anillos 1- La Comunidad del Anillo.m4b',
+    ));
+    await audioFile.writeAsString('audio-bytes');
+
+    await isar.writeTxn(() => isar.entrys.put(Entry(
+          id: 'audio-1',
+          title: 'El Señor de los Anillos',
+          description: '',
+          imagePath: '',
+          releaseDate: '',
+          path:
+              '/data/audiolibros/El Señor de los Anillos 1- La Comunidad del Anillo.m4b',
+          url: 'http://jellyfin.local:8096',
+          tags: const [],
+          rating: -1,
+          downloaded: true,
+          type: EntryType.audiobook,
+          folderPath: '',
+          filePath: '',
+        )));
+
+    final repaired = await SharedDownloadCache.instance
+        .repairDownloadedEntries(isar, profileId: 'alice');
+    expect(repaired, 1);
+    final stored = await isar.entrys.where().idEqualTo('audio-1').findFirst();
+    expect(stored!.folderPath, canonicalDir);
+    expect(stored.filePath, audioFile.path);
+    final refsFile = File(p.join(sharedRoot, '.refs.json'));
+    final refs = Map<String, dynamic>.from(
+        jsonDecode(await refsFile.readAsString()) as Map);
+    expect(
+      List<String>.from(refs[p.normalize(canonicalDir)] as List),
+      contains('alice'),
+    );
+
+    await isar.close(deleteFromDisk: true);
   });
 }

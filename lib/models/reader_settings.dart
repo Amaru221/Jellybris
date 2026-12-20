@@ -23,6 +23,7 @@ const String readerSettingsLastSyncedAtPreference =
     'readerSettingsLastSyncedAt';
 const String readingDirectionPreference = 'readingDirection';
 const String audioPlaybackSpeedPreference = 'audioPlaybackSpeed';
+const String audioVolumePreference = 'audioVolume';
 const String readerBookSettingsKeyPrefix = 'readerBookSettings:';
 
 const List<String> readerSettingsKeys = <String>[

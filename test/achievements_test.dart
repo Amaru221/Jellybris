@@ -344,6 +344,43 @@ void main() {
     );
   });
 
+  test('audiobook listening counts progress, completion and format', () async {
+    await addEntry(
+      id: 'audio-1',
+      title: 'Audiolibro',
+      type: EntryType.audiobook,
+      path: 'a.m4b',
+    );
+    await controller.initialize(evaluateNow: true, syncAfter: false);
+
+    await service.onReadingSessionStarted(itemId: 'audio-1');
+    await service.onProgressChanged(
+      itemId: 'audio-1',
+      percentage: 50,
+      position: '3600000',
+    );
+    await service.onProgressChanged(
+      itemId: 'audio-1',
+      percentage: 100,
+      position: '7200000',
+      isFinished: true,
+    );
+    await service.onReadingSessionEnded();
+
+    final progress = await service.progressList();
+    final oido = progress.firstWhere((p) => p.definition.id == 'oido-atento');
+    expect(oido.completedPhases, greaterThanOrEqualTo(1));
+    expect(oido.isPhaseUnlocked(0), isTrue);
+    expect(
+      progress.firstWhere((p) => p.definition.id == 'libros-1').unlocked,
+      isTrue,
+    );
+    final history = await service.repository!.historyFor('audio-1');
+    expect(history!.finishedCount, 1);
+    expect(history.formatsSeen, contains('audiobook'));
+    expect(history.lastProgress, 100);
+  });
+
   test('TTS, dictionary, Wikipedia and ratings counters work', () async {
     await controller.initialize(evaluateNow: true, syncAfter: false);
     await service.onTtsStarted();

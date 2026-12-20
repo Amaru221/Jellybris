@@ -1,7 +1,8 @@
-// Audiobook player with resume, ±30 s skipping, playback speed and keyboard
-// shortcuts (Space = play/pause, ←/→ = seek).
+// Audiobook player with resume, ±30 s skipping, playback speed, volume
+// control and keyboard shortcuts (Space = play/pause, ←/→ = seek).
 
 import 'dart:async';
+import 'dart:io';
 
 import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
@@ -13,6 +14,7 @@ import 'package:jellybris/models/reader_settings.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
@@ -37,14 +39,21 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   final AudioPlayer _player = AudioPlayer();
   final List<StreamSubscription> _subscriptions = [];
   Timer? _saveTimer;
+  Timer? _tickTimer;
   String _audioPath = '';
   String _imageUrl = 'asset';
   String? _error;
   bool _loading = true;
   bool _isPlaying = false;
+  bool _saveInFlight = false;
+  bool _saveAgain = false;
+  bool _pendingFinishedSave = false;
   Duration _duration = Duration.zero;
   Duration _position = Duration.zero;
+  int _lastSavedMs = -1;
   double _playbackSpeed = 1.0;
+  double _volume = 1.0;
+  double _volumeBeforeMute = 1.0;
 
   @override
   void initState() {
@@ -54,32 +63,70 @@ class _AudioBookReaderState extends State<AudioBookReader> {
         .startSession(itemId: widget.audioBookId));
     _load();
     _saveTimer = Timer.periodic(
-      const Duration(seconds: 10),
-      (_) => _savePosition(),
+      const Duration(seconds: 5),
+      (_) {
+        if (_isPlaying) unawaited(_savePosition());
+      },
+    );
+    // Some platforms emit onPositionChanged sparsely (or only on seek), so
+    // poll while playing to keep the slider and percentage moving smoothly.
+    _tickTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => _syncFromPlayer(),
     );
   }
 
   void _listen() {
     _subscriptions.add(_player.onPlayerStateChanged.listen((state) {
       if (!mounted) return;
-      setState(() => _isPlaying = state == PlayerState.playing);
+      final playing = state == PlayerState.playing;
+      if (_isPlaying && !playing) unawaited(_savePosition());
+      setState(() => _isPlaying = playing);
     }));
     _subscriptions.add(_player.onDurationChanged.listen((duration) {
-      if (!mounted) return;
+      if (!mounted || duration <= Duration.zero) return;
       setState(() => _duration = duration);
     }));
     _subscriptions.add(_player.onPositionChanged.listen((position) {
       if (!mounted) return;
-      setState(() => _position = position);
+      final max = _duration.inMilliseconds;
+      final clamped =
+          max > 0 && position.inMilliseconds > max ? _duration : position;
+      setState(() => _position = clamped);
     }));
     _subscriptions.add(_player.onPlayerComplete.listen((_) async {
       if (!mounted) return;
       setState(() {
         _isPlaying = false;
-        _position = _duration;
+        if (_duration > Duration.zero) _position = _duration;
       });
       await _savePosition(finished: true);
     }));
+  }
+
+  Future<void> _syncFromPlayer() async {
+    if (!mounted || _audioPath.isEmpty) return;
+    try {
+      final position = await _player.getCurrentPosition();
+      Duration? duration;
+      if (_duration == Duration.zero) {
+        duration = await _player.getDuration();
+      }
+      if (!mounted) return;
+      if (duration != null && duration > Duration.zero) {
+        setState(() => _duration = duration!);
+      }
+      if (position != null && (_isPlaying || position > _position)) {
+        final max = _duration.inMilliseconds;
+        final clamped =
+            max > 0 && position.inMilliseconds > max ? _duration : position;
+        if (clamped != _position) {
+          setState(() => _position = clamped);
+        }
+      }
+    } catch (_) {
+      // Position polling is best-effort; the stream listeners still work.
+    }
   }
 
   Future<void> _load() async {
@@ -91,20 +138,53 @@ class _AudioBookReaderState extends State<AudioBookReader> {
           .idEqualTo(widget.audioBookId)
           .findFirst();
       if (entry == null) throw 'This audiobook is not in the local database.';
-      final path = entry.filePath;
+      var path = entry.filePath;
+      if (path.isEmpty || !await File(path).exists()) {
+        // Repair old entries whose path was lost while the file still lives
+        // in the shared download cache (fixes "The audio file path is
+        // missing" when resuming a downloaded audiobook).
+        final resolved =
+            await SharedDownloadCache.instance.resolveEntryDownload(entry);
+        if (resolved != null) {
+          entry.folderPath = resolved.folderPath;
+          entry.filePath = resolved.filePath;
+          path = resolved.filePath;
+          await isar?.writeTxn(() async {
+            await isar.entrys.put(entry);
+          });
+          try {
+            await SharedDownloadCache.instance
+                .addReference(resolved.folderPath);
+          } catch (_) {}
+        }
+      }
       if (path.isEmpty) throw 'The audio file path is missing.';
+      if (!await File(path).exists()) {
+        throw 'The audio file could not be found on this device.';
+      }
       await _player.setSource(DeviceFileSource(path));
       try {
         final prefs = await SharedPreferences.getInstance();
         final settings = await ReaderSettingsController.instance
             .resolveSettingsForBook(prefs, widget.audioBookId);
         _playbackSpeed = settings.audioPlaybackSpeed;
+        final storedVolume = prefs.getDouble(audioVolumePreference);
+        if (storedVolume != null && storedVolume.isFinite) {
+          _volume = storedVolume.clamp(0.0, 1.0).toDouble();
+        }
+        if (_volume > 0) _volumeBeforeMute = _volume;
         await _player.setPlaybackRate(_playbackSpeed);
+        await _player.setVolume(_volume);
       } catch (_) {
-        // Keep the default playback speed if settings cannot be read.
+        // Keep the default playback speed/volume if settings cannot be read.
       }
-      final duration = await _player.getDuration() ?? Duration.zero;
+      var duration = await _player.getDuration() ?? Duration.zero;
+      if (duration == Duration.zero) {
+        await Future<void>.delayed(const Duration(milliseconds: 150));
+        duration = await _player.getDuration() ?? Duration.zero;
+      }
       Duration saved = Duration(milliseconds: entry.pageNum);
+      if (saved < Duration.zero) saved = Duration.zero;
       if (saved > duration && duration > Duration.zero) saved = duration;
       if (saved > Duration.zero) await _player.seek(saved);
       if (!mounted) return;
@@ -113,6 +193,7 @@ class _AudioBookReaderState extends State<AudioBookReader> {
         _imageUrl = entry.imagePath;
         _duration = duration;
         _position = saved;
+        _lastSavedMs = saved.inMilliseconds;
         _loading = false;
       });
     } catch (e) {
@@ -124,41 +205,83 @@ class _AudioBookReaderState extends State<AudioBookReader> {
     }
   }
 
-  Future<void> _savePosition({bool finished = false}) async {
+  Future<void> _savePosition({
+    bool finished = false,
+    bool force = false,
+  }) async {
     if (_audioPath.isEmpty) return;
-    final isar = Isar.getInstance();
-    if (isar == null) return;
-    final entry = await isar.entrys
-        .where()
-        .filter()
-        .idEqualTo(widget.audioBookId)
-        .findFirst();
-    if (entry == null) return;
-    entry.pageNum = _position.inMilliseconds;
-    if (_duration.inMilliseconds > 0) {
-      entry.progress =
-          (_position.inMilliseconds / _duration.inMilliseconds) * 100;
+    if (_saveInFlight) {
+      _saveAgain = true;
+      _pendingFinishedSave = _pendingFinishedSave || finished;
+      return;
     }
-    if (finished) entry.progress = 100;
-    await isar.writeTxn(() async {
-      await isar.entrys.put(entry);
-    });
-    unawaited(ReadingSyncController.instance.onProgressChanged(
-      itemId: widget.audioBookId,
-      percentage: entry.progress,
-      position: '${entry.pageNum}',
-      isFinished: entry.progress >= 100,
-    ));
+    if (!finished && !force && _position.inMilliseconds == _lastSavedMs) {
+      return;
+    }
+    _saveInFlight = true;
+    try {
+      final isar = Isar.getInstance();
+      if (isar == null) return;
+      final entry = await isar.entrys
+          .where()
+          .filter()
+          .idEqualTo(widget.audioBookId)
+          .findFirst();
+      if (entry == null) return;
+      if (_duration == Duration.zero) {
+        try {
+          final fetched = await _player.getDuration();
+          if (fetched != null && fetched > Duration.zero) {
+            _duration = fetched;
+            if (mounted) setState(() {});
+          }
+        } catch (_) {}
+      }
+      final durationMs = _duration.inMilliseconds;
+      final positionMs =
+          _position.inMilliseconds < 0 ? 0 : _position.inMilliseconds;
+      if (finished) {
+        entry.progress = 100.0;
+        entry.pageNum = durationMs > 0 ? durationMs : positionMs;
+      } else {
+        entry.pageNum = positionMs;
+        if (durationMs > 0) {
+          entry.progress =
+              ((positionMs / durationMs) * 100).clamp(0.0, 100.0).toDouble();
+        }
+      }
+      _lastSavedMs = positionMs;
+      await isar.writeTxn(() async {
+        await isar.entrys.put(entry);
+      });
+      unawaited(ReadingSyncController.instance.onProgressChanged(
+        itemId: widget.audioBookId,
+        percentage: entry.progress,
+        position: '${entry.pageNum}',
+        isFinished: finished || entry.progress >= 100,
+      ));
+    } catch (_) {
+      // Saving progress must never interrupt playback.
+    } finally {
+      _saveInFlight = false;
+      if (_saveAgain) {
+        final finished = _pendingFinishedSave;
+        _saveAgain = false;
+        _pendingFinishedSave = false;
+        unawaited(_savePosition(finished: finished, force: true));
+      }
+    }
   }
 
   Future<void> _togglePlay() async {
     if (_audioPath.isEmpty) return;
     if (_isPlaying) {
       await _player.pause();
-      await _savePosition();
+      await _savePosition(force: true);
     } else {
       if (_duration > Duration.zero && _position >= _duration) {
         await _player.seek(Duration.zero);
+        if (mounted) setState(() => _position = Duration.zero);
       }
       await _player.resume();
       if (mounted) setState(() => _isPlaying = true);
@@ -172,12 +295,17 @@ class _AudioBookReaderState extends State<AudioBookReader> {
     if (_duration > Duration.zero && target > _duration) target = _duration;
     await _player.seek(target);
     if (mounted) setState(() => _position = target);
+    await _savePosition(force: true);
   }
 
   Future<void> _seekTo(double milliseconds) async {
-    final target = Duration(milliseconds: milliseconds.round());
+    if (_audioPath.isEmpty) return;
+    var target = Duration(milliseconds: milliseconds.round());
+    if (target < Duration.zero) target = Duration.zero;
+    if (_duration > Duration.zero && target > _duration) target = _duration;
     await _player.seek(target);
     if (mounted) setState(() => _position = target);
+    await _savePosition(force: true);
   }
 
   Future<void> _setSpeed(double speed) async {
@@ -189,6 +317,32 @@ class _AudioBookReaderState extends State<AudioBookReader> {
       await ReaderSettingsController.instance.markLocalSettingsChanged(prefs);
     } catch (_) {
       // The player speed still applies for this session.
+    }
+  }
+
+  Future<void> _setVolume(double value) async {
+    final volume = value.clamp(0.0, 1.0).toDouble();
+    if (mounted) {
+      setState(() {
+        _volume = volume;
+        if (volume > 0) _volumeBeforeMute = volume;
+      });
+    }
+    try {
+      await _player.setVolume(volume);
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setDouble(audioVolumePreference, volume);
+    } catch (_) {
+      // Keep the volume applied for this session even if persistence fails.
+    }
+  }
+
+  Future<void> _toggleMute() async {
+    if (_volume > 0.001) {
+      _volumeBeforeMute = _volume;
+      await _setVolume(0);
+    } else {
+      await _setVolume(_volumeBeforeMute > 0.001 ? _volumeBeforeMute : 1);
     }
   }
 
@@ -219,13 +373,14 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   @override
   void dispose() {
     _saveTimer?.cancel();
+    _tickTimer?.cancel();
     unawaited(ReadingSessionTracker.instance.endSession());
     for (final sub in _subscriptions) {
       sub.cancel();
     }
-    _savePosition();
-    _player.stop();
-    _player.dispose();
+    unawaited(_savePosition(force: true));
+    unawaited(_player.stop());
+    unawaited(_player.dispose());
     super.dispose();
   }
 
@@ -237,10 +392,25 @@ class _AudioBookReaderState extends State<AudioBookReader> {
     return h > 0 ? '$h:$m:$s' : '$m:$s';
   }
 
+  double get _progressFraction {
+    if (_duration.inMilliseconds <= 0) return 0;
+    return (_position.inMilliseconds / _duration.inMilliseconds)
+        .clamp(0.0, 1.0)
+        .toDouble();
+  }
+
   @override
   Widget build(BuildContext context) {
     final loc = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    final progressFraction = _progressFraction;
+    final percent = (progressFraction * 100).round();
+    final muted = _volume <= 0.001;
+    final volumeIcon = muted
+        ? Icons.volume_off_rounded
+        : _volume < 0.5
+            ? Icons.volume_down_rounded
+            : Icons.volume_up_rounded;
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title, overflow: TextOverflow.ellipsis),
@@ -254,9 +424,7 @@ class _AudioBookReaderState extends State<AudioBookReader> {
           const SizedBox(width: 6),
         ],
         bottom: ReaderProgressBar(
-          value: _duration > Duration.zero
-              ? _position.inMilliseconds / _duration.inMilliseconds
-              : 0,
+          value: progressFraction,
           loading: _loading,
         ),
       ),
@@ -326,6 +494,7 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                             ),
                             const SizedBox(height: 20),
                             Slider(
+                              key: const ValueKey('audiobookProgressSlider'),
                               value: _duration.inMilliseconds > 0
                                   ? _position.inMilliseconds
                                       .clamp(0, _duration.inMilliseconds)
@@ -348,6 +517,15 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                                     MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(_format(_position)),
+                                  Text(
+                                    loc?.percentRead(percent) ??
+                                        '$percent% read',
+                                    style:
+                                        theme.textTheme.labelMedium?.copyWith(
+                                      color: theme.colorScheme.primary,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                                   Text(_format(_duration)),
                                 ],
                               ),
@@ -385,31 +563,62 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 8),
-                            PopupMenuButton<double>(
-                              tooltip: 'Playback speed',
-                              initialValue: _playbackSpeed,
-                              onSelected: _setSpeed,
-                              itemBuilder: (context) => [
-                                for (final speed in const [
-                                  0.75,
-                                  1.0,
-                                  1.25,
-                                  1.5,
-                                  1.75,
-                                  2.0,
-                                  2.5,
-                                  3.0
-                                ])
-                                  PopupMenuItem(
-                                    value: speed,
-                                    child: Text('${speed}x'),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                PopupMenuButton<double>(
+                                  tooltip: 'Playback speed',
+                                  initialValue: _playbackSpeed,
+                                  onSelected: _setSpeed,
+                                  itemBuilder: (context) => [
+                                    for (final speed in const [
+                                      0.75,
+                                      1.0,
+                                      1.25,
+                                      1.5,
+                                      1.75,
+                                      2.0,
+                                      2.5,
+                                      3.0
+                                    ])
+                                      PopupMenuItem(
+                                        value: speed,
+                                        child: Text('${speed}x'),
+                                      ),
+                                  ],
+                                  child: Chip(
+                                    avatar: const Icon(Icons.speed, size: 18),
+                                    label: Text(context.l10n
+                                        .speedValue('$_playbackSpeed')),
                                   ),
+                                ),
+                                const SizedBox(width: 8),
+                                IconButton(
+                                  tooltip: muted ? 'Unmute' : 'Mute',
+                                  icon: Icon(volumeIcon),
+                                  onPressed: _toggleMute,
+                                ),
+                                Expanded(
+                                  child: Slider(
+                                    key:
+                                        const ValueKey('audiobookVolumeSlider'),
+                                    value: _volume.clamp(0.0, 1.0).toDouble(),
+                                    min: 0,
+                                    max: 1,
+                                    onChanged: _setVolume,
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 42,
+                                  child: Text(
+                                    '${(_volume * 100).round()}%',
+                                    textAlign: TextAlign.end,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: theme.colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
                               ],
-                              child: Chip(
-                                avatar: const Icon(Icons.speed, size: 18),
-                                label: Text(context.l10n.speedValue('$_playbackSpeed')),
-                              ),
                             ),
                             const SizedBox(height: 8),
                             Text(

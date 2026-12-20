@@ -37,6 +37,7 @@ class ReadingSessionTracker {
   Timer? _timer;
   StreamSubscription<bool>? _connectivitySubscription;
   bool _sessionOffline = false;
+  bool _active = false;
 
   String? get sessionId => _sessionId;
 
@@ -73,7 +74,8 @@ class ReadingSessionTracker {
   }
 
   Future<void> startSession({required String itemId}) async {
-    if (_sessionId != null) return;
+    if (_active || _sessionId != null) return;
+    _active = true;
     var offline = false;
     try {
       offline = await _offlineChecker();
@@ -100,6 +102,13 @@ class ReadingSessionTracker {
         );
       } catch (_) {}
     }
+    // Always keep a local heartbeat running, even when the server session is
+    // unavailable (offline, plugin missing, audiobooks played locally). This
+    // ensures reading/listening time is counted by the achievements engine.
+    _timer?.cancel();
+    _timer = Timer.periodic(heartbeatInterval, (_) {
+      unawaited(heartbeat());
+    });
     try {
       final api = await _apiFactory();
       if (api == null) return;
@@ -117,16 +126,13 @@ class ReadingSessionTracker {
       if (!session.isActive) return;
       _api = api;
       _sessionId = session.sessionId;
-      _timer?.cancel();
-      _timer = Timer.periodic(heartbeatInterval, (_) {
-        unawaited(heartbeat());
-      });
     } catch (_) {
       // Degraded mode: reading continues without session tracking.
     }
   }
 
   Future<void> heartbeat() async {
+    if (!_active) return;
     try {
       await AchievementService.instance.onReadingSessionHeartbeat();
     } catch (_) {}
@@ -136,7 +142,9 @@ class ReadingSessionTracker {
     try {
       final result = await api.heartbeatSession(sessionId);
       if (result.closed) {
-        _stopLocal();
+        // The server closed its session, but local achievement tracking must
+        // keep counting time until the reader is closed.
+        _stopApi();
       }
     } catch (_) {
       // Retry on the next tick; end() will still run when the reader closes.
@@ -161,13 +169,18 @@ class ReadingSessionTracker {
     }
   }
 
+  void _stopApi() {
+    _api = null;
+    _sessionId = null;
+  }
+
   void _stopLocal() {
     _timer?.cancel();
     _timer = null;
     _connectivitySubscription?.cancel();
     _connectivitySubscription = null;
     _sessionOffline = false;
-    _sessionId = null;
-    _api = null;
+    _stopApi();
+    _active = false;
   }
 }
