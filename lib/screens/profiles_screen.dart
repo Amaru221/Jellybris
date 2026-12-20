@@ -10,6 +10,7 @@ import 'package:jellybris/screens/homeScreen.dart';
 import 'package:jellybris/screens/loginScreen.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/profile_manager.dart';
+import 'package:jellybris/services/profile_switch_coordinator.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -63,7 +64,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
     try {
       final prefs = await SharedPreferences.getInstance();
       final dataDir = await getAppDataDirectory();
-      await ProfileManager.instance.switchToProfile(
+      await ProfileSwitchCoordinator.switchToProfile(
         profileId: profile.id,
         baseDataDir: dataDir.path,
         prefs: prefs,
@@ -75,9 +76,6 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
       final localeNotifier =
           Provider.of<LocaleChangeNotifier>(context, listen: false);
       localeNotifier.setLocale = prefs.getString('localeString') ?? 'system';
-      unawaited(AnnotationSyncController.instance.onLogin());
-      unawaited(ReadingSyncController.instance.onLogin());
-      unawaited(ReaderSettingsController.instance.onLogin());
       Navigator.of(context).pushAndRemoveUntil(
         MaterialPageRoute(builder: (_) => const HomeScreen()),
         (route) => false,

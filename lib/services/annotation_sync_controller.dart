@@ -134,6 +134,8 @@ class AnnotationSyncController extends ChangeNotifier {
   bool _syncInFlight = false;
   bool _syncQueued = false;
   bool _disposed = false;
+  int _sessionGeneration = 0;
+  Future<void>? _syncFuture;
 
   AnnotationSyncUiState get uiState => _state;
 
@@ -178,6 +180,43 @@ class AnnotationSyncController extends ChangeNotifier {
     await startConnectivityRecovery();
   }
 
+  bool _isCurrent(int generation) =>
+      !_disposed && generation == _sessionGeneration;
+
+  /// Stops timers/listeners and waits for any in-flight sync of the previous
+  /// profile before the active profile database/session is switched (E10-T8).
+  Future<void> resetForProfileSwitch() async {
+    _sessionGeneration++;
+    final generation = _sessionGeneration;
+    _localChangeTimer?.cancel();
+    _localChangeTimer = null;
+    final subscription = _connectivitySubscription;
+    _connectivitySubscription = null;
+    if (subscription != null) {
+      try {
+        await subscription.cancel();
+      } catch (_) {}
+    }
+    _runtime = null;
+    _activeItemId = null;
+    _syncQueued = false;
+    _state = const AnnotationSyncUiState();
+    if (!_disposed) notifyListeners();
+    final pending = _syncFuture;
+    if (pending != null) {
+      try {
+        await pending;
+      } catch (_) {}
+    }
+    if (generation == _sessionGeneration) {
+      _syncInFlight = false;
+      _syncQueued = false;
+      _syncFuture = null;
+      _state = const AnnotationSyncUiState();
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   /// Hook called when a book reader opens: syncs that item incrementally.
   Future<void> onBookOpened({required String itemId}) async {
     _activeItemId = canonicalItemId(itemId);
@@ -198,14 +237,15 @@ class AnnotationSyncController extends ChangeNotifier {
   /// Registers a local create/edit/delete already persisted in Isar and
   /// schedules an upload shortly after.
   Future<void> onLocalChange({required String itemId}) async {
+    final generation = _sessionGeneration;
     final canonicalId = canonicalItemId(itemId);
     _activeItemId = canonicalId;
     final runtime = _runtime ??= await _runtimeFactory();
-    if (runtime != null && !_disposed) {
+    if (runtime != null && _isCurrent(generation)) {
       final pending = await runtime.queue.pendingCount(
         userId: runtime.userId,
       );
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       _setState(_state.copyWith(pendingCount: pending));
     }
     _localChangeTimer?.cancel();
@@ -223,17 +263,18 @@ class AnnotationSyncController extends ChangeNotifier {
     if (_connectivitySubscription != null || _disposed) return;
     final runtime = _runtime ??= await _runtimeFactory();
     if (runtime == null || _disposed) return;
+    final generation = _sessionGeneration;
     final stream = onlineStream ?? _onlineStreamFactory();
     _connectivitySubscription = runtime.service.startConnectivityRecovery(
       onlineStream: stream,
       userIdProvider: () => _runtime?.userId ?? runtime.userId,
       onSynced: (summary) async {
         final current = _runtime;
-        if (current == null || _disposed) return;
+        if (current == null || !_isCurrent(generation)) return;
         final pending = await current.queue.pendingCount(
           userId: current.userId,
         );
-        if (_disposed) return;
+        if (!_isCurrent(generation)) return;
         _syncGeneration++;
         _setState(AnnotationSyncUiState(
           phase: AnnotationSyncPhase.synced,
@@ -243,7 +284,7 @@ class AnnotationSyncController extends ChangeNotifier {
         ));
       },
       onError: (error, stack) {
-        if (_disposed) return;
+        if (!_isCurrent(generation)) return;
         _handleError(error);
       },
     );
@@ -260,6 +301,9 @@ class AnnotationSyncController extends ChangeNotifier {
       return;
     }
     _syncInFlight = true;
+    final generation = _sessionGeneration;
+    final completer = Completer<void>();
+    _syncFuture = completer.future;
     _setState(_state.copyWith(
       phase: AnnotationSyncPhase.syncing,
       clearError: true,
@@ -269,6 +313,7 @@ class AnnotationSyncController extends ChangeNotifier {
     try {
       if (refreshRuntime) _runtime = null;
       runtime = _runtime ??= await _runtimeFactory();
+      if (!_isCurrent(generation)) return;
       if (runtime == null) {
         _setState(_state.copyWith(
           phase: AnnotationSyncPhase.error,
@@ -305,7 +350,7 @@ class AnnotationSyncController extends ChangeNotifier {
           // Keep the per-book result; manual retry will flush the rest.
         }
       }
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       _syncGeneration++;
       _setState(AnnotationSyncUiState(
         phase: AnnotationSyncPhase.synced,
@@ -314,9 +359,9 @@ class AnnotationSyncController extends ChangeNotifier {
         recentErrors: _state.recentErrors,
       ));
     } on AnnotationApiException catch (error) {
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       await _refreshPendingAfterError(runtime);
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       final phase = error.kind == AnnotationApiErrorKind.pluginUnavailable
           ? AnnotationSyncPhase.pluginUnavailable
           : AnnotationSyncPhase.error;
@@ -339,9 +384,9 @@ class AnnotationSyncController extends ChangeNotifier {
         ),
       ));
     } catch (_) {
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       await _refreshPendingAfterError(runtime);
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       const message =
           'No se pudo sincronizar. Las anotaciones siguen guardadas en local.';
       _syncGeneration++;
@@ -362,10 +407,14 @@ class AnnotationSyncController extends ChangeNotifier {
         ),
       ));
     } finally {
-      _syncInFlight = false;
-      if (_syncQueued && !_disposed) {
-        _syncQueued = false;
-        unawaited(_runSync(itemId: null, refreshRuntime: false));
+      if (!completer.isCompleted) completer.complete();
+      if (identical(_syncFuture, completer.future)) _syncFuture = null;
+      if (generation == _sessionGeneration) {
+        _syncInFlight = false;
+        if (_syncQueued && !_disposed) {
+          _syncQueued = false;
+          unawaited(_runSync(itemId: null, refreshRuntime: false));
+        }
       }
     }
   }

@@ -492,14 +492,16 @@ class DownloadManager extends ChangeNotifier {
     if (task == null) return;
     if (task.state == DownloadTaskState.queued) {
       task.state = DownloadTaskState.paused;
-      _touch(task);
+      _touch(task, persist: false);
+      await _persistQueue();
       return;
     }
     if (task.state != DownloadTaskState.downloading) return;
     _pausedIds.add(taskId);
     task.state = DownloadTaskState.paused;
     _cancelTokens[taskId]?.cancel('paused');
-    _touch(task);
+    _touch(task, persist: false);
+    await _persistQueue();
   }
 
   /// Resumes a paused or failed task from its last received byte.
@@ -579,6 +581,21 @@ class DownloadManager extends ChangeNotifier {
       final meta = File('${task.tempPath}.meta');
       if (await meta.exists()) await meta.delete();
     } catch (_) {}
+  }
+
+  /// Pauses queued/downloading tasks of [profileId] so switching to another
+  /// profile does not leave active transfers for the previous one (E10-T8).
+  Future<void> pauseProfileTasks(String profileId) async {
+    final ids = _tasks.values
+        .where((t) =>
+            t.profileId == profileId &&
+            (t.state == DownloadTaskState.queued ||
+                t.state == DownloadTaskState.downloading))
+        .map((t) => t.id)
+        .toList();
+    for (final id in ids) {
+      await pause(id);
+    }
   }
 
   /// Pauses all active tasks (used when the user explicitly requests it).

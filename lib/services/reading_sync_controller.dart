@@ -136,6 +136,8 @@ class ReadingSyncController extends ChangeNotifier {
   bool _syncInFlight = false;
   bool _syncQueued = false;
   bool _disposed = false;
+  int _sessionGeneration = 0;
+  Future<void>? _syncFuture;
 
   ReadingSyncUiState get uiState => _state;
 
@@ -175,6 +177,43 @@ class ReadingSyncController extends ChangeNotifier {
     await startConnectivityRecovery();
   }
 
+  bool _isCurrent(int generation) =>
+      !_disposed && generation == _sessionGeneration;
+
+  /// Stops timers/listeners and waits for any in-flight sync of the previous
+  /// profile before the active profile database/session is switched (E10-T8).
+  Future<void> resetForProfileSwitch() async {
+    _sessionGeneration++;
+    final generation = _sessionGeneration;
+    _localChangeTimer?.cancel();
+    _localChangeTimer = null;
+    final subscription = _connectivitySubscription;
+    _connectivitySubscription = null;
+    if (subscription != null) {
+      try {
+        await subscription.cancel();
+      } catch (_) {}
+    }
+    _runtime = null;
+    _activeItemId = null;
+    _syncQueued = false;
+    _state = const ReadingSyncUiState();
+    if (!_disposed) notifyListeners();
+    final pending = _syncFuture;
+    if (pending != null) {
+      try {
+        await pending;
+      } catch (_) {}
+    }
+    if (generation == _sessionGeneration) {
+      _syncInFlight = false;
+      _syncQueued = false;
+      _syncFuture = null;
+      _state = const ReadingSyncUiState();
+      if (!_disposed) notifyListeners();
+    }
+  }
+
   /// Pulls/pushes the progress and blob of a book being opened.
   Future<void> onBookOpened({required String itemId}) async {
     _activeItemId = canonicalItemId(itemId);
@@ -195,11 +234,13 @@ class ReadingSyncController extends ChangeNotifier {
     int totalPagesInChapter = 0,
   }) async {
     try {
+      final generation = _sessionGeneration;
       final canonicalId = canonicalItemId(itemId);
       final runtime = _runtime ??= await _runtimeFactory();
-      if (runtime == null || _disposed) return;
+      if (runtime == null || !_isCurrent(generation)) return;
       final existing =
           await runtime.repository.getProgress(runtime.userId, canonicalId);
+      if (!_isCurrent(generation)) return;
       final now = _clock();
       final progress = ReadingProgressDto(
         userId: runtime.userId,
@@ -223,8 +264,9 @@ class ReadingSyncController extends ChangeNotifier {
         progress: progress,
         deviceId: runtime.deviceId,
       );
+      if (!_isCurrent(generation)) return;
       final pending = await runtime.repository.pendingCount(runtime.userId);
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       _setState(_state.copyWith(pendingCount: pending));
       _scheduleSync(itemId: canonicalId);
     } catch (_) {
@@ -239,13 +281,15 @@ class ReadingSyncController extends ChangeNotifier {
     required bool isFavorite,
   }) async {
     try {
+      final generation = _sessionGeneration;
       final canonicalId = canonicalItemId(itemId);
       final runtime = _runtime ??= await _runtimeFactory();
-      if (runtime == null || _disposed) return;
+      if (runtime == null || !_isCurrent(generation)) return;
       final existing = await runtime.repository.getFavoriteRecord(
         runtime.userId,
         canonicalId,
       );
+      if (!_isCurrent(generation)) return;
       final now = _clock();
       final favorite = FavoriteDto(
         userId: runtime.userId,
@@ -261,9 +305,11 @@ class ReadingSyncController extends ChangeNotifier {
         favorite: favorite,
         deviceId: runtime.deviceId,
       );
+      if (!_isCurrent(generation)) return;
       await runtime.repository.applyFavoriteToEntry(canonicalId, isFavorite);
+      if (!_isCurrent(generation)) return;
       final pending = await runtime.repository.pendingCount(runtime.userId);
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       _setState(_state.copyWith(pendingCount: pending));
       _scheduleSync(itemId: canonicalId);
     } catch (_) {
@@ -278,11 +324,13 @@ class ReadingSyncController extends ChangeNotifier {
     required Object? data,
   }) async {
     try {
+      final generation = _sessionGeneration;
       final canonicalId = canonicalItemId(itemId);
       final runtime = _runtime ??= await _runtimeFactory();
-      if (runtime == null || _disposed) return;
+      if (runtime == null || !_isCurrent(generation)) return;
       final existing =
           await runtime.repository.getBlob(runtime.userId, canonicalId);
+      if (!_isCurrent(generation)) return;
       final now = _clock();
       final blob = ClientDataBlobDto(
         userId: runtime.userId,
@@ -298,8 +346,9 @@ class ReadingSyncController extends ChangeNotifier {
         blob: blob,
         deviceId: runtime.deviceId,
       );
+      if (!_isCurrent(generation)) return;
       final pending = await runtime.repository.pendingCount(runtime.userId);
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       _setState(_state.copyWith(pendingCount: pending));
       _scheduleSync(itemId: canonicalId);
     } catch (_) {
@@ -356,15 +405,16 @@ class ReadingSyncController extends ChangeNotifier {
     if (_connectivitySubscription != null || _disposed) return;
     final runtime = _runtime ??= await _runtimeFactory();
     if (runtime == null || _disposed) return;
+    final generation = _sessionGeneration;
     final stream = onlineStream ?? _onlineStreamFactory();
     _connectivitySubscription = runtime.service.startConnectivityRecovery(
       onlineStream: stream,
       userIdProvider: () => _runtime?.userId ?? runtime.userId,
       onSynced: (summary) async {
         final current = _runtime;
-        if (current == null || _disposed) return;
+        if (current == null || !_isCurrent(generation)) return;
         final pending = await current.repository.pendingCount(current.userId);
-        if (_disposed) return;
+        if (!_isCurrent(generation)) return;
         _syncGeneration++;
         _setState(ReadingSyncUiState(
           phase: ReadingSyncPhase.synced,
@@ -374,7 +424,7 @@ class ReadingSyncController extends ChangeNotifier {
         ));
       },
       onError: (error, stack) {
-        if (_disposed) return;
+        if (!_isCurrent(generation)) return;
         _handleError(error);
       },
     );
@@ -391,6 +441,9 @@ class ReadingSyncController extends ChangeNotifier {
       return;
     }
     _syncInFlight = true;
+    final generation = _sessionGeneration;
+    final completer = Completer<void>();
+    _syncFuture = completer.future;
     _setState(_state.copyWith(
       phase: ReadingSyncPhase.syncing,
       clearError: true,
@@ -400,6 +453,7 @@ class ReadingSyncController extends ChangeNotifier {
     try {
       if (refreshRuntime) _runtime = null;
       runtime = _runtime ??= await _runtimeFactory();
+      if (!_isCurrent(generation)) return;
       if (runtime == null) {
         const message =
             'No hay una sesión de Jellyfin activa para sincronizar el progreso de lectura.';
@@ -437,7 +491,7 @@ class ReadingSyncController extends ChangeNotifier {
           // Keep the per-book result; retry will flush the remaining queue.
         }
       }
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       _syncGeneration++;
       _setState(ReadingSyncUiState(
         phase: ReadingSyncPhase.synced,
@@ -446,9 +500,9 @@ class ReadingSyncController extends ChangeNotifier {
         recentErrors: _state.recentErrors,
       ));
     } on AnnotationApiException catch (error) {
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       await _refreshPendingAfterError(runtime);
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       final isPluginUnavailable =
           error.kind == AnnotationApiErrorKind.pluginUnavailable ||
               error.kind == AnnotationApiErrorKind.invalidResponse;
@@ -474,9 +528,9 @@ class ReadingSyncController extends ChangeNotifier {
         ),
       ));
     } catch (_) {
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       await _refreshPendingAfterError(runtime);
-      if (_disposed) return;
+      if (!_isCurrent(generation)) return;
       const message =
           'No se pudo sincronizar el progreso. Los cambios siguen guardados en local.';
       _syncGeneration++;
@@ -497,10 +551,14 @@ class ReadingSyncController extends ChangeNotifier {
         ),
       ));
     } finally {
-      _syncInFlight = false;
-      if (_syncQueued && !_disposed) {
-        _syncQueued = false;
-        unawaited(_runSync(itemId: null, refreshRuntime: false));
+      if (!completer.isCompleted) completer.complete();
+      if (identical(_syncFuture, completer.future)) _syncFuture = null;
+      if (generation == _sessionGeneration) {
+        _syncInFlight = false;
+        if (_syncQueued && !_disposed) {
+          _syncQueued = false;
+          unawaited(_runSync(itemId: null, refreshRuntime: false));
+        }
       }
     }
   }
