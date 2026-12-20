@@ -56,9 +56,9 @@ Las valoraciones del usuario se guardan además en `SharedPreferences` bajo `ach
 - Mientras hay una sesión de lectura activa, los desbloqueos se **difieren**. Al cerrar cualquier lector (`dispose` → `ReadingSessionTracker.endSession`), se evalúan y se encolan como celebraciones.
 - `AchievementCelebrationHost` (en `MaterialApp.builder`) muestra un popup estilo Reddit con el medallón animado, confeti/brillo, texto «¡Logro desbloqueado!» o «¡Fase X de Y desbloqueada!», cola de pendientes, auto-cierre, cierre táctil, `Semantics(liveRegion)` y respeto a `MediaQuery.disableAnimations`.
 
-## Expositor en Estadísticas
+## Expositor en Cuenta
 
-- `AchievementsShowcase` está integrado en `ReadingStatisticsScreen` y funciona en local aunque falle la carga del plugin.
+- `AchievementsShowcase` está integrado en **Configuración → Cuenta** (`SettingsScreen`) y funciona en local aunque falle la carga del plugin.
 - Muestra resumen `X de 87 logros`, barra global, 6 ranuras (por defecto los últimos desbloqueados; se pueden fijar/desfijar hasta 6 y se sincronizan en el blob) y el botón «Ver todos los logros» que abre `AchievementsScreen`.
 
 ## Metadatos Jellyfin
@@ -74,4 +74,4 @@ Las valoraciones del usuario se guardan además en `SharedPreferences` bajo `ach
 
 ## Pruebas
 
-`test/achievements_test.dart` cubre: catálogo (87 tarjetas/iconos/fases), fases bloqueadas y contador, progreso/sesiones/finalización, TTS/diccionario/Wikipedia/valoraciones, celebraciones diferidas, metadatos, fusión y sincronización push/pull, pantalla de logros, expositor en estadísticas (incluido error offline) y popup de celebración.
+`test/achievements_test.dart` cubre: catálogo (87 tarjetas/iconos/fases), fases bloqueadas y contador, progreso/sesiones/finalización, TTS/diccionario/Wikipedia/valoraciones, celebraciones diferidas, metadatos, fusión y sincronización push/pull, pantalla de logros, expositor en Cuenta (incluido error offline) y popup de celebración.
