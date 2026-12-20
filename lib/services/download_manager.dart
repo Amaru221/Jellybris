@@ -339,7 +339,15 @@ class DownloadManager extends ChangeNotifier {
             if (item is Map) {
               final task =
                   DownloadTask.fromJson(Map<String, dynamic>.from(item));
-              if (task.id.isEmpty || task.state.isTerminal) continue;
+              // Completed/cancelled tasks are terminal and not restored.
+              // Paused and failed tasks are preserved (E10-T5): paused stays
+              // paused until the user resumes it and failed keeps its error
+              // for manual retry.
+              if (task.id.isEmpty ||
+                  task.state == DownloadTaskState.completed ||
+                  task.state == DownloadTaskState.cancelled) {
+                continue;
+              }
               if (task.profileId.trim().isEmpty) {
                 task.profileId =
                     await SharedDownloadCache.instance.currentProfileId();
@@ -357,8 +365,9 @@ class DownloadManager extends ChangeNotifier {
                   }
                 }
               }
-              task.state = DownloadTaskState.queued;
-              task.error = null;
+              if (task.state == DownloadTaskState.queued) {
+                task.error = null;
+              }
               _tasks[task.id] = task;
             }
           }
@@ -510,18 +519,24 @@ class DownloadManager extends ChangeNotifier {
     unawaited(_processQueue());
   }
 
-  /// Cancels a task and removes its temporary file.
+  /// Cancels a task and removes its temporary/partial files. If extraction is
+  /// already in progress, the running [_run] loop performs the cleanup after
+  /// [_prepare] returns so no files or cache references are left behind.
   Future<void> cancel(String taskId) async {
     final task = _tasks[taskId];
     if (task == null) return;
+    final wasExtracting = task.state == DownloadTaskState.extracting;
     _cancelledIds.add(taskId);
     _pausedIds.remove(taskId);
     _cancelTokens[taskId]?.cancel('cancelled');
     if (task.state != DownloadTaskState.completed) {
       task.state = DownloadTaskState.cancelled;
+      task.error = null;
       _touch(task);
     }
-    await _deleteTemp(task);
+    if (!wasExtracting) {
+      await _deleteTemp(task);
+    }
     unawaited(_persistQueue());
   }
 
@@ -533,6 +548,28 @@ class DownloadManager extends ChangeNotifier {
     _pausedIds.remove(taskId);
     await _deleteTemp(task);
     _touch(task);
+  }
+
+  Future<void> _cleanupTargetDir(DownloadTask task) async {
+    try {
+      final dir = Directory(task.targetDir);
+      if (await dir.exists()) await dir.delete(recursive: true);
+    } catch (_) {}
+  }
+
+  Future<void> _cleanupPrepared(PreparedDownload prepared) async {
+    try {
+      final folder = Directory(prepared.folderPath);
+      if (await folder.exists()) await folder.delete(recursive: true);
+    } catch (_) {}
+    try {
+      final file = File(prepared.filePath);
+      final folderPath = p.normalize(prepared.folderPath);
+      final filePath = p.normalize(prepared.filePath);
+      final insideFolder =
+          p.isWithin(folderPath, filePath) || p.equals(folderPath, filePath);
+      if (!insideFolder && await file.exists()) await file.delete();
+    } catch (_) {}
   }
 
   Future<void> _deleteTemp(DownloadTask task) async {
@@ -643,13 +680,39 @@ class DownloadManager extends ChangeNotifier {
             expectedBytes: task.totalBytes > 0 ? task.totalBytes : null,
             extension: task.extension,
           );
+          if (_cancelledIds.contains(task.id)) {
+            await _deleteTemp(task);
+            task.state = DownloadTaskState.cancelled;
+            task.error = null;
+            _touch(task, persist: false);
+            return;
+          }
           task.sha256 = await _sha256File(tempFile);
           task.receivedBytes = await tempFile.length();
           if (task.totalBytes <= 0) task.totalBytes = task.receivedBytes;
 
           task.state = DownloadTaskState.extracting;
           _touch(task, persist: false);
-          await _prepare(task, tempFile);
+          final prepared = await _prepare(task, tempFile);
+          // Cancellation may arrive while extracting/preparing: do not mark
+          // completed, do not update entries/references and clean all output.
+          if (_cancelledIds.contains(task.id)) {
+            await _cleanupPrepared(prepared);
+            await _deleteTemp(task);
+            task.state = DownloadTaskState.cancelled;
+            task.error = null;
+            _touch(task);
+            return;
+          }
+          await _finalizePrepared(task, prepared);
+          if (_cancelledIds.contains(task.id)) {
+            // Cancelled during finalization: roll back the prepared files.
+            await _cleanupPrepared(prepared);
+            task.state = DownloadTaskState.cancelled;
+            task.error = null;
+            _touch(task);
+            return;
+          }
           task.state = DownloadTaskState.completed;
           task.error = null;
           await _deleteTemp(task);
@@ -660,7 +723,10 @@ class DownloadManager extends ChangeNotifier {
           final cancelled = _cancelledIds.contains(task.id);
           final paused = _pausedIds.contains(task.id);
           if (cancelled) {
+            await _deleteTemp(task);
+            await _cleanupTargetDir(task);
             task.state = DownloadTaskState.cancelled;
+            task.error = null;
             _touch(task, persist: false);
             return;
           }
@@ -942,7 +1008,8 @@ class DownloadManager extends ChangeNotifier {
     return digest.toString();
   }
 
-  Future<void> _prepare(DownloadTask task, File tempFile) async {
+  Future<PreparedDownload> _prepare(
+      DownloadTask task, File tempFile) async {
     final profileId = task.profileId.trim().isNotEmpty
         ? task.profileId.trim()
         : await SharedDownloadCache.instance.currentProfileId();
@@ -968,29 +1035,10 @@ class DownloadManager extends ChangeNotifier {
           entry: entry,
           isar: isar,
         );
-        if (entry != null) {
-          try {
-            // Re-read after metadata parsing so tags/fields are preserved.
-            final current = await isar.entrys
-                    .where()
-                    .idEqualTo(task.entryId)
-                    .findFirst() ??
-                entry;
-            current.downloaded = true;
-            current.progress = 0.0;
-            current.pageNum = 0;
-            current.folderPath = prepared!.folderPath;
-            current.filePath = prepared!.filePath;
-            await isar.writeTxn(() async {
-              await isar.entrys.put(current);
-            });
-          } catch (e) {
-            logger.w('Could not persist downloaded entry: $e');
-          }
-        }
       });
     } catch (e) {
-      logger.w('Could not update profile $profileId for download: $e');
+      logger.w('Could not prepare download in profile $profileId: $e');
+      rethrow;
     }
     if (!handled) {
       prepared = await prepareDownloadedFile(
@@ -1000,14 +1048,59 @@ class DownloadManager extends ChangeNotifier {
         targetDir: task.targetDir,
       );
     }
-    final preparedDownload = prepared!;
-    if (!handled) {
+    return prepared!;
+  }
+
+  Future<void> _finalizePrepared(
+    DownloadTask task,
+    PreparedDownload preparedDownload,
+  ) async {
+    final profileId = task.profileId.trim().isNotEmpty
+        ? task.profileId.trim()
+        : await SharedDownloadCache.instance.currentProfileId();
+    if (_cancelledIds.contains(task.id)) {
+      await _cleanupPrepared(preparedDownload);
+      return;
+    }
+    var persisted = false;
+    try {
+      await _profileDatabaseRunner(profileId, (isar) async {
+        persisted = true;
+        try {
+          // Re-read after metadata parsing so tags/fields are preserved.
+          final current =
+              await isar.entrys.where().idEqualTo(task.entryId).findFirst();
+          if (current == null) return;
+          current.downloaded = true;
+          current.progress = 0.0;
+          current.pageNum = 0;
+          current.folderPath = preparedDownload.folderPath;
+          current.filePath = preparedDownload.filePath;
+          await isar.writeTxn(() async {
+            await isar.entrys.put(current);
+          });
+        } catch (e) {
+          logger.w('Could not persist downloaded entry: $e');
+        }
+      });
+    } catch (e) {
+      logger.w('Could not update profile $profileId for download: $e');
+    }
+    if (_cancelledIds.contains(task.id)) {
+      await _cleanupPrepared(preparedDownload);
+      return;
+    }
+    if (!persisted) {
       await _queueProfileCompletion(
         profileId: profileId,
         entryId: task.entryId,
         folderPath: preparedDownload.folderPath,
         filePath: preparedDownload.filePath,
       );
+    }
+    if (_cancelledIds.contains(task.id)) {
+      await _cleanupPrepared(preparedDownload);
+      return;
     }
     if (_useSharedCache) {
       await SharedDownloadCache.instance.addReference(

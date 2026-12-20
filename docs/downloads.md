@@ -45,6 +45,12 @@ ya descargado.
   del temporal y las vuelve a encolar. Las cabeceras sensibles
   (`Authorization`, `Cookie`) no se persisten: se reconstruyen desde la
   sesión segura al reanudar.
+- **Persistencia de estados (E10-T5):** las tareas `paused` se restauran
+  pausadas (no se reanudan solas al reiniciar) y las `failed` conservan su
+  error para reintento manual; las `completed`/`cancelled` no se restauran.
+  Cancelar durante la extracción espera a que termine la preparación en
+  curso, elimina carpeta/archivo parciales y temporales, y no actualiza la
+  entrada ni escribe referencias en la caché compartida.
 - **Aislamiento por perfil (E10-T4):** cada tarea se identifica por
   `profileId + entryId` y pertenece al perfil que la creó. La UI de
   Descargas y `DownloadScreen` filtran por el perfil activo; dos perfiles
