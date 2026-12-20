@@ -37,6 +37,7 @@ import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
+import 'package:jellybris/services/reader_sync_lifecycle.dart';
 
 class CbrCbzReader extends StatefulWidget {
   final String title;
@@ -94,7 +95,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   Offset? _areaDragStart;
   Offset? _areaDragCurrent;
   bool _dialogOpen = false;
-  int _lastAnnotationSyncGeneration = 0;
+  late final ReaderSyncLifecycle _syncLifecycle;
   final PageTurnHostController _pageTurnHostController =
       PageTurnHostController();
   PageTransitionMode _pageTransitionMode = PageTransitionMode.pageTurn;
@@ -109,19 +110,19 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     super.initState();
     title = widget.title;
     comicId = widget.comicId;
-    _lastAnnotationSyncGeneration =
-        AnnotationSyncController.instance.syncGeneration;
-    AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
-    unawaited(
-        ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
+    _syncLifecycle = ReaderSyncLifecycle(
+      itemId: widget.comicId,
+      onAnnotationsReloaded: _reloadAnnotationsFromLocal,
+      isActive: () => mounted,
+    );
+    _syncLifecycle.start(startSession: true);
     _load();
     _loadDirection();
   }
 
   @override
   void dispose() {
-    AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
-    unawaited(ReadingSessionTracker.instance.endSession());
+    _syncLifecycle.dispose();
     final pendingTarget = _pendingTransitionTarget;
     if (pendingTarget != null) {
       unawaited(_saveProgress(pendingTarget));
@@ -131,16 +132,6 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     _pageController?.dispose();
     _transformController.dispose();
     super.dispose();
-  }
-
-  void _onAnnotationSyncChanged() {
-    final controller = AnnotationSyncController.instance;
-    if (!mounted ||
-        controller.syncGeneration == _lastAnnotationSyncGeneration) {
-      return;
-    }
-    _lastAnnotationSyncGeneration = controller.syncGeneration;
-    unawaited(_reloadAnnotationsFromLocal());
   }
 
   Future<void> _reloadAnnotationsFromLocal() async {
@@ -156,16 +147,11 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   }
 
   Future<void> _syncAnnotationsOnOpen() async {
-    final controller = AnnotationSyncController.instance;
-    await controller.onBookOpened(itemId: widget.comicId);
-    if (!mounted) return;
-    _lastAnnotationSyncGeneration = controller.syncGeneration;
-    maybeShowAnnotationSyncSnackBar(context, controller);
+    await _syncLifecycle.syncOnOpen(context);
   }
 
   void _notifyAnnotationLocalChange() {
-    unawaited(AnnotationSyncController.instance
-        .onLocalChange(itemId: widget.comicId));
+    _syncLifecycle.notifyLocalChange();
   }
 
   Future<void> _loadDirection() async {
@@ -293,7 +279,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       await isar.entrys.put(entry);
     });
     unawaited(updatePagenum(entry.id, entry.pageNum));
-    unawaited(ReadingSyncController.instance.onProgressChanged(
+    unawaited(_syncLifecycle.notifyProgressChanged(
       itemId: comicId,
       percentage: entry.progress,
       currentPage: index,

@@ -49,6 +49,7 @@ import 'package:jellybris/widgets/tts_panel.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:window_manager/legacy.dart';
+import 'package:jellybris/services/reader_sync_lifecycle.dart';
 
 class EpubReader extends StatefulWidget {
   final String title;
@@ -104,7 +105,7 @@ class _EpubReaderState extends State<EpubReader> {
   Timer? _saveTimer;
   String _pendingCfi = '';
   double _pendingProgress = 0;
-  int _lastAnnotationSyncGeneration = 0;
+  late final ReaderSyncLifecycle _syncLifecycle;
   final TtsController _ttsController = TtsController();
   final Map<int, Completer<String>> _chapterTextRequests = {};
   final Map<String, String> _chapterTextCache = {};
@@ -120,9 +121,12 @@ class _EpubReaderState extends State<EpubReader> {
   @override
   void initState() {
     super.initState();
-    _lastAnnotationSyncGeneration =
-        AnnotationSyncController.instance.syncGeneration;
-    AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
+    _syncLifecycle = ReaderSyncLifecycle(
+      itemId: widget.comicId,
+      onAnnotationsReloaded: _reloadAnnotationsFromLocal,
+      isActive: () => mounted,
+    );
+    _syncLifecycle.start(startSession: !Platform.isLinux);
     _ttsController.addListener(_onTtsChanged);
     if (Platform.isLinux) {
       // D-10: Linux keeps the classic reader until a CEF/WebView backend is
@@ -130,20 +134,17 @@ class _EpubReaderState extends State<EpubReader> {
       _useFallback = true;
       _loading = false;
     } else {
-      unawaited(
-          ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
       _load();
     }
   }
 
   @override
   void dispose() {
-    AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
+    _syncLifecycle.dispose();
     _saveTimer?.cancel();
     if (_pendingCfi.isNotEmpty) {
       unawaited(_saveProgress());
     }
-    unawaited(ReadingSessionTracker.instance.endSession());
     for (final pending in _chapterTextRequests.values) {
       if (!pending.isCompleted) pending.complete('');
     }
@@ -153,16 +154,6 @@ class _EpubReaderState extends State<EpubReader> {
     _ttsController.removeListener(_onTtsChanged);
     _ttsController.dispose();
     super.dispose();
-  }
-
-  void _onAnnotationSyncChanged() {
-    final controller = AnnotationSyncController.instance;
-    if (!mounted ||
-        controller.syncGeneration == _lastAnnotationSyncGeneration) {
-      return;
-    }
-    _lastAnnotationSyncGeneration = controller.syncGeneration;
-    unawaited(_reloadAnnotationsFromLocal());
   }
 
   Future<void> _reloadAnnotationsFromLocal() async {
@@ -178,16 +169,11 @@ class _EpubReaderState extends State<EpubReader> {
   }
 
   Future<void> _syncAnnotationsOnOpen() async {
-    final controller = AnnotationSyncController.instance;
-    await controller.onBookOpened(itemId: widget.comicId);
-    if (!mounted) return;
-    _lastAnnotationSyncGeneration = controller.syncGeneration;
-    maybeShowAnnotationSyncSnackBar(context, controller);
+    await _syncLifecycle.syncOnOpen(context);
   }
 
   void _notifyAnnotationLocalChange() {
-    unawaited(AnnotationSyncController.instance
-        .onLocalChange(itemId: widget.comicId));
+    _syncLifecycle.notifyLocalChange();
   }
 
   Future<void> _load() async {
@@ -358,7 +344,7 @@ class _EpubReaderState extends State<EpubReader> {
     await isar.writeTxn(() async {
       await isar.entrys.put(entry);
     });
-    unawaited(ReadingSyncController.instance.onProgressChanged(
+    unawaited(_syncLifecycle.notifyProgressChanged(
       itemId: widget.comicId,
       percentage: entry.progress,
       position: entry.epubCfi,

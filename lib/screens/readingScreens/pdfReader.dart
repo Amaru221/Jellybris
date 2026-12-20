@@ -41,6 +41,7 @@ import 'package:jellybris/widgets/tts_panel.dart';
 import 'package:pdfrx/pdfrx.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
+import 'package:jellybris/services/reader_sync_lifecycle.dart';
 
 class PdfReader extends StatefulWidget {
   final String comicId;
@@ -88,7 +89,7 @@ class _PdfReaderState extends State<PdfReader> {
   String? _lastJumpedAnnotationId;
   BookAnnotationRepository? _repository;
   List<BookAnnotation> _annotations = [];
-  int _lastAnnotationSyncGeneration = 0;
+  late final ReaderSyncLifecycle _syncLifecycle;
   final TtsController _ttsController = TtsController();
   final Map<int, PdfPageRawText?> _pdfRawTextCache = {};
   String _lastTtsHighlightKey = '';
@@ -110,9 +111,12 @@ class _PdfReaderState extends State<PdfReader> {
   @override
   void initState() {
     super.initState();
-    _lastAnnotationSyncGeneration =
-        AnnotationSyncController.instance.syncGeneration;
-    AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
+    _syncLifecycle = ReaderSyncLifecycle(
+      itemId: widget.comicId,
+      onAnnotationsReloaded: _reloadAnnotationsFromLocal,
+      isActive: () => mounted,
+    );
+    _syncLifecycle.start(startSession: true);
     _ttsController.addListener(_onTtsChanged);
     _layoutStrategy = SequentialPagesLayout(fitMode: PdfFitMode.fit);
     _searcher = PdfTextSearcher(_controller);
@@ -121,19 +125,7 @@ class _PdfReaderState extends State<PdfReader> {
     _textSelectionParams = PdfTextSelectionParams(
       onTextSelectionChange: _onSelectionChanged,
     );
-    unawaited(
-        ReadingSessionTracker.instance.startSession(itemId: widget.comicId));
     _init();
-  }
-
-  void _onAnnotationSyncChanged() {
-    final controller = AnnotationSyncController.instance;
-    if (!mounted ||
-        controller.syncGeneration == _lastAnnotationSyncGeneration) {
-      return;
-    }
-    _lastAnnotationSyncGeneration = controller.syncGeneration;
-    unawaited(_reloadAnnotationsFromLocal());
   }
 
   Future<void> _reloadAnnotationsFromLocal() async {
@@ -149,16 +141,11 @@ class _PdfReaderState extends State<PdfReader> {
   }
 
   Future<void> _syncAnnotationsOnOpen() async {
-    final controller = AnnotationSyncController.instance;
-    await controller.onBookOpened(itemId: widget.comicId);
-    if (!mounted) return;
-    _lastAnnotationSyncGeneration = controller.syncGeneration;
-    maybeShowAnnotationSyncSnackBar(context, controller);
+    await _syncLifecycle.syncOnOpen(context);
   }
 
   void _notifyAnnotationLocalChange() {
-    unawaited(AnnotationSyncController.instance
-        .onLocalChange(itemId: widget.comicId));
+    _syncLifecycle.notifyLocalChange();
   }
 
   Future<void> _init() async {
@@ -216,8 +203,7 @@ class _PdfReaderState extends State<PdfReader> {
 
   @override
   void dispose() {
-    AnnotationSyncController.instance.removeListener(_onAnnotationSyncChanged);
-    unawaited(ReadingSessionTracker.instance.endSession());
+    _syncLifecycle.dispose();
     final pendingTarget = _pendingTransitionTarget;
     if (pendingTarget != null) {
       unawaited(_savePage(pendingTarget));
@@ -251,7 +237,7 @@ class _PdfReaderState extends State<PdfReader> {
       await isar.entrys.put(entry);
     });
     unawaited(updatePagenum(entry.id, entry.pageNum));
-    unawaited(ReadingSyncController.instance.onProgressChanged(
+    unawaited(_syncLifecycle.notifyProgressChanged(
       itemId: widget.comicId,
       percentage: entry.progress,
       currentPage: page,
