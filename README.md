@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.9.0+19](https://img.shields.io/badge/Version-2.9.0%2B19-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.9.0)
+[![Version: 2.10.0+20](https://img.shields.io/badge/Version-2.10.0%2B20-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.10.0)
 
 Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
-| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.9.0+19_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.10.0+20_amd64.deb` (Debian/Ubuntu) |
 | **macOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 | **iOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 
@@ -45,6 +45,8 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 - Optional background audio while reading a comic, PDF, or EPUB.
 - Reading progress saved locally and synced with Jellyfin.
 - **Cross-device sync with the Jellybris plugin**: annotations, 3-tier reading progress with `409` conflict resolution, batch updates of up to 100 books, client-owned JSON blobs, reading sessions with heartbeat and automatic inactivity closure, and reading statistics. Works offline-first with a local Isar queue and a degraded mode when the plugin is unavailable.
+- **Achievements:** 87 cards across 9 categories, 5 rarity tiers with animated frames, multi-phase goals (audiobooks and comics at 1/5/10/50, notes, ratings, dictionary and Wikipedia), download/offline achievements (first download, portable library and offline reading sessions), showcase in Reading stats, Reddit-style unlock popup, and per-profile sync via Client Data Blobs.
+- **Active EPUB bookmarks:** create and remove bookmarks with the toolbar button, mobile bottom bar or `B` shortcut; bookmarks appear as amber ribbons in the page and integrate with the annotations panel, global search, editing, deletion and sync. The shared annotation editor now uses a wider dialog and a larger multiline note field.
 - **Reading statistics** in **Settings → Reading progress and statistics**: total time, sessions, finished books, daily average, current and longest streak, breakdown of the last 30 days, and time per book.
 - **Stage 7 — sync and annotations maturity:** conflict center with local/remote versions side by side (keep local, remote, both, or mark resolved); global offline search for notes/highlights/bookmarks with filters, sorting, pagination, and jump to book/page/CFI; JSON/Markdown/CSV export/import; local library backup/restore with SHA-256 and optional covers; sync diagnostics with per-book pending items, recent errors, and actions; reader settings (font, size, colors, view, direction, audio speed) synced via blobs; and the plugin administration panel in Jellyfin.
 - Offline reader, themes (System, Light, Dark, AMOLED), language, and reading direction.
@@ -115,7 +117,7 @@ Run `Uninstall-Jellybris.ps1` from the installation folder (or from the extracte
 ### Linux (x64)
 
 - **Portable package (`Jellybris-Linux-x64.tar.gz`)**: download it from [Releases](https://github.com/Amaru221/Jellybris/releases/latest), extract it, and run `./Jellybris-Linux-x64/jellybris` or `./install.sh` to install it for your user (`~/.local/opt/jellybris`, launcher, and shortcut). It includes `7zz` for CBR/RAR comics.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.9.0+19_amd64.deb` or `sudo dpkg -i jellybris_2.9.0+19_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.10.0+20_amd64.deb` or `sudo dpkg -i jellybris_2.10.0+20_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
 > To sync annotations, progress, sessions, reader settings, and statistics across Windows, Android, and Linux, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).

@@ -4,12 +4,12 @@ Documentación técnica del sistema de logros de Jellybris implementado el 2026-
 
 ## Resumen
 
-- **84 tarjetas**: 80 logros base del diseño + 4 tarjetas nuevas (`notas-creadas`, `diccionario-buscas`, `wikipedia-buscas`, `tts-uso`).
-- **26 iconos WebP** en `assets/badges/`: 13 imágenes base + 13 iconos propios añadidos el 2026-12-20 (`completista`, `critico-bolsillo`, `notas-creadas`, `diccionario-buscas`, `wikipedia-buscas`, `tts-uso`, `archivero`, `aniversario`, `cazador-pendientes`, `reencuentro`, `ladrillo-domado`, `monstruo-tinta`, `bocado-rapido`).
+- **87 tarjetas**: 80 logros base del diseño + 4 tarjetas de la Etapa 10 (`notas-creadas`, `diccionario-buscas`, `wikipedia-buscas`, `tts-uso`) + 3 tarjetas de descargas/offline (`primer-libro-descargado`, `biblioteca-portatil`, `lector-sin-red`).
+- **29 iconos WebP** en `assets/badges/`: 13 imágenes base + 13 iconos propios (`completista`, `critico-bolsillo`, `notas-creadas`, `diccionario-buscas`, `wikipedia-buscas`, `tts-uso`, `archivero`, `aniversario`, `cazador-pendientes`, `reencuentro`, `ladrillo-domado`, `monstruo-tinta`, `bocado-rapido`) + 3 de descargas/offline (`primer-libro-descargado`, `biblioteca-portatil`, `lector-sin-red`).
 - **Plugin recomendado:** `Jellyfin.Plugin.Jellybris 0.2.5.0` (whitelist de los GUIDs globales de logros y valoraciones).
 - **5 rarezas estáticas** (`common`, `uncommon`, `rare`, `epic`, `legendary`) con geometría y marco propios (`circle`, `bevel`, `octagon`, `shield`, `laurel`). Familia de marco aprobada por rareza (2026-12-20): **Común → Heráldico**, **Poco común → Radiante**, **Raro → Cristal**, **Épico → Arcano**, **Legendario → Radiante** con toda la ornamentación legendaria (rayos, aura fuerte, orbes y partículas).
 - **Contador + barra de progreso** en cada tarjeta (`X de Y` hacia la fase activa).
-- **Logros multiphase** (4 tarjetas): `critico-bolsillo` (1/5/10 valoraciones), `notas-creadas`, `diccionario-buscas` y `wikipedia-buscas` (1/5/10/25/50). Las fases futuras aparecen bloqueadas con candado.
+- **Logros multiphase** (6 tarjetas): `critico-bolsillo` (1/5/10 valoraciones), `oido-atento` y `vineta-vineta` (1/5/10/50), `notas-creadas`, `diccionario-buscas` y `wikipedia-buscas` (1/5/10/25/50). Las fases futuras aparecen bloqueadas con candado.
 - **Por perfil**: todo el estado vive en la base Isar del perfil activo y las Preferencias del perfil.
 - **Sincronización por Client Data Blobs** con dos GUIDs globales reservados:
   - `achievementsGlobalItemId = b7c2f1a4-3e5d-4a6b-8c9d-0e1f2a3b4c5d`
@@ -33,6 +33,8 @@ Documentación técnica del sistema de logros de Jellybris implementado el 2026-
   - **País del autor**: `ProductionLocations` del ítem Person de Jellyfin, cacheado en `SharedPreferences` (`achievementAuthorCountries:v1`). Si no existe, ese autor no suma.
   - **Sin remordimientos**: detecta un reinicio de progreso (>0 % y <100 % → 0 %).
   - **Minimalista**: 7 días consecutivos con 0 libros activos registrados (no se desbloquea en una instalación nueva sin historial).
+  - **Primer libro descargado / Biblioteca portátil**: cuentan entradas con `downloaded == true` (1 y 10 respectivamente).
+  - **Lector sin red**: contador `offlineSessions`, incrementado al cerrar una sesión iniciada sin conectividad/servidor y que no recuperó conexión durante la lectura.
   - **Completista**: cuenta tarjetas con todas sus fases completadas (excluyéndose a sí mismo).
 
 ## Persistencia Isar (por perfil)
@@ -57,7 +59,7 @@ Las valoraciones del usuario se guardan además en `SharedPreferences` bajo `ach
 ## Expositor en Estadísticas
 
 - `AchievementsShowcase` está integrado en `ReadingStatisticsScreen` y funciona en local aunque falle la carga del plugin.
-- Muestra resumen `X de 84 logros`, barra global, 6 ranuras (por defecto los últimos desbloqueados; se pueden fijar/desfijar hasta 6 y se sincronizan en el blob) y el botón «Ver todos los logros» que abre `AchievementsScreen`.
+- Muestra resumen `X de 87 logros`, barra global, 6 ranuras (por defecto los últimos desbloqueados; se pueden fijar/desfijar hasta 6 y se sincronizan en el blob) y el botón «Ver todos los logros» que abre `AchievementsScreen`.
 
 ## Metadatos Jellyfin
 
@@ -72,4 +74,4 @@ Las valoraciones del usuario se guardan además en `SharedPreferences` bajo `ach
 
 ## Pruebas
 
-`test/achievements_test.dart` cubre: catálogo (84 tarjetas/iconos/fases), fases bloqueadas y contador, progreso/sesiones/finalización, TTS/diccionario/Wikipedia/valoraciones, celebraciones diferidas, metadatos, fusión y sincronización push/pull, pantalla de logros, expositor en estadísticas (incluido error offline) y popup de celebración.
+`test/achievements_test.dart` cubre: catálogo (87 tarjetas/iconos/fases), fases bloqueadas y contador, progreso/sesiones/finalización, TTS/diccionario/Wikipedia/valoraciones, celebraciones diferidas, metadatos, fusión y sincronización push/pull, pantalla de logros, expositor en estadísticas (incluido error offline) y popup de celebración.
