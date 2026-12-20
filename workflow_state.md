@@ -1048,6 +1048,7 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-20 | Asistente | 10 | E10-T12 — Deuda del analizador y CI: 0 warnings reales en `lib/`, `withOpacity` → `withValues`, `material.dart` → `material_ui` en lib y test, exclusión de generados en `analysis_options.yaml`, CI con `--fatal-warnings --no-fatal-infos` y documentación del umbral | — | `pubspec.yaml`, `analysis_options.yaml`, `.github/workflows/ci.yml`, `docs/quality-gates.md`, limpieza en lib/test; `flutter analyze lib --fatal-warnings --no-fatal-infos` exit 0; `flutter test` 462/462 |
 | 2026-12-20 | Asistente | 10 | E10-T13 — Cierre de Etapa 10: `UpdateInstaller` testeable (platform/temp override) y tests fail-closed de actualizador (sin SHA-256, hash inválido, zip-slip), compilación de suites de integración de la etapa y `docs/e10-validation.md` con validación automatizada y pendientes externos (Jellyfin 12.4 real/Docker, runtime gráfico, macOS/iOS) | — | `lib/services/update_installer.dart`, `test/update_installer_test.dart`, `docs/e10-validation.md`; `flutter analyze lib --fatal-warnings --no-fatal-infos` exit 0; `flutter test` 465/465 |
 | 2026-12-20 | Asistente | — | Release `v2.8.0` (`2.8.0+18`): Etapa 10 completa (seguridad TLS/credenciales/actualizador, descargas y perfiles aislados, caché compartida, lector offline, cambio de perfil coordinado, i18n, errores/offline startup, `ReaderSyncLifecycle`, CI con warnings fatales); README y versión actualizados | `547a030` | 10 assets en dist: `Jellybris-Windows-x64.zip`, `Jellybris-Setup-Windows-x64.exe`, `Jellybris-Android.apk`, `Jellybris-Linux-x64.tar.gz`, `jellybris_2.8.0+18_amd64.deb` y sus `.sha256`; `flutter test` 465/465; `flutter analyze lib --fatal-warnings --no-fatal-infos` exit 0; builds release Windows/Android/Linux (Docker) correctas; publicada en https://github.com/Amaru221/Jellybris/releases/tag/v2.8.0 |
+| 2026-12-20 | Asistente | — | Release `v2.9.0` (`2.9.0+19`): sistema de logros completo (84 tarjetas, marcos animados Heráldico/Radiante/Cristal/Arcano, 26 iconos WebP con 13 nuevos, expositor en Estadísticas, popup Reddit, sync por blobs) y plugin `Jellyfin.Plugin.Jellybris 0.2.5.0` (GUIDs reservados de logros/valoraciones, 150/150 tests) | `d00b921` | 10 assets en dist: `Jellybris-Windows-x64.zip`, `Jellybris-Setup-Windows-x64.exe`, `Jellybris-Android.apk`, `Jellybris-Linux-x64.tar.gz`, `jellybris_2.9.0+19_amd64.deb` y sus `.sha256`; `flutter test` 477/477; `flutter analyze lib --fatal-warnings --no-fatal-infos` exit 0; plugin release https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/tag/v0.2.5.0; app release https://github.com/Amaru221/Jellybris/releases/tag/v2.9.0 |
 
 ### Próxima tarea recomendada al retomar
 
@@ -1068,7 +1069,7 @@ Al completar una tarea:
 
 ---
 
-## 16. Sistema de logros (rama de logros, 2026-12-20)
+## 17. Sistema de logros (rama de logros, 2026-12-20)
 
 **Estado:** implementado en la app y plugin `Jellyfin.Plugin.Jellybris 0.2.5.0` publicado. Documentación técnica: `docs/achievements.md`.
 
