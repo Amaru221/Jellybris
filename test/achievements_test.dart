@@ -121,6 +121,7 @@ void main() {
     List<String> authorCountries = const [],
     List<String> authors = const [],
     bool favorited = false,
+    bool downloaded = false,
     String path = 'file.epub',
   }) async {
     await isar.writeTxn(() async {
@@ -142,6 +143,7 @@ void main() {
         authorCountries: authorCountries,
         authors: authors,
         isFavorited: favorited,
+        downloaded: downloaded,
         filePath: path,
       ));
     });
@@ -160,11 +162,18 @@ void main() {
     });
   }
 
-  test('catalogue has 84 unique cards, valid icons and the TTS card', () {
+  test('catalogue has 87 unique cards, valid icons and the TTS card', () {
     final catalog = visibleAchievementsCatalog;
-    expect(catalog.length, 84);
-    expect(catalog.map((d) => d.id).toSet().length, 84);
-    expect(catalog.where((d) => d.isMultiPhase).length, 4);
+    expect(catalog.length, 87);
+    expect(catalog.map((d) => d.id).toSet().length, 87);
+    expect(catalog.where((d) => d.isMultiPhase).length, 6);
+    expect(achievementById('oido-atento')!.phases.map((p) => p.target),
+        [1, 5, 10, 50]);
+    expect(achievementById('vineta-vineta')!.phases.map((p) => p.target),
+        [1, 5, 10, 50]);
+    expect(achievementById('primer-libro-descargado'), isNotNull);
+    expect(achievementById('biblioteca-portatil'), isNotNull);
+    expect(achievementById('lector-sin-red'), isNotNull);
     final tts = achievementById('tts-uso');
     expect(tts, isNotNull);
     expect(tts!.title, 'Lectura en voz alta');
@@ -254,6 +263,85 @@ void main() {
     expect(history!.finishedCount, 1);
     expect(history.totalPages, 50);
     expect(history.formatsSeen, contains('epub'));
+  });
+
+  test('audiobook and comic cards advance through 5, 10 and 50 phases',
+      () async {
+    await controller.initialize(evaluateNow: true, syncAfter: false);
+    for (var i = 0; i < 50; i++) {
+      await addEntry(
+        id: 'audio-$i',
+        title: 'Audio $i',
+        progress: 100,
+        type: EntryType.audiobook,
+        path: 'audio-$i.m4b',
+      );
+      await addEntry(
+        id: 'comic-$i',
+        title: 'Comic $i',
+        progress: 100,
+        type: EntryType.comic,
+        path: 'comic-$i.cbz',
+      );
+    }
+    await controller.refresh();
+    final audio = controller.progress
+        .firstWhere((p) => p.definition.id == 'oido-atento');
+    final comic = controller.progress
+        .firstWhere((p) => p.definition.id == 'vineta-vineta');
+    expect(audio.completedPhases, 4);
+    expect(audio.unlocked, isTrue);
+    expect(comic.completedPhases, 4);
+    expect(comic.unlocked, isTrue);
+  });
+
+  test('downloads unlock first download and portable library cards',
+      () async {
+    await controller.initialize(evaluateNow: true, syncAfter: false);
+    await addEntry(id: 'dl-0', title: 'Descargado 0', downloaded: true);
+    await controller.refresh();
+    var progress = controller.progress;
+    expect(
+      progress.firstWhere((p) => p.definition.id == 'primer-libro-descargado').unlocked,
+      isTrue,
+    );
+    expect(
+      progress.firstWhere((p) => p.definition.id == 'biblioteca-portatil').unlocked,
+      isFalse,
+    );
+    for (var i = 1; i < 10; i++) {
+      await addEntry(id: 'dl-$i', title: 'Descargado $i', downloaded: true);
+    }
+    await controller.refresh();
+    progress = controller.progress;
+    expect(
+      progress.firstWhere((p) => p.definition.id == 'biblioteca-portatil').unlocked,
+      isTrue,
+    );
+  });
+
+  test('completely offline reading session unlocks Lector sin red', () async {
+    await addEntry(id: 'book-1', path: 'a.epub');
+    await controller.initialize(evaluateNow: true, syncAfter: false);
+
+    await service.onReadingSessionStarted(itemId: 'book-1', offline: false);
+    await service.onReadingSessionEnded(offline: false);
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'lector-sin-red')
+          .unlocked,
+      isFalse,
+    );
+
+    await service.onReadingSessionStarted(itemId: 'book-1', offline: true);
+    await service.onReadingSessionEnded(offline: true);
+    await controller.refresh();
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'lector-sin-red')
+          .unlocked,
+      isTrue,
+    );
   });
 
   test('TTS, dictionary, Wikipedia and ratings counters work', () async {
@@ -656,7 +744,7 @@ void main() {
     ));
     await settle(tester);
     expect(find.text('Expositor de logros'), findsOneWidget);
-    expect(find.text('0 de 84 logros'), findsOneWidget);
+    expect(find.text('0 de 87 logros'), findsOneWidget);
     await tester.tap(find.byKey(const Key('achievementsShowAll')));
     await settle(tester);
     expect(find.byKey(const Key('achievementsSummaryCard')), findsOneWidget);

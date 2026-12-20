@@ -52,6 +52,7 @@ class AchievementService {
 
   ReadingSessionLocal? _activeSession;
   int _continuousSeconds = 0;
+  bool _activeSessionOffline = false;
 
   bool get isAttached => _isar != null;
   bool get isReadingActive => _activeSession != null;
@@ -67,6 +68,7 @@ class AchievementService {
     _prefs = prefs;
     _activeSession = null;
     _continuousSeconds = 0;
+    _activeSessionOffline = false;
     _repository = AchievementRepository(isar, clock: _clock);
     if (!prefs.containsKey(achievementFirstLaunchKey)) {
       unawaited(prefs.setString(
@@ -87,6 +89,7 @@ class AchievementService {
     _prefs = null;
     _activeSession = null;
     _continuousSeconds = 0;
+    _activeSessionOffline = false;
   }
 
   // ---------------------------------------------------------------------------
@@ -97,6 +100,7 @@ class AchievementService {
     required String itemId,
     String format = '',
     String title = '',
+    bool offline = false,
   }) async {
     final isar = _isar;
     final prefs = _prefs;
@@ -149,6 +153,7 @@ class AchievementService {
     );
     _activeSession = session;
     _continuousSeconds = 0;
+    _activeSessionOffline = offline;
     await _repository.putSession(session);
     await evaluate();
   }
@@ -177,10 +182,12 @@ class AchievementService {
     await _repository.putSession(session);
   }
 
-  Future<void> onReadingSessionEnded() async {
+  Future<void> onReadingSessionEnded({bool? offline}) async {
     final session = _activeSession;
     final isar = _isar;
     if (session == null || isar == null) return;
+    final wasEntirelyOffline =
+        _activeSessionOffline && (offline ?? true);
     final now = _nowUtc();
     var delta = now.difference(session.lastHeartbeatAt).inSeconds;
     if (delta < 0) delta = 0;
@@ -234,8 +241,12 @@ class AchievementService {
       'readingSecondsTotal',
       session.activeSeconds,
     );
+    if (wasEntirelyOffline) {
+      await _repository.incrementCounter('offlineSessions', 1);
+    }
     _activeSession = null;
     _continuousSeconds = 0;
+    _activeSessionOffline = false;
     await evaluate();
     onReadingSessionClosed?.call();
   }
@@ -385,6 +396,11 @@ class AchievementService {
   Future<void> onTtsStarted() async {
     if (_isar == null) return;
     await _repository.incrementCounter('ttsUses', 1);
+    await evaluate();
+  }
+
+  Future<void> onDownloadCompleted() async {
+    if (_isar == null) return;
     await evaluate();
   }
 
@@ -1107,6 +1123,10 @@ class AchievementService {
     var shortBookFinished = 0;
     var booksFinishedIn24h = 0;
     var booksFinishedAfter6Months = 0;
+    var downloadedBooksCount = 0;
+    for (final e in entries) {
+      if (e.downloaded && e.type != EntryType.folder) downloadedBooksCount += 1;
+    }
     final weekendCounts = <String, int>{};
     final monthCounts = <String, int>{};
     final seriesCounts = <String, int>{};
@@ -1359,6 +1379,8 @@ class AchievementService {
       'dictionaryLookups': (counters['dictionaryLookups'] ?? 0).toDouble(),
       'wikipediaLookups': (counters['wikipediaLookups'] ?? 0).toDouble(),
       'ttsUses': (counters['ttsUses'] ?? 0).toDouble(),
+      'downloadedBooksCount': downloadedBooksCount.toDouble(),
+      'offlineSessionsCompleted': (counters['offlineSessions'] ?? 0).toDouble(),
     };
   }
 

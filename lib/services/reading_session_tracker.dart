@@ -4,10 +4,13 @@
 
 import 'dart:async';
 
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:jellybris/services/achievement_service.dart';
+import 'package:jellybris/services/annotation_sync_service.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/reading_sync_api.dart';
+import 'package:jellybris/services/server_reachability.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 typedef ReadingSyncApiFactory = Future<ReadingSyncApi?> Function();
@@ -16,18 +19,44 @@ class ReadingSessionTracker {
   ReadingSessionTracker({
     ReadingSyncApiFactory? apiFactory,
     this.heartbeatInterval = const Duration(minutes: 1),
-  }) : _apiFactory = apiFactory ?? _defaultApiFactory;
+    Future<bool> Function()? offlineChecker,
+    Stream<bool> Function()? onlineStreamFactory,
+  })  : _apiFactory = apiFactory ?? _defaultApiFactory,
+        _offlineChecker = offlineChecker ?? _defaultIsOffline,
+        _onlineStreamFactory = onlineStreamFactory ?? onlineConnectivityStream;
 
   static ReadingSessionTracker instance = ReadingSessionTracker();
 
   final ReadingSyncApiFactory _apiFactory;
+  final Future<bool> Function() _offlineChecker;
+  final Stream<bool> Function() _onlineStreamFactory;
   final Duration heartbeatInterval;
 
   ReadingSyncApi? _api;
   String? _sessionId;
   Timer? _timer;
+  StreamSubscription<bool>? _connectivitySubscription;
+  bool _sessionOffline = false;
 
   String? get sessionId => _sessionId;
+
+  static Future<bool> _defaultIsOffline() async {
+    List<ConnectivityResult> results;
+    try {
+      results = await Connectivity().checkConnectivity();
+    } catch (_) {
+      return false;
+    }
+    if (hasOnlineConnectivity(results)) return false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final server = (prefs.getString('server') ?? '').trim();
+      if (server.isNotEmpty && await ServerReachability.isReachable(server)) {
+        return false;
+      }
+    } catch (_) {}
+    return true;
+  }
 
   static Future<ReadingSyncApi?> _defaultApiFactory() async {
     try {
@@ -45,12 +74,31 @@ class ReadingSessionTracker {
 
   Future<void> startSession({required String itemId}) async {
     if (_sessionId != null) return;
+    var offline = false;
+    try {
+      offline = await _offlineChecker();
+    } catch (_) {
+      offline = false;
+    }
     try {
       await AchievementService.instance.onReadingSessionStarted(
         itemId: itemId,
+        offline: offline,
       );
     } catch (_) {
       // Achievements are best-effort and never block reading.
+    }
+    _sessionOffline = offline;
+    if (offline) {
+      try {
+        _connectivitySubscription?.cancel();
+        _connectivitySubscription = _onlineStreamFactory().listen(
+          (online) {
+            if (online) _sessionOffline = false;
+          },
+          onError: (_) {},
+        );
+      } catch (_) {}
     }
     try {
       final api = await _apiFactory();
@@ -98,9 +146,10 @@ class ReadingSessionTracker {
   Future<void> endSession() async {
     final api = _api;
     final sessionId = _sessionId;
+    final offline = _sessionOffline;
     _stopLocal();
     try {
-      await AchievementService.instance.onReadingSessionEnded();
+      await AchievementService.instance.onReadingSessionEnded(offline: offline);
     } catch (_) {
       // Achievements are best-effort and never block closing a reader.
     }
@@ -115,6 +164,9 @@ class ReadingSessionTracker {
   void _stopLocal() {
     _timer?.cancel();
     _timer = null;
+    _connectivitySubscription?.cancel();
+    _connectivitySubscription = null;
+    _sessionOffline = false;
     _sessionId = null;
     _api = null;
   }

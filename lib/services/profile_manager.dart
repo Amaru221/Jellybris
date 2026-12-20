@@ -23,6 +23,7 @@ import 'package:jellybris/models/login.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/study_card.dart';
 import 'package:jellybris/services/achievement_controller.dart';
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/secure_storage_service.dart';
 import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
@@ -577,6 +578,9 @@ class ProfileManager {
         folderPath: folderPath,
         filePath: filePath,
       );
+      try {
+        await AchievementService.instance.onDownloadCompleted();
+      } catch (_) {}
       return;
     }
     final base = _baseDataDir;

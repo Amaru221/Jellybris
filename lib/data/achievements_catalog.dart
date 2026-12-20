@@ -1,4 +1,4 @@
-// Catalogue of all 84 achievement cards (80 base + 4 new, Etapa 10).
+// Catalogue of all 87 achievement cards (80 base + 4 Etapa 10 + 3 offline/download).
 // Rules are evaluated by `AchievementService` from a metric snapshot keyed by
 // `metricKey`; each phase is fulfilled when the metric reaches `target`.
 
@@ -30,6 +30,9 @@ const String badgeReencuentro = 'assets/badges/reencuentro.webp';
 const String badgeLadrillo = 'assets/badges/ladrillo-domado.webp';
 const String badgeMonstruo = 'assets/badges/monstruo-tinta.webp';
 const String badgeBocado = 'assets/badges/bocado-rapido.webp';
+const String badgePrimerDescarga = 'assets/badges/primer-libro-descargado.webp';
+const String badgeBibliotecaPortatil = 'assets/badges/biblioteca-portatil.webp';
+const String badgeLectorSinRed = 'assets/badges/lector-sin-red.webp';
 
 AchievementDefinition _one({
   required String id,
@@ -166,8 +169,8 @@ final List<AchievementDefinition> achievementsCatalog = <AchievementDefinition>[
   _one(id: 'vuelta-al-mundo', title: 'Vuelta al mundo', description: 'Lee autores de 15 países distintos.', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'authorCountriesCount', target: 15, rarity: _e),
   _one(id: 'poliglota', title: 'Políglota', description: 'Lee un libro en un idioma distinto al tuyo habitual.', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'readInForeignLanguage', target: 1, rarity: _r),
   _one(id: 'doble-formato', title: 'Doble formato', description: 'Lee el mismo libro en dos formatos distintos.', category: AchievementCategory.exploration, icon: badgeFormats, metric: 'doubleFormatRead', target: 1, rarity: _r),
-  _one(id: 'oido-atento', title: 'Oído atento', description: 'Completa tu primer audiolibro.', category: AchievementCategory.exploration, icon: badgeHeadphones, metric: 'audiobooksFinished', target: 1, rarity: _c),
-  _one(id: 'vineta-vineta', title: 'Viñeta a viñeta', description: 'Termina un cómic, manga o novela gráfica.', category: AchievementCategory.exploration, icon: badgeComic, metric: 'comicsFinished', target: 1, rarity: _c),
+  _phased(id: 'oido-atento', title: 'Oído atento', description: 'Completa audiolibros.', category: AchievementCategory.exploration, icon: badgeHeadphones, metric: 'audiobooksFinished', targets: [1, 5, 10, 50], rarities: [_c, _u, _r, _l]),
+  _phased(id: 'vineta-vineta', title: 'Viñeta a viñeta', description: 'Completa cómics, mangas o novelas gráficas.', category: AchievementCategory.exploration, icon: badgeComic, metric: 'comicsFinished', targets: [1, 5, 10, 50], rarities: [_c, _u, _r, _l]),
   _one(id: 'clasico-desempolvado', title: 'Clásico desempolvado', description: 'Termina un libro publicado hace más de 50 años.', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'classicBookFinished', target: 1, rarity: _r),
   _one(id: 'novedad-fresca', title: 'Novedad fresca', description: 'Termina un libro publicado en el año en curso.', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'currentYearBookFinished', target: 1, rarity: _c),
   _one(id: 'no-ficcion-poder', title: 'No ficción al poder', description: 'Termina 3 libros de ensayo, ciencia o biografía.', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'nonfictionFinished', target: 3, rarity: _r),
@@ -184,6 +187,8 @@ final List<AchievementDefinition> achievementsCatalog = <AchievementDefinition>[
   _one(id: 'etiquetador', title: 'Etiquetador', description: 'Organiza tu biblioteca con al menos 5 colecciones.', category: AchievementCategory.organization, icon: badgeShield, metric: 'collectionsCount', target: 5, rarity: _c),
   _one(id: 'fiel-saga', title: 'Fiel a la saga', description: 'Termina 3 libros de la misma serie o saga.', category: AchievementCategory.organization, icon: badgeShield, metric: 'seriesBooksFinished', target: 3, rarity: _r),
   _phased(id: 'notas-creadas', title: 'Notas creadas', description: 'Crea notas en tus libros.', category: AchievementCategory.organization, icon: badgeNotas, metric: 'notesCount', targets: [1, 5, 10, 25, 50], rarities: [_c, _u, _r, _e, _l]),
+  _one(id: 'primer-libro-descargado', title: 'Primer libro descargado', description: 'Descarga tu primer libro para leerlo sin conexión.', category: AchievementCategory.organization, icon: badgePrimerDescarga, metric: 'downloadedBooksCount', target: 1, rarity: _c),
+  _one(id: 'biblioteca-portatil', title: 'Biblioteca portátil', description: 'Ten 10 libros disponibles sin conexión.', category: AchievementCategory.organization, icon: badgeBibliotecaPortatil, metric: 'downloadedBooksCount', target: 10, rarity: _r),
 
   // -------------------------------------------------------------------------
   // 8. Eventos, resiliencia y secretos (8)
@@ -195,6 +200,7 @@ final List<AchievementDefinition> achievementsCatalog = <AchievementDefinition>[
   _one(id: 'minimalista', title: 'Minimalista', description: 'Ten 0 libros "leyendo ahora" durante una semana.', category: AchievementCategory.events, icon: badgePhoenix, metric: 'minimalistDays', target: 7, rarity: _r),
   _one(id: 'caos-controlado', title: 'Caos controlado', description: 'Ten 5 libros "leyendo ahora" a la vez.', category: AchievementCategory.events, icon: badgePhoenix, metric: 'caosActiveBooks', target: 5, rarity: _u),
   _one(id: 'numero-capicua', title: 'Número capicúa', description: 'Alcanza un total o sesión de páginas capicúa (≥ 100).', category: AchievementCategory.events, icon: badgeTime, metric: 'palindromeCount', target: 1, rarity: _r),
+  _one(id: 'lector-sin-red', title: 'Lector sin red', description: 'Completa una sesión de lectura totalmente sin conexión.', category: AchievementCategory.events, icon: badgeLectorSinRed, metric: 'offlineSessionsCompleted', target: 1, rarity: _r),
   _one(id: 'completista', title: 'Completista', description: 'Desbloquea 50 logros distintos.', category: AchievementCategory.events, icon: badgeCompletista, metric: 'completedAchievements', target: 50, rarity: _l),
 
   // -------------------------------------------------------------------------

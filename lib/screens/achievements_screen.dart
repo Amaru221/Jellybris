@@ -1,5 +1,5 @@
 // Full achievements screen: summary, filters (all/unlocked/locked/in
-// progress), lazy row-based grid with all 84 cards and sync controls.
+// progress), lazy row-based grid with all 87 cards and sync controls.
 //
 // The grid is built lazily with SliverList rows so only the visible cards
 // (plus a small cache extent) are created, and animations are paused while

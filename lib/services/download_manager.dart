@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/service_localizations.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/download_preparer.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/session_store.dart';
@@ -1116,6 +1117,11 @@ class DownloadManager extends ChangeNotifier {
     if (_cancelledIds.contains(task.id)) {
       await _cleanupPrepared(preparedDownload);
       return;
+    }
+    if (persisted) {
+      try {
+        await AchievementService.instance.onDownloadCompleted();
+      } catch (_) {}
     }
     if (!persisted) {
       await _queueProfileCompletion(
