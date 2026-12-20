@@ -144,7 +144,7 @@ Future<PreparedDownload> prepareDownloadedFile({
     } finally {
       try {
         if (await downloadedFile.exists()) await downloadedFile.delete();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in download_preparer.dart: $e'); }
     }
     final archivePath = p.join(p.dirname(targetDir), fileName);
     entry?.folderPath = targetDir;
@@ -189,10 +189,10 @@ Future<PreparedDownload> prepareDownloadedFile({
 
   try {
     if (await downloadedFile.exists()) await downloadedFile.delete();
-  } catch (_) {}
+  } catch (e) { logger.w('Swallowed error in download_preparer.dart: $e'); }
   try {
     if (await target.exists()) await target.delete(recursive: true);
-  } catch (_) {}
+  } catch (e) { logger.w('Swallowed error in download_preparer.dart: $e'); }
   throw ArchiveExtractionException(
       'The file type ".$ext" is not supported by Jellybris.');
 }

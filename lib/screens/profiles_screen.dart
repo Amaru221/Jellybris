@@ -17,6 +17,7 @@ import 'package:jellybris/utils/app_paths.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/l10n/l10n.dart';
+import 'package:jellybris/variables.dart';
 
 class ProfilesScreen extends StatefulWidget {
   const ProfilesScreen({super.key});
@@ -45,7 +46,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
         baseDataDir: dataDir.path,
         prefs: prefs,
       );
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in profiles_screen.dart: $e'); }
     if (!mounted) return;
     setState(() {
       _profiles = ProfileManager.instance.profiles;

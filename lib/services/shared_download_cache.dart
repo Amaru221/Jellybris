@@ -206,7 +206,7 @@ class SharedDownloadCache {
       await file.writeAsString(jsonEncode(refs), flush: true);
       try {
         if (await tmp.exists()) await tmp.delete();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
     }
   }
 
@@ -267,10 +267,10 @@ class SharedDownloadCache {
         if (entity is File) {
           try {
             if (await entity.length() > 0) return true;
-          } catch (_) {}
+          } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
         }
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
     return false;
   }
 
@@ -347,7 +347,7 @@ class SharedDownloadCache {
                 filePath: entity.path,
               );
             }
-          } catch (_) {}
+          } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
         }
       }
       return null;
@@ -379,7 +379,7 @@ class SharedDownloadCache {
       await _copyDirectory(source, destination);
       try {
         await source.delete(recursive: true);
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
     }
   }
 
@@ -422,7 +422,7 @@ class SharedDownloadCache {
           if (!oldInsideShared) {
             try {
               await oldDir.delete(recursive: true);
-            } catch (_) {}
+            } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
           }
         }
         // Remove archive sibling that lived next to the old folder.
@@ -433,7 +433,7 @@ class SharedDownloadCache {
               oldFileNormalized != p.normalize(newFile)) {
             try {
               if (await oldFile.exists()) await oldFile.delete();
-            } catch (_) {}
+            } catch (e) { logger.w('Swallowed error in shared_download_cache.dart: $e'); }
           }
         }
       }

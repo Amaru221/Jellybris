@@ -330,7 +330,7 @@ class DownloadManager extends ChangeNotifier {
     _initialized = true;
     try {
       _prefs ??= await SharedPreferences.getInstance();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in download_manager.dart: $e'); }
     try {
       final file = await _queueFile();
       if (await file.exists()) {
@@ -557,14 +557,14 @@ class DownloadManager extends ChangeNotifier {
     try {
       final dir = Directory(task.targetDir);
       if (await dir.exists()) await dir.delete(recursive: true);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in download_manager.dart: $e'); }
   }
 
   Future<void> _cleanupPrepared(PreparedDownload prepared) async {
     try {
       final folder = Directory(prepared.folderPath);
       if (await folder.exists()) await folder.delete(recursive: true);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in download_manager.dart: $e'); }
     try {
       final file = File(prepared.filePath);
       final folderPath = p.normalize(prepared.folderPath);
@@ -572,7 +572,7 @@ class DownloadManager extends ChangeNotifier {
       final insideFolder =
           p.isWithin(folderPath, filePath) || p.equals(folderPath, filePath);
       if (!insideFolder && await file.exists()) await file.delete();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in download_manager.dart: $e'); }
   }
 
   Future<void> _deleteTemp(DownloadTask task) async {
@@ -581,7 +581,7 @@ class DownloadManager extends ChangeNotifier {
       if (await temp.exists()) await temp.delete();
       final meta = File('${task.tempPath}.meta');
       if (await meta.exists()) await meta.delete();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in download_manager.dart: $e'); }
   }
 
   /// Pauses queued/downloading tasks of [profileId] so switching to another
@@ -797,7 +797,7 @@ class DownloadManager extends ChangeNotifier {
       if (await temp.exists()) {
         task.receivedBytes = await temp.length();
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in download_manager.dart: $e'); }
   }
 
   bool _isRetryable(Object e) {
@@ -1023,7 +1023,7 @@ class DownloadManager extends ChangeNotifier {
     if (star != null) {
       try {
         return Uri.decodeComponent(star.group(1)!.trim());
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in download_manager.dart: $e'); }
     }
     final plain = RegExp(r'filename\s*=\s*"?([^";]+)"?', caseSensitive: false)
         .firstMatch(disposition);

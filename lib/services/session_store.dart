@@ -9,6 +9,7 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:jellybris/services/secure_storage_service.dart';
+import 'package:jellybris/variables.dart';
 
 class SessionStore {
   SessionStore._();
@@ -67,7 +68,7 @@ class SessionStore {
         final password = await SecureStorageService.read('password');
         if (password != null && password.isNotEmpty) _password = password;
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in session_store.dart: $e'); }
   }
 
   static Future<void> saveProfileSession({
@@ -99,13 +100,13 @@ class SessionStore {
         deviceId: deviceId,
         version: version,
       );
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in session_store.dart: $e'); }
   }
 
   static Future<void> deleteProfileSession(String profileId) async {
     try {
       await SecureStorageService.deleteProfileSession(profileId);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in session_store.dart: $e'); }
   }
 
   static Future<void> clearSecureSession({String? profileId}) async {
@@ -115,6 +116,6 @@ class SessionStore {
     }
     try {
       await SecureStorageService.deleteSession();
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in session_store.dart: $e'); }
   }
 }

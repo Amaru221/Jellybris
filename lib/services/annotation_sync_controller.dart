@@ -18,6 +18,7 @@ import 'package:jellybris/services/annotation_sync_service.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/variables.dart';
 
 enum AnnotationSyncPhase { idle, syncing, synced, pluginUnavailable, error }
 
@@ -204,7 +205,7 @@ class AnnotationSyncController extends ChangeNotifier {
     if (subscription != null) {
       try {
         await subscription.cancel();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in annotation_sync_controller.dart: $e'); }
     }
     _runtime = null;
     _activeItemId = null;
@@ -215,7 +216,7 @@ class AnnotationSyncController extends ChangeNotifier {
     if (pending != null) {
       try {
         await pending;
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in annotation_sync_controller.dart: $e'); }
     }
     if (generation == _sessionGeneration) {
       _syncInFlight = false;

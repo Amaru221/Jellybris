@@ -21,6 +21,7 @@ import 'package:dio/dio.dart';
 import 'package:path/path.dart' as p;
 
 import 'package:jellybris/services/tls_policy.dart';
+import 'package:jellybris/variables.dart';
 
 const String jellybrisRepoOwner = 'Amaru221';
 const String jellybrisRepoName = 'Jellybris';
@@ -442,7 +443,7 @@ class UpdateService {
       if (await target.exists()) {
         try {
           await target.delete();
-        } catch (_) {}
+        } catch (e) { logger.w('Swallowed error in update_service.dart: $e'); }
       }
       throw UpdateException(
           'Could not download ${asset.name}: ${_dioMessage(e)}');
@@ -498,6 +499,6 @@ AppRelease? decodeRelease(String? raw) {
     if (decoded is Map) {
       return AppRelease.fromJson(Map<String, dynamic>.from(decoded));
     }
-  } catch (_) {}
+  } catch (e) { logger.w('Swallowed error in update_service.dart: $e'); }
   return null;
 }

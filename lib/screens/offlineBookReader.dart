@@ -73,6 +73,10 @@ class OfflineBookReader extends StatefulWidget {
   /// nested MyApp/MaterialApp).
   final VoidCallback? onOnline;
 
+  /// Allows opening the login screen even while the offline reader is shown
+  /// (e.g. to connect to another reachable server).
+  final VoidCallback? onOpenLogin;
+
   /// Injectable hooks for tests (default to Isar/Connectivity).
   final Future<(List<Entry>, List<Folder>)> Function()? contentLoader;
   final Future<bool> Function()? connectivityChecker;
@@ -82,6 +86,7 @@ class OfflineBookReader extends StatefulWidget {
     Key? key,
     required this.prefs,
     this.onOnline,
+    this.onOpenLogin,
     this.contentLoader,
     this.connectivityChecker,
     this.connectivityStream,
@@ -189,6 +194,21 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
           onPressed: _refresh,
         ),
         title: Text(loc?.offlineBookReader ?? "Offline Book Reader"),
+        actions: [
+          IconButton(
+            key: const Key('offlineOpenLoginButton'),
+            icon: const Icon(Icons.login_rounded),
+            tooltip: loc?.connect ?? 'Connect',
+            onPressed: () {
+              final callback = widget.onOpenLogin;
+              if (callback != null) {
+                callback();
+              } else {
+                unawaited(_openLoginScreen());
+              }
+            },
+          ),
+        ],
       ),
       body: LayoutBuilder(
         builder: (context, constraints) {

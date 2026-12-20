@@ -8,6 +8,7 @@ import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:jellybris/l10n/l10n.dart';
+import 'package:jellybris/variables.dart';
 
 Future<void> showLookupDialog(
   BuildContext context, {
@@ -68,7 +69,7 @@ class _LookupDialogState extends State<LookupDialog> {
       try {
         final prefs = await SharedPreferences.getInstance();
         _settings = LookupSettings.fromPreferences(prefs);
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in lookup_dialog.dart: $e'); }
     }
     if (_settings.externalServicesEnabled) {
       await _run();
@@ -88,7 +89,7 @@ class _LookupDialogState extends State<LookupDialog> {
     try {
       final prefs = await SharedPreferences.getInstance();
       await _settings.saveToPreferences(prefs);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in lookup_dialog.dart: $e'); }
   }
 
   Future<void> _updateSettings(LookupSettings next) async {
@@ -447,7 +448,7 @@ class _LookupDialogState extends State<LookupDialog> {
                   try {
                     await launchUrl(uri,
                         mode: LaunchMode.externalApplication);
-                  } catch (_) {}
+                  } catch (e) { logger.w('Swallowed error in lookup_dialog.dart: $e'); }
                 },
                 icon: Icon(Icons.open_in_browser, size: 18),
                 label: Text(context.l10n.openInBrowser),

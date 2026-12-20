@@ -20,6 +20,7 @@ import 'package:jellybris/services/reading_sync_repository.dart';
 import 'package:jellybris/services/reading_sync_service.dart';
 import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/variables.dart';
 
 enum ReadingSyncPhase { idle, syncing, synced, pluginUnavailable, error }
 
@@ -201,7 +202,7 @@ class ReadingSyncController extends ChangeNotifier {
     if (subscription != null) {
       try {
         await subscription.cancel();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in reading_sync_controller.dart: $e'); }
     }
     _runtime = null;
     _activeItemId = null;
@@ -212,7 +213,7 @@ class ReadingSyncController extends ChangeNotifier {
     if (pending != null) {
       try {
         await pending;
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in reading_sync_controller.dart: $e'); }
     }
     if (generation == _sessionGeneration) {
       _syncInFlight = false;

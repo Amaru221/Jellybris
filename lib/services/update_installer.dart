@@ -21,6 +21,7 @@ import 'package:jellybris/services/update_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:jellybris/variables.dart';
 
 enum UpdateInstallResult { started, needsPermission, openedReleasePage }
 
@@ -104,7 +105,7 @@ class UpdateInstaller {
     if (expected == null) {
       try {
         await archive.delete();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in update_installer.dart: $e'); }
       throw UpdateException(
           'The release does not publish a SHA-256 checksum for ${asset.name}. '
           'The update was cancelled.');
@@ -114,7 +115,7 @@ class UpdateInstaller {
     if (actual != expected) {
       try {
         await archive.delete();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in update_installer.dart: $e'); }
       throw const UpdateException(
           'The downloaded file failed the SHA-256 verification. The update was cancelled.');
     }

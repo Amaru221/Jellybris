@@ -406,7 +406,7 @@ class ProfileManager {
         if ((session['password'] ?? '').isNotEmpty) {
           SessionStore.setPassword(session['password']!);
         }
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
     } else {
       await _saveProfileSecureSession(active, preferences);
     }
@@ -451,7 +451,7 @@ class ProfileManager {
           final existing =
               await SecureStorageService.readProfileSession(profile.id);
           effectivePassword = existing['password'] ?? '';
-        } catch (_) {}
+        } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
       }
       await SessionStore.saveProfileSession(
         profileId: profile.id,
@@ -506,7 +506,7 @@ class ProfileManager {
     if (existing != null) {
       try {
         await existing.close();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
     }
     final isar = await Isar.open(profileSchemas, directory: dir.path);
     try {
@@ -586,7 +586,7 @@ class ProfileManager {
             if (decoded is Map) {
               pending = Map<String, dynamic>.from(decoded);
             }
-          } catch (_) {}
+          } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
         }
         pending[entryId] = <String, String>{
           'folderPath': folderPath,
@@ -807,7 +807,7 @@ class ProfileManager {
           await preferences.setString('username', target.username);
         }
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
     if (target.accessToken.isNotEmpty) {
       SessionStore.setAccessToken(target.accessToken);
     } else {
@@ -853,7 +853,7 @@ class ProfileManager {
     await _saveRegistry(preferences);
     try {
       await SecureStorageService.deleteProfileSession(profile.id);
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
     for (final item in downloadedPaths) {
       try {
         await SharedDownloadCache.instance.release(
@@ -869,7 +869,7 @@ class ProfileManager {
     if (dir.existsSync()) {
       try {
         await dir.delete(recursive: true);
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
     }
   }
 
@@ -895,7 +895,7 @@ class ProfileManager {
           }
         }
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
 
     // Copy the inactive profile DB to a temporary named instance so we can
     // read its entries without disturbing the active Isar singleton.
@@ -927,12 +927,12 @@ class ProfileManager {
     } finally {
       try {
         await isar?.close();
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
       try {
         if (tmpDir != null && await tmpDir.exists()) {
           await tmpDir.delete(recursive: true);
         }
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in profile_manager.dart: $e'); }
     }
     return paths;
   }

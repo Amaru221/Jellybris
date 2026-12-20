@@ -28,6 +28,7 @@ import 'package:jellybris/providers/updateProvider.dart';
 import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/secure_storage_service.dart';
+import 'package:jellybris/services/server_reachability.dart';
 import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/services/update_installer.dart';
@@ -167,7 +168,7 @@ Future<void> main() async {
       try {
         await SecureStorageService.write('password', legacyPassword);
         stored = true;
-      } catch (_) {}
+      } catch (e) { logger.w('Swallowed error in main.dart: $e'); }
       if (activeProfile != null) {
         try {
           await SessionStore.saveProfileSession(
@@ -184,7 +185,7 @@ Future<void> main() async {
             version: prefs.getString('version') ?? '',
           );
           stored = true;
-        } catch (_) {}
+        } catch (e) { logger.w('Swallowed error in main.dart: $e'); }
       }
       if (stored) {
         await isar.writeTxn(() async {
@@ -357,12 +358,26 @@ class _StartupGateState extends State<_StartupGate> {
     List<ConnectivityResult> result;
     try {
       result = await Connectivity().checkConnectivity();
-    } catch (_) {
+    } catch (e) {
+      logger.w('Connectivity check failed; assuming online: $e');
       result = const [ConnectivityResult.other];
+    }
+    var online = !result.contains(ConnectivityResult.none);
+    if (!online) {
+      // A LAN-only/self-hosted server may be reachable even when the OS
+      // connectivity plugin reports no internet connection.
+      final server =
+          (widget.prefs.getString('server') ?? widget.url ?? '').trim();
+      if (server.isNotEmpty) {
+        online = await ServerReachability.isReachable(server);
+        if (online) {
+          logger.i('Configured server reachable despite connectivity=none');
+        }
+      }
     }
     if (!mounted) return;
     setState(() {
-      _online = !result.contains(ConnectivityResult.none);
+      _online = online;
     });
   }
 
@@ -376,6 +391,9 @@ class _StartupGateState extends State<_StartupGate> {
         prefs: widget.prefs,
         onOnline: () {
           _check();
+        },
+        onOpenLogin: () {
+          if (mounted) setState(() => _online = true);
         },
       );
     }

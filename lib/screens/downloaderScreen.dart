@@ -15,6 +15,7 @@ import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/variables.dart';
 import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,6 +32,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
   final DownloadManager _manager = DownloadManager.instance;
   String? _taskId;
   String? _profileId;
+  String? _startError;
   bool _disposed = false;
 
   @override
@@ -38,7 +40,18 @@ class _DownloadScreenState extends State<DownloadScreen> {
     super.initState();
     entry = widget.entry;
     _manager.addListener(_onManagerChanged);
-    unawaited(_start());
+    unawaited(_safeStart());
+  }
+
+  Future<void> _safeStart() async {
+    try {
+      await _start();
+    } catch (e, s) {
+      logger.e('Could not start download: $e', error: e, stackTrace: s);
+      if (mounted && !_disposed) {
+        setState(() => _startError = e.toString());
+      }
+    }
   }
 
   @override
@@ -98,6 +111,9 @@ class _DownloadScreenState extends State<DownloadScreen> {
   }
 
   Future<void> _start() async {
+    if (mounted) {
+      setState(() => _startError = null);
+    }
     _profileId = await SharedDownloadCache.instance.currentProfileId();
     if (entry.downloaded && await _existingDownloadIsValid()) {
       await SharedDownloadCache.instance
@@ -212,7 +228,31 @@ class _DownloadScreenState extends State<DownloadScreen> {
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
                     SizedBox(height: 20),
-                    if (state == DownloadTaskState.queued) ...[
+                    if (_startError != null) ...[
+                      Icon(Icons.error_outline,
+                          size: 56, color: theme.colorScheme.error),
+                      SizedBox(height: 12),
+                      Text(
+                        loc?.downloadFailed ??
+                            'The download was unable to complete. Please try again later.',
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(color: theme.colorScheme.error),
+                      ),
+                      SizedBox(height: 10),
+                      SelectableText(
+                        _startError!,
+                        textAlign: TextAlign.center,
+                        style: theme.textTheme.bodyMedium,
+                      ),
+                      SizedBox(height: 16),
+                      FilledButton.icon(
+                        key: Key('downloadStartRetryButton'),
+                        onPressed: () => unawaited(_safeStart()),
+                        icon: Icon(Icons.refresh),
+                        label: Text(context.l10n.actionRetry),
+                      ),
+                    ] else if (state == DownloadTaskState.queued) ...[
                       LinearProgressIndicator(minHeight: 8),
                       SizedBox(height: 12),
                       Text(

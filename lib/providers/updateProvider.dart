@@ -256,7 +256,7 @@ class UpdateChangeNotifier extends ChangeNotifier {
         return _CachedRelease(
             AppRelease.fromJson(Map<String, dynamic>.from(decoded)));
       }
-    } catch (_) {}
+    } catch (e) { logger.w('Swallowed error in updateProvider.dart: $e'); }
     return null;
   }
 
