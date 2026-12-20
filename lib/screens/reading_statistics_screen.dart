@@ -11,7 +11,6 @@ import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/item_id.dart';
-import 'package:jellybris/widgets/achievement_showcase.dart';
 import 'package:jellybris/widgets/reading_sync_status_banner.dart';
 import 'package:jellybris/l10n/l10n.dart';
 
@@ -145,9 +144,6 @@ class _ReadingStatisticsScreenState extends State<ReadingStatisticsScreen> {
                   );
                 },
               ),
-              const SizedBox(height: 12),
-              const AchievementsShowcase(),
-              const SizedBox(height: 12),
             ],
           ),
         ),

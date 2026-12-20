@@ -531,6 +531,18 @@ void main() {
     ));
     await settle(tester);
     expect(find.text('Logros'), findsOneWidget);
+    // Only the simplified status filters remain (no category filters).
+    expect(find.text('Todos'), findsOneWidget);
+    expect(find.text('Desbloqueados'), findsOneWidget);
+    expect(find.text('Bloqueados'), findsOneWidget);
+    expect(find.text('En progreso'), findsOneWidget);
+    expect(find.text('Rachas y constancia'), findsNothing);
+    expect(find.text('CATEGORÍAS'), findsNothing);
+    // The lazy grid does not build far-away cards until scrolled to.
+    expect(find.byKey(const Key('achievementCard-tts-uso')), findsNothing);
+
+    await tester.tap(find.text('En progreso'));
+    await settle(tester);
     expect(find.byKey(const Key('achievementCard-notas-creadas')),
         findsOneWidget);
     expect(find.text('3 de 5'), findsOneWidget);
@@ -543,10 +555,21 @@ void main() {
       find.descendant(of: slots, matching: find.byIcon(Icons.lock_rounded)),
       findsOneWidget,
     );
+
+    // Scrolling with "Todos" builds far cards lazily.
+    await tester.tap(find.text('Todos'));
+    await settle(tester);
+    await tester.fling(
+      find.byType(CustomScrollView),
+      const Offset(0, -6000),
+      3000,
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+    await settle(tester);
+    expect(find.byKey(const Key('achievementCard-tts-uso')), findsOneWidget);
   });
 
-  testWidgets('showcase appears inside statistics and celebration popup shows',
-      (tester) async {
+  testWidgets('celebrations show over the achievements section', (tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -572,17 +595,14 @@ void main() {
         await service.markEventNotified(event);
       }
     });
-    final statsController =
-        ReadingSyncController(runtimeFactory: () async => null);
-    addTearDown(statsController.dispose);
 
     await tester.pumpWidget(MaterialApp(
       home: AchievementCelebrationHost(
         controller: controller,
-        child: ReadingStatisticsScreen(
-          controller: statsController,
-          statisticsLoader: () async => const ReadingStatisticsDto(),
-          bookTitlesLoader: () async => const {},
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: AchievementsShowcase(controller: controller),
+          ),
         ),
       ),
     ));
@@ -598,7 +618,7 @@ void main() {
     await tester.pump();
   });
 
-  testWidgets('showcase works without plugin statistics even on error',
+  testWidgets('reading statistics no longer embeds the achievements showcase',
       (tester) async {
     tester.view.physicalSize = const Size(1280, 900);
     tester.view.devicePixelRatio = 1.0;
@@ -618,7 +638,7 @@ void main() {
       ),
     ));
     await settle(tester);
-    expect(find.byKey(const Key('achievementsShowcase')), findsOneWidget);
+    expect(find.byKey(const Key('achievementsShowcase')), findsNothing);
     expect(find.byKey(const Key('readingStatsErrorCard')), findsOneWidget);
   });
 

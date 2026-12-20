@@ -30,6 +30,7 @@ import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/page_transition.dart';
 import 'package:jellybris/variables.dart';
+import 'package:jellybris/widgets/achievement_showcase.dart';
 import 'package:jellybris/widgets/updateDialog.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -245,8 +246,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         label: _st(context, 'Lectura', 'Reading'),
         description: _st(
           context,
-          'Sincronización de lectura, ajustes del lector, modo estudio y ayudas al leer.',
-          'Reading sync, reader settings, study mode and reading aids.',
+          'Sincronización de lectura, logros, ajustes del lector, modo estudio y ayudas al leer.',
+          'Reading sync, achievements, reader settings, study mode and reading aids.',
         ),
       ),
       (
@@ -466,6 +467,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _studyModeCard(theme),
           SizedBox(height: 12),
           _readingAidsCard(theme),
+          SizedBox(height: 12),
+          const AchievementsShowcase(),
         ];
       case 'annotations':
         return [
