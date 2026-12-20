@@ -16,6 +16,7 @@ import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/services/download_preparer.dart';
+import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -51,7 +52,7 @@ extension DownloadTaskStateX on DownloadTaskState {
 class DownloadTask {
   final String id;
   final String entryId;
-  final String profileId;
+  String profileId;
   final String title;
   String url;
   Map<String, String> headers;
@@ -202,6 +203,18 @@ class DownloadTask {
   }
 }
 
+typedef ProfileDatabaseRunner = Future<void> Function(
+  String profileId,
+  Future<void> Function(Isar isar) action,
+);
+
+Future<void> _defaultProfileDatabaseRunner(
+  String profileId,
+  Future<void> Function(Isar isar) action,
+) {
+  return ProfileManager.instance.runInProfileDatabase(profileId, action);
+}
+
 class DownloadManager extends ChangeNotifier {
   DownloadManager({
     Dio? dio,
@@ -212,12 +225,23 @@ class DownloadManager extends ChangeNotifier {
     this.maxRetries = 3,
     this.retryBaseDelay = const Duration(seconds: 2),
     Future<Directory> Function()? appDataResolver,
+    ProfileDatabaseRunner? profileDatabaseRunner,
+    Future<void> Function({
+      required String profileId,
+      required String entryId,
+      required String folderPath,
+      required String filePath,
+    })? queueProfileCompletion,
   })  : _dio = dio ?? Dio(),
         _libraryDirResolver =
             libraryDirResolver ?? SharedDownloadCache.instance.serverDirectory,
         _useSharedCache = libraryDirResolver == null,
         _sleep = sleep ?? Future<void>.delayed,
         _appDataResolver = appDataResolver ?? getAppDataDirectory,
+        _profileDatabaseRunner =
+            profileDatabaseRunner ?? _defaultProfileDatabaseRunner,
+        _queueProfileCompletion = queueProfileCompletion ??
+            ProfileManager.instance.queueDownloadCompletion,
         _explicitQueueFileResolver = queueFileResolver;
 
   static final DownloadManager instance = DownloadManager();
@@ -228,6 +252,13 @@ class DownloadManager extends ChangeNotifier {
   final Future<Directory> Function() _appDataResolver;
   final Future<String> Function()? _explicitQueueFileResolver;
   final Future<void> Function(Duration) _sleep;
+  final ProfileDatabaseRunner _profileDatabaseRunner;
+  final Future<void> Function({
+    required String profileId,
+    required String entryId,
+    required String folderPath,
+    required String filePath,
+  }) _queueProfileCompletion;
 
   int maxConcurrency;
   int maxRetries;
@@ -245,6 +276,10 @@ class DownloadManager extends ChangeNotifier {
 
   List<DownloadTask> get tasks => _tasks.values.toList(growable: false);
 
+  List<DownloadTask> tasksForProfile(String profileId) => _tasks.values
+      .where((t) => t.profileId == profileId)
+      .toList(growable: false);
+
   List<DownloadTask> get activeTasks {
     final list =
         _tasks.values.where((t) => t.state.isActive).toList(growable: false);
@@ -255,11 +290,25 @@ class DownloadManager extends ChangeNotifier {
     return list;
   }
 
-  DownloadTask? taskForEntry(String entryId) {
+  DownloadTask? taskForEntry(String entryId, {String? profileId}) {
+    final wantedProfile = profileId?.trim();
     for (final task in _tasks.values) {
-      if (task.entryId == entryId) return task;
+      if (task.entryId != entryId) continue;
+      if (wantedProfile != null &&
+          wantedProfile.isNotEmpty &&
+          task.profileId != wantedProfile) {
+        continue;
+      }
+      return task;
     }
     return null;
+  }
+
+  String _taskIdFor(String profileId, String entryId) {
+    final safeProfile = profileId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+    final safeEntry = entryId.replaceAll(RegExp(r'[^a-zA-Z0-9_-]'), '');
+    final profilePart = safeProfile.isEmpty ? 'default' : safeProfile;
+    return '${profilePart}_${safeEntry.isNotEmpty ? safeEntry : entryId}';
   }
 
   Future<File> _queueFile() async {
@@ -291,6 +340,10 @@ class DownloadManager extends ChangeNotifier {
               final task =
                   DownloadTask.fromJson(Map<String, dynamic>.from(item));
               if (task.id.isEmpty || task.state.isTerminal) continue;
+              if (task.profileId.trim().isEmpty) {
+                task.profileId =
+                    await SharedDownloadCache.instance.currentProfileId();
+              }
               // Validate that a partial file still exists if bytes were
               // counted; otherwise restart from zero.
               if (task.receivedBytes > 0) {
@@ -354,9 +407,16 @@ class DownloadManager extends ChangeNotifier {
     String? libraryDir,
     String? remoteName,
     int priority = 0,
+    String? profileId,
   }) async {
     await init();
-    final existing = taskForEntry(entryId);
+    final resolvedProfile = (profileId ?? '').trim().isNotEmpty
+        ? profileId!.trim()
+        : await SharedDownloadCache.instance.currentProfileId();
+    final effectiveProfileId =
+        resolvedProfile.isEmpty ? 'default' : resolvedProfile;
+    final existing =
+        taskForEntry(entryId, profileId: effectiveProfileId);
     if (existing != null &&
         existing.state != DownloadTaskState.cancelled &&
         existing.state != DownloadTaskState.failed) {
@@ -383,22 +443,20 @@ class DownloadManager extends ChangeNotifier {
     }
     final folderName = downloadFolderName(entryId, title);
     var targetDir = p.join(prefsDir, folderName);
-    // Avoid two queued tasks sharing the same target folder.
+    // Avoid two queued/active tasks sharing the same physical target folder
+    // (including the same item being downloaded by two profiles at once).
     var suffix = 2;
     while (_tasks.values.any((t) =>
-        t.state.isActive && t.targetDir == targetDir && t.entryId != entryId)) {
+        t.state.isActive && t.targetDir == targetDir)) {
       targetDir = p.join(prefsDir, '${folderName}_$suffix');
       suffix++;
     }
     final tempPath = p.join(
         prefsDir, '.$safeId.${DateTime.now().microsecondsSinceEpoch}.part');
-    final profileId = (_useSharedCache && libraryDir == null)
-        ? await SharedDownloadCache.instance.currentProfileId()
-        : '';
     final task = DownloadTask(
-      id: safeId.isNotEmpty ? safeId : entryId,
+      id: _taskIdFor(effectiveProfileId, entryId),
       entryId: entryId,
-      profileId: profileId,
+      profileId: effectiveProfileId,
       title: title,
       url: url ?? '',
       headers: headers,
@@ -885,42 +943,77 @@ class DownloadManager extends ChangeNotifier {
   }
 
   Future<void> _prepare(DownloadTask task, File tempFile) async {
-    Entry? entry;
+    final profileId = task.profileId.trim().isNotEmpty
+        ? task.profileId.trim()
+        : await SharedDownloadCache.instance.currentProfileId();
+    PreparedDownload? prepared;
+    var handled = false;
     try {
-      final isar = Isar.getInstance();
-      if (isar != null) {
-        entry = await isar.entrys.where().idEqualTo(task.entryId).findFirst();
-      }
+      await _profileDatabaseRunner(profileId, (isar) async {
+        handled = true;
+        Entry? entry;
+        try {
+          entry = await isar.entrys
+              .where()
+              .idEqualTo(task.entryId)
+              .findFirst();
+        } catch (e) {
+          logger.w('Could not load entry before preparing download: $e');
+        }
+        prepared = await prepareDownloadedFile(
+          downloadedFile: tempFile,
+          fileName: task.fileName,
+          extension: task.extension,
+          targetDir: task.targetDir,
+          entry: entry,
+          isar: isar,
+        );
+        if (entry != null) {
+          try {
+            // Re-read after metadata parsing so tags/fields are preserved.
+            final current = await isar.entrys
+                    .where()
+                    .idEqualTo(task.entryId)
+                    .findFirst() ??
+                entry;
+            current.downloaded = true;
+            current.progress = 0.0;
+            current.pageNum = 0;
+            current.folderPath = prepared!.folderPath;
+            current.filePath = prepared!.filePath;
+            await isar.writeTxn(() async {
+              await isar.entrys.put(current);
+            });
+          } catch (e) {
+            logger.w('Could not persist downloaded entry: $e');
+          }
+        }
+      });
     } catch (e) {
-      logger.w('Could not load entry before preparing download: $e');
+      logger.w('Could not update profile $profileId for download: $e');
     }
-    final prepared = await prepareDownloadedFile(
-      downloadedFile: tempFile,
-      fileName: task.fileName,
-      extension: task.extension,
-      targetDir: task.targetDir,
-      entry: entry,
-    );
-    if (_useSharedCache) {
-      await SharedDownloadCache.instance.addReference(
-        prepared.folderPath,
-        profileId: task.profileId.isNotEmpty ? task.profileId : null,
+    if (!handled) {
+      prepared = await prepareDownloadedFile(
+        downloadedFile: tempFile,
+        fileName: task.fileName,
+        extension: task.extension,
+        targetDir: task.targetDir,
       );
     }
-    if (entry != null) {
-      try {
-        entry.downloaded = true;
-        entry.progress = 0.0;
-        entry.pageNum = 0;
-        entry.folderPath = prepared.folderPath;
-        entry.filePath = prepared.filePath;
-        final isar = Isar.getInstance();
-        await isar?.writeTxn(() async {
-          await isar.entrys.put(entry!);
-        });
-      } catch (e) {
-        logger.w('Could not persist downloaded entry: $e');
-      }
+    final preparedDownload = prepared!;
+    if (!handled) {
+      await _queueProfileCompletion(
+        profileId: profileId,
+        entryId: task.entryId,
+        folderPath: preparedDownload.folderPath,
+        filePath: preparedDownload.filePath,
+      );
+    }
+    if (_useSharedCache) {
+      await SharedDownloadCache.instance.addReference(
+        preparedDownload.folderPath,
+        profileId: profileId,
+      );
     }
   }
 

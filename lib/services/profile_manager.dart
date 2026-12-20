@@ -175,10 +175,13 @@ class ProfileManager {
   List<ProfileRecord> _profiles = [];
   String? _activeProfileId;
   bool _initialized = false;
+  String? _baseDataDir;
 
   List<ProfileRecord> get profiles => List.unmodifiable(_profiles);
 
   String? get activeProfileId => _activeProfileId;
+
+  String? get baseDataDir => _baseDataDir;
 
   ProfileRecord? get activeProfile {
     final id = _activeProfileId;
@@ -194,6 +197,7 @@ class ProfileManager {
     _profiles = [];
     _activeProfileId = null;
     _initialized = false;
+    _baseDataDir = null;
   }
 
   Future<void> _loadRegistry(SharedPreferences prefs) async {
@@ -320,6 +324,7 @@ class ProfileManager {
     SharedPreferences? prefs,
   }) async {
     final preferences = prefs ?? await SharedPreferences.getInstance();
+    _baseDataDir = baseDataDir;
     await _loadRegistry(preferences);
     final now = DateTime.now().toUtc();
 
@@ -490,6 +495,7 @@ class ProfileManager {
 
   /// Opens the active profile database (used by main at startup and switches).
   Future<Isar> openActiveDatabase(String baseDataDir) async {
+    _baseDataDir = baseDataDir;
     final id = _activeProfileId ?? defaultProfileId;
     if (_activeProfileId == null) {
       _activeProfileId = id;
@@ -504,6 +510,7 @@ class ProfileManager {
     }
     final isar = await Isar.open(profileSchemas, directory: dir.path);
     try {
+      await _applyPendingDownloadCompletions(isar, id);
       await SharedDownloadCache.instance.migrateProfileDownloads(
         isar,
         profileId: id,
@@ -512,6 +519,139 @@ class ProfileManager {
       logger.w('Could not migrate profile downloads to shared cache: $e');
     }
     return isar;
+  }
+
+  /// Runs [action] against the Isar database that belongs to [profileId].
+  ///
+  /// Isar only allows one open instance per name, so a background download can
+  /// only write directly when its owner profile is the active one. For any
+  /// other profile the completion is journaled by [queueDownloadCompletion]
+  /// and applied when that profile is opened (E10-T4).
+  Future<void> runInProfileDatabase(
+    String profileId,
+    Future<void> Function(Isar isar) action,
+  ) async {
+    final activeIsar = Isar.getInstance();
+    if (_activeProfileId == profileId && activeIsar != null) {
+      await action(activeIsar);
+      return;
+    }
+    if (_baseDataDir == null &&
+        activeIsar != null &&
+        (_activeProfileId == profileId || _activeProfileId == null)) {
+      await action(activeIsar);
+    }
+  }
+
+  File _pendingDownloadsFile(String baseDataDir, String profileId) => File(
+        p.join(
+          profileDatabaseDirectory(baseDataDir, profileId),
+          'pending_downloads.json',
+        ),
+      );
+
+  Future<void> _pendingWriteChain = Future<void>.value();
+
+  /// Journals a completed download for [profileId] so it is applied to that
+  /// profile's Isar database even if another profile is active right now.
+  Future<void> queueDownloadCompletion({
+    required String profileId,
+    required String entryId,
+    required String folderPath,
+    required String filePath,
+  }) async {
+    final pid = profileId.trim();
+    if (pid.isEmpty || entryId.isEmpty) return;
+    final activeIsar = Isar.getInstance();
+    if (_activeProfileId == pid && activeIsar != null) {
+      await _applyDownloadCompletion(
+        activeIsar,
+        entryId: entryId,
+        folderPath: folderPath,
+        filePath: filePath,
+      );
+      return;
+    }
+    final base = _baseDataDir;
+    if (base == null) return;
+    if (_profiles.isNotEmpty && !_profiles.any((p) => p.id == pid)) return;
+    _pendingWriteChain = _pendingWriteChain.then((_) async {
+      try {
+        final file = _pendingDownloadsFile(base, pid);
+        await file.parent.create(recursive: true);
+        Map<String, dynamic> pending = <String, dynamic>{};
+        if (await file.exists()) {
+          try {
+            final decoded = jsonDecode(await file.readAsString());
+            if (decoded is Map) {
+              pending = Map<String, dynamic>.from(decoded);
+            }
+          } catch (_) {}
+        }
+        pending[entryId] = <String, String>{
+          'folderPath': folderPath,
+          'filePath': filePath,
+        };
+        await file.writeAsString(jsonEncode(pending), flush: true);
+      } catch (e) {
+        logger.w('Could not journal download completion for $pid: $e');
+      }
+    });
+    await _pendingWriteChain;
+  }
+
+  Future<void> _applyDownloadCompletion(
+    Isar isar, {
+    required String entryId,
+    required String folderPath,
+    required String filePath,
+  }) async {
+    try {
+      final entry =
+          await isar.entrys.where().idEqualTo(entryId).findFirst();
+      if (entry == null) return;
+      entry.downloaded = true;
+      entry.progress = 0.0;
+      entry.pageNum = 0;
+      entry.folderPath = folderPath;
+      entry.filePath = filePath;
+      await isar.writeTxn(() async {
+        await isar.entrys.put(entry);
+      });
+    } catch (e) {
+      logger.w('Could not apply download completion for $entryId: $e');
+    }
+  }
+
+  Future<void> _applyPendingDownloadCompletions(
+    Isar isar,
+    String profileId,
+  ) async {
+    final base = _baseDataDir;
+    if (base == null) return;
+    final file = _pendingDownloadsFile(base, profileId);
+    try {
+      if (!await file.exists()) return;
+      final decoded = jsonDecode(await file.readAsString());
+      if (decoded is! Map) {
+        await file.delete();
+        return;
+      }
+      for (final item in decoded.entries) {
+        final entryId = item.key.toString();
+        final value = item.value;
+        if (value is! Map) continue;
+        await _applyDownloadCompletion(
+          isar,
+          entryId: entryId,
+          folderPath: (value['folderPath'] ?? '').toString(),
+          filePath: (value['filePath'] ?? '').toString(),
+        );
+      }
+      await file.delete();
+    } catch (e) {
+      logger.w('Could not apply pending download completions for $profileId: $e');
+    }
   }
 
   /// Called after a successful Jellyfin login. Creates or activates the

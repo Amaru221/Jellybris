@@ -10,7 +10,7 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
-Future<void> parseEpub(Entry entry) async {
+Future<void> parseEpub(Entry entry, {Isar? isarOverride}) async {
   List<int> bytes = File(entry.filePath).readAsBytesSync();
   // Extract the contents
   Archive archive = ZipDecoder().decodeBytes(bytes);
@@ -31,19 +31,21 @@ Future<void> parseEpub(Entry entry) async {
   }
 
   logger.d("tags: $tags");
-  final isar = Isar.getInstance();
-  Entry? entry2 = await isar?.entrys.where().idEqualTo(entry.id).findFirst();
-  logger.d("entry2 tags: ${entry2!.tags}");
-  Set<String> allTags = {...tags, ...entry2.tags};
+  final isar = isarOverride ?? Isar.getInstance();
+  final Entry? found = await isar?.entrys.where().idEqualTo(entry.id).findFirst();
+  final Entry targetEntry = found ?? entry;
+  logger.d("entry2 tags: ${targetEntry.tags}");
+  Set<String> allTags = {...tags, ...targetEntry.tags};
   logger.d("all tags: $allTags");
   List<String> allTagsList = allTags.toList();
   logger.d("all tags list: $allTagsList");
-  entry2.tags = allTagsList;
+  targetEntry.tags = allTagsList;
 
+  if (isar == null) return;
   SharedPreferences prefs = await SharedPreferences.getInstance();
   bool useSentry = prefs.getBool('useSentry') ?? false;
-  await isar!.writeTxn(() async {
-    await isar.entrys.put(entry2);
+  await isar.writeTxn(() async {
+    await isar.entrys.put(targetEntry);
   }).catchError((error, stackTrace) {
     if (useSentry) Sentry.captureException(error, stackTrace: stackTrace);
     logger.e(error);

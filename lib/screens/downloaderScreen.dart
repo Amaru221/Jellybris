@@ -29,6 +29,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
   late Entry entry;
   final DownloadManager _manager = DownloadManager.instance;
   String? _taskId;
+  String? _profileId;
   bool _disposed = false;
 
   @override
@@ -52,7 +53,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
         if (task.id == _taskId) return task;
       }
     }
-    return _manager.taskForEntry(entry.id);
+    return _manager.taskForEntry(entry.id, profileId: _profileId);
   }
 
   void _onManagerChanged() {
@@ -72,8 +73,10 @@ class _DownloadScreenState extends State<DownloadScreen> {
   }
 
   Future<void> _start() async {
+    _profileId = await SharedDownloadCache.instance.currentProfileId();
     if (entry.downloaded && await _existingDownloadIsValid()) {
-      await SharedDownloadCache.instance.addReference(entry.folderPath);
+      await SharedDownloadCache.instance
+          .addReference(entry.folderPath, profileId: _profileId);
       return;
     }
     // The same book may already be cached by another profile on this device.
@@ -90,7 +93,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
       await isar?.writeTxn(() async {
         await isar.entrys.put(entry);
       });
-      await SharedDownloadCache.instance.addReference(cached.folderPath);
+      await SharedDownloadCache.instance
+          .addReference(cached.folderPath, profileId: _profileId);
       if (mounted) setState(() {});
       return;
     }
@@ -98,7 +102,8 @@ class _DownloadScreenState extends State<DownloadScreen> {
     final prefs = await SharedPreferences.getInstance();
     final server = prefs.getString('server') ?? entry.url;
     final token = SessionStore.tokenFromPreferences(prefs);
-    final existing = _manager.taskForEntry(entry.id);
+    final existing =
+        _manager.taskForEntry(entry.id, profileId: _profileId);
     if (existing != null &&
         existing.state != DownloadTaskState.completed &&
         existing.state != DownloadTaskState.cancelled) {
@@ -116,6 +121,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
       title: entry.title,
       url: '$server/Items/${entry.id}/Download',
       remoteName: remoteName,
+      profileId: _profileId,
       headers: downloadAuthHeaders(
         token: token,
         client: prefs.getString('client') ?? 'Jellybris',

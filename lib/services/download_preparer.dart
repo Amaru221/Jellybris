@@ -6,6 +6,7 @@
 
 import 'dart:io';
 
+import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/ComicInfoXML.dart';
 import 'package:jellybris/providers/parseEpub.dart';
@@ -126,6 +127,7 @@ Future<PreparedDownload> prepareDownloadedFile({
   required String extension,
   required String targetDir,
   Entry? entry,
+  Isar? isar,
 }) async {
   final target = Directory(targetDir);
   if (await target.exists()) await target.delete(recursive: true);
@@ -149,7 +151,7 @@ Future<PreparedDownload> prepareDownloadedFile({
     entry?.filePath = archivePath;
     if (entry != null) {
       try {
-        await parseXML(entry);
+        await parseXML(entry, isarOverride: isar);
       } catch (e) {
         logger.w('ComicInfo.xml not processed: $e');
       }
@@ -173,7 +175,7 @@ Future<PreparedDownload> prepareDownloadedFile({
     entry?.filePath = finalFile.path;
     if (entry != null && ext == 'epub') {
       try {
-        await parseEpub(entry);
+        await parseEpub(entry, isarOverride: isar);
       } catch (e) {
         logger.w('EPUB metadata could not be read: $e');
       }

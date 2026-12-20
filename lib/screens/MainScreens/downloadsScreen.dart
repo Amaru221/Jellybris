@@ -10,6 +10,7 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/deleteComic.dart';
 import 'package:jellybris/screens/infoScreen.dart';
 import 'package:jellybris/services/download_manager.dart';
+import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
@@ -255,7 +256,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
 
   Widget _buildQueueSection(BuildContext context) {
     final manager = DownloadManager.instance;
-    final tasks = manager.tasks
+    final activeProfileId = ProfileManager.instance.activeProfileId;
+    final visibleTasks = activeProfileId == null
+        ? manager.tasks
+        : manager.tasksForProfile(activeProfileId);
+    final activeTasks = activeProfileId == null
+        ? manager.activeTasks
+        : manager
+            .activeTasks
+            .where((t) => t.profileId == activeProfileId)
+            .toList(growable: false);
+    final tasks = visibleTasks
         .where((t) =>
             t.state != DownloadTaskState.completed &&
             t.state != DownloadTaskState.cancelled)
@@ -278,7 +289,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Download queue (${manager.activeTasks.length} active)',
+                      'Download queue (${activeTasks.length} active)',
                       style: theme.textTheme.titleSmall
                           ?.copyWith(fontWeight: FontWeight.w700),
                     ),
@@ -287,7 +298,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     key: const Key('downloadQueuePauseAll'),
                     tooltip: 'Pause all',
                     icon: const Icon(Icons.pause_circle_outline),
-                    onPressed: manager.activeTasks.isEmpty
+                    onPressed: activeTasks.isEmpty
                         ? null
                         : () => manager.pauseAll(),
                   ),
