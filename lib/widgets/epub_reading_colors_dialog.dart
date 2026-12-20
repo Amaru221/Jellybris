@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/utils/epub_reader_colors.dart';
 import 'package:jellybris/l10n/l10n.dart';
 

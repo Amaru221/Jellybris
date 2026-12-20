@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
 import 'package:jellybris/utils/epub_page_layout.dart';

@@ -8,7 +8,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
@@ -16,12 +16,9 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
-import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
-import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
-import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/tts_service.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -31,7 +28,6 @@ import 'package:jellybris/utils/tts_text_highlight.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
-import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/lookup_dialog.dart';
 import 'package:jellybris/widgets/page_turn_transition.dart';
@@ -739,7 +735,7 @@ class _PdfReaderState extends State<PdfReader> {
     final matches = _searcher.matches;
     final busy = _searcher.isSearching;
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.6),
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
         child: Row(
@@ -1524,7 +1520,7 @@ class _PdfReaderState extends State<PdfReader> {
     final overlays = <Widget>[];
     final localPageRect = Rect.fromLTWH(0, 0, pageRect.width, pageRect.height);
     if (_ttsHighlightPage == page.pageNumber && _ttsHighlightRects.isNotEmpty) {
-      final highlightColor = Colors.amber.withOpacity(0.38);
+      final highlightColor = Colors.amber.withValues(alpha: 0.38);
       for (var offset = 0;
           offset + 3 < _ttsHighlightRects.length;
           offset += 4) {
@@ -1605,7 +1601,7 @@ class _PdfReaderState extends State<PdfReader> {
               cursor: SystemMouseCursors.click,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.38),
+                  color: color.withValues(alpha: 0.38),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -1867,9 +1863,9 @@ class _PdfReaderState extends State<PdfReader> {
                                           pagePaintCallbacks:
                                               _pagePaintCallbacks,
                                           matchTextColor:
-                                              Colors.yellow.withOpacity(0.35),
+                                              Colors.yellow.withValues(alpha: 0.35),
                                           activeMatchTextColor:
-                                              Colors.orange.withOpacity(0.5),
+                                              Colors.orange.withValues(alpha: 0.5),
                                           pageOverlaysBuilder:
                                               _buildPageOverlays,
                                           customizeContextMenuItems:
@@ -1934,7 +1930,7 @@ class _PdfReaderState extends State<PdfReader> {
     return Material(
       elevation: 4,
       borderRadius: BorderRadius.circular(14),
-      color: theme.colorScheme.surface.withOpacity(0.92),
+      color: theme.colorScheme.surface.withValues(alpha: 0.92),
       child: ValueListenableBuilder<Matrix4>(
         valueListenable: _controller,
         builder: (context, matrix, _) {

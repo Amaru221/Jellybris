@@ -9,7 +9,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:jellybris/utils/page_transition.dart';
 
@@ -357,7 +357,7 @@ class PageTurnTransition extends StatelessWidget {
                   begin: shadowAtEnd,
                   end: shadowAtStart,
                   colors: [
-                    Colors.black.withOpacity(0.28 * (1 - t) + 0.04),
+                    Colors.black.withValues(alpha: 0.28 * (1 - t) + 0.04),
                     Colors.transparent,
                   ],
                   stops: const [0.0, 0.32],
@@ -579,11 +579,11 @@ class _PageCurlPainter extends CustomPainter {
         begin: rotateAroundLeft ? Alignment.centerLeft : Alignment.centerRight,
         end: rotateAroundLeft ? Alignment.centerRight : Alignment.centerLeft,
         colors: [
-          Colors.black.withOpacity(0.24 * (1 - t * 0.35) + 0.04),
+          Colors.black.withValues(alpha: 0.24 * (1 - t * 0.35) + 0.04),
           Colors.transparent,
           Colors.transparent,
-          Colors.white.withOpacity(0.09 * t),
-          Colors.black.withOpacity(0.06),
+          Colors.white.withValues(alpha: 0.09 * t),
+          Colors.black.withValues(alpha: 0.06),
         ],
         stops: const [0.0, 0.15, 0.78, 0.92, 1.0],
       );

@@ -4,7 +4,7 @@
 import 'dart:async';
 
 import 'package:audioplayers/audioplayers.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
@@ -14,7 +14,6 @@ import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/app_paths.dart';
-import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:shared_preferences/shared_preferences.dart';

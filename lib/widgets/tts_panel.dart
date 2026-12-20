@@ -1,6 +1,6 @@
 // TTS controls shared by the EPUB and PDF readers (E8-T2).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/services/tts_service.dart';
 import 'package:jellybris/l10n/l10n.dart';
 
@@ -272,7 +272,7 @@ class _TtsPanelState extends State<TtsPanel> {
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
                   color: theme.colorScheme.surfaceContainerHighest
-                      .withOpacity(0.5),
+                      .withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Column(

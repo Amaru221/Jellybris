@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/services/tts_service.dart';
 import 'package:jellybris/widgets/tts_panel.dart';

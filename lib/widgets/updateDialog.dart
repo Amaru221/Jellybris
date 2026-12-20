@@ -2,7 +2,7 @@
 // Settings. It listens to UpdateChangeNotifier so download progress and
 // errors are reflected live.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/providers/updateProvider.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/l10n/l10n.dart';
@@ -77,7 +77,7 @@ class _UpdateDialog extends StatelessWidget {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerHighest
-                          .withOpacity(0.45),
+                          .withValues(alpha: 0.45),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: SingleChildScrollView(

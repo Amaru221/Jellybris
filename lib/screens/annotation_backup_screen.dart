@@ -7,9 +7,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/annotation_transfer_service.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';

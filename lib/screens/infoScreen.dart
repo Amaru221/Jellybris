@@ -1,7 +1,7 @@
 // Book details screen: cover, metadata, actions (read/download/favorite) and
 // credits. Redesigned with a responsive two-column layout for Windows.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_star/flutter_star.dart';
 import 'package:isar/isar.dart';
@@ -264,7 +264,7 @@ class _InfoScreenState extends State<InfoScreen> {
                       star: Star(
                         fillColor: Color.lerp(
                             Colors.red, Colors.amber, entry.rating / 10)!,
-                        emptyColor: Colors.grey.withOpacity(0.4),
+                        emptyColor: Colors.grey.withValues(alpha: 0.4),
                       ),
                       onRating: (double score) {},
                     ),
@@ -420,7 +420,7 @@ class _InfoScreenState extends State<InfoScreen> {
                       ],
                     ),
                     selectable: true,
-                    styleSheet: MarkdownStyleSheet.fromTheme(theme).copyWith(
+                    styleSheet: MarkdownStyleSheet(
                       p: const TextStyle(
                           inherit: true, fontSize: 15, height: 1.55),
                       pPadding: const EdgeInsets.only(bottom: 6),

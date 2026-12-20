@@ -4,7 +4,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';

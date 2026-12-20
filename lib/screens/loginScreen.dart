@@ -2,7 +2,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/providers/login.dart';
 import 'package:jellybris/screens/homeScreen.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
@@ -14,7 +14,6 @@ import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:jellybris/variables.dart';
 
 class LoginScreen extends StatefulWidget {
   final String? url;

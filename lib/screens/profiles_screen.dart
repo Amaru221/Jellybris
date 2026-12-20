@@ -3,16 +3,13 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/screens/homeScreen.dart';
 import 'package:jellybris/screens/loginScreen.dart';
-import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/profile_switch_coordinator.dart';
-import 'package:jellybris/services/reader_settings_controller.dart';
-import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -223,7 +220,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
               CircleAvatar(
                 radius: 22,
                 backgroundColor:
-                    theme.colorScheme.primary.withOpacity(active ? 0.22 : 0.12),
+                    theme.colorScheme.primary.withValues(alpha: active ? 0.22 : 0.12),
                 child: Text(
                   initial,
                   style: TextStyle(
@@ -257,7 +254,7 @@ class _ProfilesScreenState extends State<ProfilesScreen> {
                                 horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
                               color:
-                                  theme.colorScheme.primary.withOpacity(0.16),
+                                  theme.colorScheme.primary.withValues(alpha: 0.16),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(

@@ -2,19 +2,13 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/providers/fetchCategories.dart';
-import 'package:jellybris/providers/themeProvider.dart';
-import 'package:jellybris/screens/MainScreens/searchScreen.dart';
 import 'package:jellybris/screens/collectionScreen.dart';
 import 'package:jellybris/screens/loginScreen.dart';
 import 'package:auto_size_text/auto_size_text.dart';
-import 'package:fancy_shimmer_image/fancy_shimmer_image.dart';
 import 'package:jellybris/screens/infoScreen.dart';
 import 'package:isar/isar.dart';
-import 'package:isar_flutter_libs/isar_flutter_libs.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
@@ -22,9 +16,7 @@ import 'package:jellybris/models/login.dart';
 import 'package:jellybris/services/session_store.dart';
 
 import 'package:jellybris/l10n/l10n.dart';
-import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 
@@ -130,7 +122,7 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
   Future<bool> _checkConnectivity() async {
     try {
       final checker = widget.connectivityChecker;
-      if (checker != null) return checker();
+      if (checker != null) return await checker();
       final result = await Connectivity().checkConnectivity();
       return _isOnlineStatus(result);
     } catch (_) {
@@ -385,7 +377,7 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
                                                       boxShadow: [
                                                         BoxShadow(
                                                           color: Colors.black
-                                                              .withOpacity(0.35),
+                                                              .withValues(alpha: 0.35),
                                                           spreadRadius: 2,
                                                           blurRadius: 6,
                                                           offset:
@@ -501,7 +493,7 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
                                                             color: Theme.of(
                                                                     context)
                                                                 .shadowColor
-                                                                .withOpacity(
+                                                                .withValues(alpha: 
                                                                     0.4),
                                                             spreadRadius: 2,
                                                             blurRadius: 6,
@@ -527,7 +519,7 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
                                                             color: Theme.of(
                                                                     context)
                                                                 .primaryColor
-                                                                .withOpacity(
+                                                                .withValues(alpha: 
                                                                     0.8),
                                                             borderRadius:
                                                                 BorderRadius

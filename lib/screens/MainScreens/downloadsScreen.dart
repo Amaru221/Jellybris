@@ -3,7 +3,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
@@ -12,7 +12,6 @@ import 'package:jellybris/screens/infoScreen.dart';
 import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
-import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 
 class DownloadsScreen extends StatefulWidget {

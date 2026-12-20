@@ -1,14 +1,13 @@
 // Collection (Jellyfin library/folder) screen with the same responsive,
 // cover-first grid used by the main library.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/screens/infoScreen.dart';
 import 'package:jellybris/utils/library_grid_metrics.dart';
-import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/library_book_card.dart';
 
 class collectionScreen extends StatefulWidget {

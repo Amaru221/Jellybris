@@ -2,7 +2,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -507,7 +507,7 @@ class _LookupDialogState extends State<LookupDialog> {
 
   Widget _buildPrivacyBox(ThemeData theme) {
     return Material(
-      color: theme.colorScheme.surfaceContainerHighest.withOpacity(0.45),
+      color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.45),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       clipBehavior: Clip.antiAlias,
       child: Padding(

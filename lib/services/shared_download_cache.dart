@@ -179,9 +179,6 @@ class SharedDownloadCache {
     }
   }
 
-  Future<Map<String, List<String>>> _readRefs() async =>
-      (await _readRefsDetailed()).refs;
-
   Future<void> _backupCorruptRefs() async {
     try {
       final file = await _refsFile();

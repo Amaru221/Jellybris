@@ -4,7 +4,7 @@
 // layouts open it as a bottom sheet via [showAnnotationsBottomSheet].
 // Includes type/color filters, sync status, jump, edit and delete actions.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/screens/annotation_conflicts_screen.dart';
 import 'package:jellybris/screens/annotations_search_screen.dart';

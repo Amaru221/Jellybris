@@ -129,7 +129,7 @@ class LibraryBackupService {
     archive.addFile(ArchiveFile(
         'annotations.json', jsonAnnotations.length, jsonAnnotations));
 
-    return Uint8List.fromList(ZipEncoder().encode(archive)!);
+    return Uint8List.fromList(ZipEncoder().encode(archive));
   }
 
   Future<LibraryRestoreResult> restoreBackupJson(

@@ -1,7 +1,7 @@
 // Visual keyboard shortcut reference shared by the EPUB, PDF and CBZ/CBR
 // readers (E3-T1).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/l10n/l10n.dart';
 
 class ShortcutHelpEntry {
@@ -47,7 +47,7 @@ Future<void> showKeyboardShortcutsDialog(
                                   color: Theme.of(dialogContext)
                                       .colorScheme
                                       .surfaceContainerHighest
-                                      .withOpacity(0.7),
+                                      .withValues(alpha: 0.7),
                                   borderRadius: BorderRadius.circular(6),
                                   border: Border.all(
                                     color: Theme.of(dialogContext)

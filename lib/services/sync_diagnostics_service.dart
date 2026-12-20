@@ -8,7 +8,6 @@ import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
-import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/annotation_conflict_repository.dart';
 import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';

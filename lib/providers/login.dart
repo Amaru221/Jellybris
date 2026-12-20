@@ -3,12 +3,10 @@
 import 'dart:io';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart' as package_info;
-import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
-import 'package:jellybris/models/login.dart';
 import 'package:jellybris/services/device_info_service.dart';
 import 'package:jellybris/services/secure_storage_service.dart';
 import 'package:jellybris/services/session_store.dart';

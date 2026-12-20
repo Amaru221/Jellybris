@@ -7,9 +7,8 @@
 
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
@@ -17,12 +16,9 @@ import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
-import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
-import 'package:jellybris/services/reading_session_tracker.dart';
-import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/epub_font_options.dart';
@@ -32,7 +28,6 @@ import 'package:jellybris/utils/reading_progress.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
-import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/lookup_dialog.dart';
 import 'package:jellybris/widgets/epub_font_menu_button.dart';
@@ -254,28 +249,6 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   // ---------------------------------------------------------------------------
 
   String _newAnnotationId() => newAnnotationId();
-
-  String _kindLabel(BookAnnotation annotation) {
-    switch (annotation.kind) {
-      case AnnotationKind.bookmark:
-        return 'Marcador';
-      case AnnotationKind.note:
-        return annotation.rects.isNotEmpty ? 'Nota en zona' : 'Nota';
-      case AnnotationKind.highlight:
-        return 'Subrayado';
-    }
-  }
-
-  IconData _kindIcon(BookAnnotation annotation) {
-    switch (annotation.kind) {
-      case AnnotationKind.bookmark:
-        return Icons.bookmark;
-      case AnnotationKind.note:
-        return Icons.sticky_note_2_outlined;
-      case AnnotationKind.highlight:
-        return Icons.border_color;
-    }
-  }
 
   Future<void> _saveAnnotation(BookAnnotation annotation) async {
     final repository = _repository;

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/l10n/l10n.dart';
 
 class ToggleEditPreviewButton extends StatefulWidget {
@@ -43,7 +43,7 @@ class _ToggleEditPreviewButtonState extends State<ToggleEditPreviewButton> {
                   : Colors.grey,
               backgroundColor: isEditing
                   ? Theme.of(context).colorScheme.primary
-                  : Colors.grey.withOpacity(0.2),
+                  : Colors.grey.withValues(alpha: 0.2),
             ),
             onPressed: () {
               if (!isEditing) {
@@ -68,7 +68,7 @@ class _ToggleEditPreviewButtonState extends State<ToggleEditPreviewButton> {
                   : Colors.grey,
               backgroundColor: !isEditing
                   ? Theme.of(context).colorScheme.primary
-                  : Colors.grey.withOpacity(0.2),
+                  : Colors.grey.withValues(alpha: 0.2),
             ),
             onPressed: () {
               if (isEditing) {

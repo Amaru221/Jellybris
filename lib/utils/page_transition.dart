@@ -4,7 +4,7 @@
 // be changed in Settings. Animations are skipped when the platform/accessibility
 // requests reduced motion (`MediaQuery.disableAnimations`).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String pageTransitionPreference = 'pageTransitionMode';

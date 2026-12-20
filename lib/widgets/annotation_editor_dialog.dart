@@ -1,7 +1,7 @@
 // Shared dialog for creating and editing local annotations (highlights, notes
 // and highlighted areas) across the EPUB, PDF and CBZ/CBR readers.
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:jellybris/l10n/l10n.dart';
 
 const List<int> kAnnotationColors = [
@@ -105,7 +105,7 @@ class _AnnotationEditorDialogState extends State<_AnnotationEditorDialog> {
                   color: Theme.of(context)
                       .colorScheme
                       .surfaceContainerHighest
-                      .withOpacity(0.5),
+                      .withValues(alpha: 0.5),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(

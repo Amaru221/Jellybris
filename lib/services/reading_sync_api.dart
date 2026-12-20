@@ -84,9 +84,10 @@ class ReadingSyncApi {
           cancelToken: cancelToken,
         ),
       );
-      return _parseResponse(
+      final parsed = _parseResponse(
         () => ReadingProgressDto.fromJson(_asMap(response.data)),
       );
+      return parsed;
     } on AnnotationApiException catch (error) {
       if (error.kind == AnnotationApiErrorKind.notFound) return null;
       rethrow;
@@ -164,9 +165,10 @@ class ReadingSyncApi {
           cancelToken: cancelToken,
         ),
       );
-      return _parseResponse(
+      final parsed = _parseResponse(
         () => ClientDataBlobDto.fromJson(_asMap(response.data)),
       );
+      return parsed;
     } on AnnotationApiException catch (error) {
       if (error.kind == AnnotationApiErrorKind.notFound) return null;
       rethrow;
@@ -351,9 +353,10 @@ class ReadingSyncApi {
           cancelToken: cancelToken,
         ),
       );
-      return _parseResponse(
+      final parsed = _parseResponse(
         () => FavoriteDto.fromJson(_asMap(response.data)),
       );
+      return parsed;
     } on AnnotationApiException catch (error) {
       if (error.kind == AnnotationApiErrorKind.notFound) return null;
       rethrow;

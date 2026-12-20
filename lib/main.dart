@@ -1,6 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
 import 'package:jellybris/screens/loginScreen.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
@@ -8,19 +7,12 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/l10n/service_localizations.dart';
-import 'package:jellybris/models/book_annotation.dart';
-import 'package:jellybris/models/annotation_conflict.dart';
-import 'package:jellybris/models/reading_sync_local.dart';
-import 'package:jellybris/models/entry.dart';
-import 'package:jellybris/models/favorite_local.dart';
-import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
 import 'dart:async';
 import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:jellybris/l10n/l10n.dart';
 import 'package:provider/provider.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';

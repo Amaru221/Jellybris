@@ -4,7 +4,7 @@
 // E3-T3: adapts to desktop (centered dialog with a constrained list) and
 // mobile (modal bottom sheet / full screen list).
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/l10n/l10n.dart';

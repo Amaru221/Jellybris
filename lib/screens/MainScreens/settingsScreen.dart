@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -28,8 +28,6 @@ import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
-import 'package:jellybris/services/update_service.dart';
-import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/page_transition.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/updateDialog.dart';
@@ -362,15 +360,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             color: selected
                 ? theme.colorScheme.primary
                 : (isDark
-                    ? Colors.white.withOpacity(0.06)
-                    : Colors.black.withOpacity(0.045)),
+                    ? Colors.white.withValues(alpha: 0.06)
+                    : Colors.black.withValues(alpha: 0.045)),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected
                   ? theme.colorScheme.primary
                   : (isDark
-                      ? Colors.white.withOpacity(0.08)
-                      : Colors.black.withOpacity(0.06)),
+                      ? Colors.white.withValues(alpha: 0.08)
+                      : Colors.black.withValues(alpha: 0.06)),
             ),
           ),
           child: Row(
@@ -414,7 +412,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           width: 42,
           height: 42,
           decoration: BoxDecoration(
-            color: theme.colorScheme.primary.withOpacity(0.14),
+            color: theme.colorScheme.primary.withValues(alpha: 0.14),
             borderRadius: BorderRadius.circular(13),
           ),
           child: Icon(icon, color: theme.colorScheme.primary, size: 22),
@@ -1693,7 +1691,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           children: [
             CircleAvatar(
               radius: 30,
-              backgroundColor: theme.colorScheme.primary.withOpacity(0.15),
+              backgroundColor: theme.colorScheme.primary.withValues(alpha: 0.15),
               backgroundImage:
                   _profileImage != null ? MemoryImage(_profileImage!) : null,
               child: _profileImage == null
@@ -1726,7 +1724,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: Colors.green.withOpacity(0.14),
+                color: Colors.green.withValues(alpha: 0.14),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(

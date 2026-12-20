@@ -4,7 +4,7 @@
 
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/annotation_conflict.dart';
 import 'package:jellybris/models/book_annotation.dart';
@@ -96,7 +96,6 @@ class _AnnotationConflictsScreenState extends State<AnnotationConflictsScreen> {
   String _userId = '';
   AnnotationConflictRepository? _conflictRepository;
   AnnotationConflictResolver? _resolver;
-  AnnotationSyncController? _annotationSyncController;
 
   @override
   void initState() {
@@ -643,7 +642,7 @@ Future<int> loadAnnotationConflictCount({String? userId}) async {
     final prefs = await SharedPreferences.getInstance();
     final resolved = userId?.trim() ?? prefs.getString('UserId')?.trim() ?? '';
     if (resolved.isEmpty) return 0;
-    return AnnotationConflictRepository(isar).countForUser(resolved);
+    return await AnnotationConflictRepository(isar).countForUser(resolved);
   } catch (_) {
     // Databases opened before E7 or in tests without the conflict schema.
     return 0;

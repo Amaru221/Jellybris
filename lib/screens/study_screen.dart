@@ -5,7 +5,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:file_selector/file_selector.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/study_card.dart';
@@ -598,7 +598,7 @@ class _StudyScreenState extends State<StudyScreen> {
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
                               color:
-                                  theme.colorScheme.primary.withOpacity(0.12),
+                                  theme.colorScheme.primary.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Text(
@@ -909,12 +909,11 @@ class _StudyReviewScreenState extends State<StudyReviewScreen> {
     required Color color,
     Key? key,
   }) {
-    final theme = Theme.of(context);
     return OutlinedButton.icon(
       key: key,
       style: OutlinedButton.styleFrom(
         foregroundColor: color,
-        side: BorderSide(color: color.withOpacity(0.6)),
+        side: BorderSide(color: color.withValues(alpha: 0.6)),
       ),
       onPressed: _saving ? null : () => _grade(grade),
       icon: const SizedBox.shrink(),

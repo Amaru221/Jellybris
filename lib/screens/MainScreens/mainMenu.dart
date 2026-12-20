@@ -2,13 +2,12 @@
 
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
-import 'package:jellybris/models/login.dart';
 import 'package:jellybris/providers/fetchCategories.dart';
 import 'package:jellybris/screens/MainScreens/searchScreen.dart';
 import 'package:jellybris/screens/collectionScreen.dart';
@@ -16,7 +15,6 @@ import 'package:jellybris/screens/loginScreen.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/library_grid_metrics.dart';
-import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/book_cover.dart';
 import 'package:jellybris/widgets/library_book_card.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -536,10 +534,10 @@ class _CollectionCardState extends State<_CollectionCard> {
     final cardColor = theme.cardTheme.color ??
         (isDark ? const Color(0xFF1C2029) : Colors.white);
     final borderColor = active
-        ? theme.colorScheme.primary.withOpacity(0.55)
+        ? theme.colorScheme.primary.withValues(alpha: 0.55)
         : (isDark
-            ? Colors.white.withOpacity(0.07)
-            : Colors.black.withOpacity(0.06));
+            ? Colors.white.withValues(alpha: 0.07)
+            : Colors.black.withValues(alpha: 0.06));
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -554,7 +552,7 @@ class _CollectionCardState extends State<_CollectionCard> {
           border: Border.all(color: borderColor),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(isDark ? 0.28 : 0.08),
+              color: Colors.black.withValues(alpha: isDark ? 0.28 : 0.08),
               blurRadius: active ? 22 : 10,
               offset: Offset(0, active ? 10 : 4),
             ),
@@ -626,7 +624,7 @@ class _CollectionCardState extends State<_CollectionCard> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               color: theme.colorScheme.primary
-                                  .withOpacity(isDark ? 0.18 : 0.10),
+                                  .withValues(alpha: isDark ? 0.18 : 0.10),
                             ),
                             child: Icon(
                               Icons.arrow_forward_rounded,
@@ -736,8 +734,8 @@ class _LibraryFilterPillState extends State<_LibraryFilterPill> {
     final bg = selected
         ? theme.colorScheme.primary
         : (isDark
-            ? Colors.white.withOpacity(_hovered ? 0.10 : 0.06)
-            : Colors.black.withOpacity(_hovered ? 0.07 : 0.04));
+            ? Colors.white.withValues(alpha: _hovered ? 0.10 : 0.06)
+            : Colors.black.withValues(alpha: _hovered ? 0.07 : 0.04));
     final fg = selected
         ? theme.colorScheme.onPrimary
         : (_hovered
@@ -746,8 +744,8 @@ class _LibraryFilterPillState extends State<_LibraryFilterPill> {
     final border = selected
         ? theme.colorScheme.primary
         : (isDark
-            ? Colors.white.withOpacity(0.08)
-            : Colors.black.withOpacity(0.07));
+            ? Colors.white.withValues(alpha: 0.08)
+            : Colors.black.withValues(alpha: 0.07));
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _hovered = true),
@@ -770,7 +768,7 @@ class _LibraryFilterPillState extends State<_LibraryFilterPill> {
               boxShadow: selected
                   ? [
                       BoxShadow(
-                        color: theme.colorScheme.primary.withOpacity(0.24),
+                        color: theme.colorScheme.primary.withValues(alpha: 0.24),
                         blurRadius: 14,
                         offset: const Offset(0, 5),
                       ),
@@ -807,8 +805,8 @@ class _LibraryFilterPillState extends State<_LibraryFilterPill> {
                     ),
                     decoration: BoxDecoration(
                       color: selected
-                          ? theme.colorScheme.onPrimary.withOpacity(0.20)
-                          : theme.colorScheme.primary.withOpacity(0.14),
+                          ? theme.colorScheme.onPrimary.withValues(alpha: 0.20)
+                          : theme.colorScheme.primary.withValues(alpha: 0.14),
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(

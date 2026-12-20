@@ -9,7 +9,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
@@ -17,11 +17,8 @@ import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
-import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
-import 'package:jellybris/services/reading_session_tracker.dart';
-import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/annotation_rect_utils.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -29,7 +26,6 @@ import 'package:jellybris/utils/page_transition.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/AudioPlayerWidget.dart';
 import 'package:jellybris/widgets/annotation_editor_dialog.dart';
-import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
 import 'package:jellybris/widgets/page_turn_transition.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
@@ -605,12 +601,6 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       case AnnotationKind.highlight:
         return annotation.rects.isNotEmpty ? 'Zona resaltada' : 'Resaltado';
     }
-  }
-
-  IconData _annotationIcon(BookAnnotation annotation) {
-    if (annotation.kind == AnnotationKind.bookmark) return Icons.bookmark;
-    if (annotation.rects.isNotEmpty) return Icons.crop_free;
-    return Icons.sticky_note_2_outlined;
   }
 
   Future<void> _saveAnnotation(BookAnnotation annotation) async {
@@ -1321,7 +1311,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                   : SystemMouseCursors.click,
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.22),
+                  color: color.withValues(alpha: 0.22),
                   border: Border.all(color: color, width: 2),
                 ),
               ),
@@ -1404,7 +1394,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                     child: IgnorePointer(
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: Colors.yellow.withOpacity(0.25),
+                          color: Colors.yellow.withValues(alpha: 0.25),
                           border:
                               Border.all(color: Colors.yellowAccent, width: 2),
                         ),
