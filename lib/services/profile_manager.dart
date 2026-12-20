@@ -839,17 +839,102 @@ class ProfileManager {
     }
     final index = _profiles.indexWhere((profile) => profile.id == profileId);
     if (index < 0) return;
-    final profile = _profiles.removeAt(index);
+    final profile = _profiles[index];
+
+    // Collect the profile's downloaded folders (and pending completions)
+    // before deleting its database, then release its shared-cache references
+    // without touching files still referenced by other profiles (E10-T6).
+    final downloadedPaths = await _readProfileDownloadedPaths(
+      baseDataDir,
+      profileId,
+    );
+
+    _profiles.removeAt(index);
     await _saveRegistry(preferences);
     try {
       await SecureStorageService.deleteProfileSession(profile.id);
     } catch (_) {}
+    for (final item in downloadedPaths) {
+      try {
+        await SharedDownloadCache.instance.release(
+          item.$1,
+          profileId: profileId,
+          extraFiles: item.$2.isEmpty ? const [] : [item.$2],
+        );
+      } catch (e) {
+        logger.w('Could not release shared download for $profileId: $e');
+      }
+    }
     final dir = Directory(profileDatabaseDirectory(baseDataDir, profile.id));
     if (dir.existsSync()) {
       try {
         await dir.delete(recursive: true);
       } catch (_) {}
     }
+  }
+
+  Future<List<(String, String)>> _readProfileDownloadedPaths(
+    String baseDataDir,
+    String profileId,
+  ) async {
+    final paths = <(String, String)>[];
+    final profileDir = profileDatabaseDirectory(baseDataDir, profileId);
+    // Pending completions journaled while another profile was active.
+    try {
+      final pendingFile =
+          _pendingDownloadsFile(baseDataDir, profileId);
+      if (await pendingFile.exists()) {
+        final decoded = jsonDecode(await pendingFile.readAsString());
+        if (decoded is Map) {
+          for (final value in decoded.values) {
+            if (value is Map) {
+              final folder = (value['folderPath'] ?? '').toString();
+              final file = (value['filePath'] ?? '').toString();
+              if (folder.trim().isNotEmpty) paths.add((folder, file));
+            }
+          }
+        }
+      }
+    } catch (_) {}
+
+    // Copy the inactive profile DB to a temporary named instance so we can
+    // read its entries without disturbing the active Isar singleton.
+    final source = File(p.join(profileDir, 'default.isar'));
+    if (!await source.exists()) return paths;
+    Directory? tmpDir;
+    Isar? isar;
+    try {
+      tmpDir = await Directory.systemTemp.createTemp('jb_profile_remove');
+      final name = 'remove_${DateTime.now().microsecondsSinceEpoch}';
+      await source.copy(p.join(tmpDir.path, '$name.isar'));
+      isar = await Isar.open(
+        profileSchemas,
+        directory: tmpDir.path,
+        name: name,
+      );
+      final entries = await isar.entrys
+          .where()
+          .filter()
+          .downloadedEqualTo(true)
+          .findAll();
+      for (final entry in entries) {
+        if (entry.folderPath.trim().isNotEmpty) {
+          paths.add((entry.folderPath, entry.filePath));
+        }
+      }
+    } catch (e) {
+      logger.w('Could not inspect downloads of profile $profileId: $e');
+    } finally {
+      try {
+        await isar?.close();
+      } catch (_) {}
+      try {
+        if (tmpDir != null && await tmpDir.exists()) {
+          await tmpDir.delete(recursive: true);
+        }
+      } catch (_) {}
+    }
+    return paths;
   }
 
   Future<void> renameProfile({

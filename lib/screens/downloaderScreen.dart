@@ -15,6 +15,7 @@ import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class DownloadScreen extends StatefulWidget {
@@ -59,17 +60,41 @@ class _DownloadScreenState extends State<DownloadScreen> {
   void _onManagerChanged() {
     if (!mounted || _disposed) return;
     final task = _task;
-    if (task != null && task.state == DownloadTaskState.completed) {
-      entry.downloaded = true;
-      entry.progress = 0.0;
-      entry.pageNum = 0;
+    if (task != null &&
+        task.state == DownloadTaskState.completed &&
+        !entry.downloaded) {
+      unawaited(_markCompletedIfValid(task));
     }
     setState(() {});
   }
 
+  Future<void> _markCompletedIfValid(DownloadTask task) async {
+    final insideFile = p.join(task.targetDir, task.fileName);
+    final siblingFile = p.join(p.dirname(task.targetDir), task.fileName);
+    var valid = await SharedDownloadCache.isValidDownload(
+      folderPath: task.targetDir,
+      filePath: insideFile,
+    );
+    if (!valid) {
+      valid = await SharedDownloadCache.isValidDownload(
+        folderPath: task.targetDir,
+        filePath: siblingFile,
+      );
+    }
+    if (!valid || !mounted || _disposed) return;
+    setState(() {
+      entry.downloaded = true;
+      entry.progress = 0.0;
+      entry.pageNum = 0;
+    });
+  }
+
   Future<bool> _existingDownloadIsValid() async {
-    if (entry.folderPath.isEmpty) return false;
-    return Directory(entry.folderPath).exists();
+    if (entry.folderPath.isEmpty && entry.filePath.isEmpty) return false;
+    return SharedDownloadCache.isValidDownload(
+      folderPath: entry.folderPath,
+      filePath: entry.filePath,
+    );
   }
 
   Future<void> _start() async {

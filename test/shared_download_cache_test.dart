@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -176,5 +177,230 @@ void main() {
     expect(Directory(canonicalDir).existsSync(), isFalse);
 
     await isar.close(deleteFromDisk: true);
+  });
+
+  test('concurrent addReference calls do not lose profile references',
+      () async {
+    final cachedDir = Directory(p.join(sharedRoot, 'server-1', 'book-concurrent'));
+    await cachedDir.create(recursive: true);
+    await File(p.join(cachedDir.path, 'book.epub')).writeAsString('bytes');
+
+    final profiles = List<String>.generate(20, (i) => 'profile-$i');
+    await Future.wait(profiles.map((pid) => SharedDownloadCache.instance
+        .addReference(cachedDir.path, profileId: pid)));
+
+    final refsFile = File(p.join(sharedRoot, '.refs.json'));
+    final refs = Map<String, dynamic>.from(
+        jsonDecode(await refsFile.readAsString()) as Map);
+    final stored = List<String>.from(
+        refs[p.normalize(cachedDir.path)] as List);
+    expect(stored.toSet(), profiles.toSet());
+    expect(stored, hasLength(profiles.length));
+
+    // Releasing all but the last keeps the files; the last one deletes them.
+    for (var i = 0; i < profiles.length - 1; i++) {
+      await SharedDownloadCache.instance
+          .release(cachedDir.path, profileId: profiles[i]);
+    }
+    expect(cachedDir.existsSync(), isTrue);
+    await SharedDownloadCache.instance
+        .release(cachedDir.path, profileId: profiles.last);
+    expect(cachedDir.existsSync(), isFalse);
+  });
+
+  test('corrupt or missing refs file never deletes a shared folder', () async {
+    final cachedDir = Directory(p.join(sharedRoot, 'server-1', 'book-corrupt'));
+    await cachedDir.create(recursive: true);
+    final cachedFile = File(p.join(cachedDir.path, 'book.epub'));
+    await cachedFile.writeAsString('ebook-bytes');
+    await SharedDownloadCache.instance
+        .addReference(cachedDir.path, profileId: 'alice');
+    await SharedDownloadCache.instance
+        .addReference(cachedDir.path, profileId: 'bob');
+
+    final refsFile = File(p.join(sharedRoot, '.refs.json'));
+    await refsFile.writeAsString('{not valid json');
+
+    await SharedDownloadCache.instance.release(
+      cachedDir.path,
+      profileId: 'alice',
+      extraFiles: [cachedFile.path],
+    );
+    expect(cachedDir.existsSync(), isTrue);
+    expect(cachedFile.existsSync(), isTrue);
+
+    // A missing refs file is also treated conservatively.
+    if (await refsFile.exists()) await refsFile.delete();
+    await SharedDownloadCache.instance.release(
+      cachedDir.path,
+      profileId: 'bob',
+      extraFiles: [cachedFile.path],
+    );
+    expect(cachedDir.existsSync(), isTrue);
+    expect(cachedFile.existsSync(), isTrue);
+  });
+
+  test('findCachedDownload rejects missing, empty or invalid cached files',
+      () async {
+    final folderName = downloadFolderName('book-missing', 'Missing Book');
+    final cachedDir = Directory(p.join(sharedRoot, 'server-1', folderName));
+    await cachedDir.create(recursive: true);
+
+    // Empty folder -> no cached download.
+    expect(
+      await SharedDownloadCache.instance.findCachedDownload(
+        entryId: 'book-missing',
+        title: 'Missing Book',
+        remoteName: 'book.epub',
+      ),
+      isNull,
+    );
+
+    // Folder with only an empty file -> no cached download.
+    final emptyFile = File(p.join(cachedDir.path, 'book.epub'));
+    await emptyFile.writeAsBytes(const []);
+    expect(
+      await SharedDownloadCache.instance.findCachedDownload(
+        entryId: 'book-missing',
+        title: 'Missing Book',
+        remoteName: 'book.epub',
+      ),
+      isNull,
+    );
+    expect(
+      await SharedDownloadCache.isValidDownload(
+        folderPath: cachedDir.path,
+        filePath: emptyFile.path,
+      ),
+      isFalse,
+    );
+
+    // Non-empty file -> valid cached download.
+    await emptyFile.writeAsString('content');
+    final found = await SharedDownloadCache.instance.findCachedDownload(
+      entryId: 'book-missing',
+      title: 'Missing Book',
+      remoteName: 'book.epub',
+    );
+    expect(found, isNotNull);
+    expect(found!.filePath, emptyFile.path);
+    expect(
+      await SharedDownloadCache.isValidDownload(
+        folderPath: cachedDir.path,
+        filePath: emptyFile.path,
+      ),
+      isTrue,
+    );
+
+    // A path to a non-existent file/folder is invalid.
+    expect(
+      await SharedDownloadCache.isValidDownload(
+        folderPath: p.join(tempDir.path, 'does-not-exist'),
+        filePath: p.join(tempDir.path, 'does-not-exist.epub'),
+      ),
+      isFalse,
+    );
+  });
+
+  test('removeProfile releases only its own shared download references',
+      () async {
+    final docsRoot = p.join(tempDir.path, 'docs');
+    profileLibraryRootOverride = docsRoot;
+    await Directory(docsRoot).create(recursive: true);
+    ProfileManager.instance.resetForTests();
+    final existing = Isar.getInstance();
+    if (existing != null) {
+      try {
+        await existing.close();
+      } catch (_) {}
+    }
+    addTearDown(() async {
+      profileLibraryRootOverride = null;
+      ProfileManager.instance.resetForTests();
+      final open = Isar.getInstance();
+      if (open != null) {
+        try {
+          await open.close();
+        } catch (_) {}
+      }
+    });
+
+    final baseDataDir = p.join(tempDir.path, 'data');
+    await Directory(baseDataDir).create(recursive: true);
+    SharedPreferences.setMockInitialValues({
+      'server': 'http://jellyfin.local:8096',
+      'username': 'alice',
+      'UserId': 'user-alice',
+      'ServerId': 'server-1',
+      'libraryPath': docsRoot,
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final alice = await ProfileManager.instance.initialize(
+      baseDataDir: baseDataDir,
+      prefs: prefs,
+    );
+    final isar = await ProfileManager.instance.openActiveDatabase(baseDataDir);
+
+    final sharedDir = Directory(p.join(sharedRoot, 'server-1', 'book-shared'));
+    final onlyDir = Directory(p.join(sharedRoot, 'server-1', 'book-only'));
+    await sharedDir.create(recursive: true);
+    await onlyDir.create(recursive: true);
+    final sharedFile = File(p.join(sharedDir.path, 'book.epub'));
+    final onlyFile = File(p.join(onlyDir.path, 'book.epub'));
+    await sharedFile.writeAsString('shared');
+    await onlyFile.writeAsString('only');
+    await isar.writeTxn(() async {
+      await isar.entrys.put(_downloadedEntry(
+        id: 'book-shared',
+        title: 'Shared',
+        folderPath: sharedDir.path,
+        filePath: sharedFile.path,
+      ));
+      await isar.entrys.put(_downloadedEntry(
+        id: 'book-only',
+        title: 'Only',
+        folderPath: onlyDir.path,
+        filePath: onlyFile.path,
+      ));
+    });
+    await SharedDownloadCache.instance
+        .addReference(sharedDir.path, profileId: alice.id);
+    await SharedDownloadCache.instance
+        .addReference(sharedDir.path, profileId: 'bob');
+    await SharedDownloadCache.instance
+        .addReference(onlyDir.path, profileId: alice.id);
+
+    // Create Bob as active profile so Alice becomes inactive and removable.
+    await prefs.setString('username', 'bob');
+    await prefs.setString('UserId', 'user-bob');
+    await prefs.setString('ServerId', 'server-1');
+    await ProfileManager.instance.onLoginSuccess(
+      prefs: prefs,
+      baseDataDir: baseDataDir,
+      password: 'bob-secret',
+      device: 'Test PC',
+    );
+
+    await ProfileManager.instance.removeProfile(
+      profileId: alice.id,
+      baseDataDir: baseDataDir,
+      prefs: prefs,
+    );
+
+    // Alice's exclusive download is deleted; the one Bob still references stays.
+    expect(onlyDir.existsSync(), isFalse);
+    expect(sharedDir.existsSync(), isTrue);
+    expect(sharedFile.existsSync(), isTrue);
+    final refsFile = File(p.join(sharedRoot, '.refs.json'));
+    final refs = Map<String, dynamic>.from(
+        jsonDecode(await refsFile.readAsString()) as Map);
+    final refsForShared =
+        List<String>.from(refs[p.normalize(sharedDir.path)] as List);
+    expect(refsForShared, contains('bob'));
+    expect(refsForShared, isNot(contains(alice.id)));
+    expect(
+      Directory(profileDatabaseDirectory(baseDataDir, alice.id)).existsSync(),
+      isFalse,
+    );
   });
 }

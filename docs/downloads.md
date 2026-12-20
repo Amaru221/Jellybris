@@ -45,6 +45,16 @@ ya descargado.
   del temporal y las vuelve a encolar. Las cabeceras sensibles
   (`Authorization`, `Cookie`) no se persisten: se reconstruyen desde la
   sesión segura al reanudar.
+- **Caché compartida (E10-T6):** las referencias de `.refs.json` se
+  serializan con un bloqueo en proceso para que descargas/liberaciones
+  concurrentes no pierdan perfiles; si `.refs.json` falta o está corrupto,
+  `release` no borra carpetas compartidas (se conserva el archivo corrupto
+  como `.corrupt-<timestamp>` al volver a registrar referencias).
+  `findCachedDownload` y `DownloadScreen` solo aceptan descargas cuyo archivo
+  (o carpeta extraída) existe y tiene contenido no vacío. Al eliminar un
+  perfil inactivo se leen sus entradas descargadas y finalizaciones
+  pendientes y se liberan solo sus referencias, conservando los archivos que
+  siguen usando otros perfiles.
 - **Persistencia de estados (E10-T5):** las tareas `paused` se restauran
   pausadas (no se reanudan solas al reiniciar) y las `failed` conservan su
   error para reintento manual; las `completed`/`cancelled` no se restauran.
