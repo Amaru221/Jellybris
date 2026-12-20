@@ -1,5 +1,8 @@
 // the purpose of this file is to fetch books from the database to be displayed in the app
 
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:tentacle/tentacle.dart';
@@ -43,6 +46,10 @@ Future<void> getComics(String comicsId) async {
     ItemFields.tags,
     ItemFields.overview,
     ItemFields.parentId,
+    ItemFields.genres,
+    ItemFields.people,
+    ItemFields.productionLocations,
+    ItemFields.studios,
   ]);
 
   // turn into built list
@@ -86,6 +93,19 @@ Future<void> getComics(String comicsId) async {
 
   // List<Map<String, dynamic>> comics = [];
   responseData.forEach((element) {
+    final people = element.people?.toList() ?? const <BaseItemPerson>[];
+    final authorNames = <String>[];
+    final authorIds = <String>[];
+    for (final person in people) {
+      final name = person.name?.trim() ?? '';
+      if (name.isNotEmpty && !authorNames.contains(name)) {
+        authorNames.add(name);
+      }
+      final personId = person.id?.trim() ?? '';
+      if (personId.isNotEmpty && !authorIds.contains(personId)) {
+        authorIds.add(personId);
+      }
+    }
     Entry entry = Entry(
       id: element.id ?? '',
       title: element.name ?? '',
@@ -101,6 +121,11 @@ Future<void> getComics(String comicsId) async {
           ? EntryType.folder
           : EntryType.book,
       tags: element.tags != null ? element.tags!.toList() : [],
+      genres: element.genres != null ? element.genres!.toList() : const [],
+      language: element.originalLanguage ?? '',
+      seriesName: element.seriesName ?? '',
+      authors: authorNames,
+      authorIds: authorIds,
       parentId: element.parentId ?? '',
       isFavorited: element.userData?.isFavorite ?? false,
       downloaded: false,
@@ -145,6 +170,28 @@ Future<void> getComics(String comicsId) async {
         entry.filePath = element1.filePath;
         entry.epubCfi = element1.epubCfi;
         entry.pageNum = element1.pageNum;
+        entry.authorCountries = List<String>.of(element1.authorCountries);
+        if (entry.language.isEmpty) entry.language = element1.language;
+        if (entry.seriesName.isEmpty) entry.seriesName = element1.seriesName;
+        if (entry.genres.isEmpty) entry.genres = List<String>.of(element1.genres);
+        if (entry.authors.isEmpty) entry.authors = List<String>.of(element1.authors);
+        if (entry.authorIds.isEmpty) {
+          entry.authorIds = List<String>.of(element1.authorIds);
+        }
+        // Preserve the user's own rating (achievements ratings blob) instead of
+        // overwriting it with Jellyfin's community rating on every refresh.
+        try {
+          final rawRatings = prefs.getString('achievementRatings:v1');
+          if (rawRatings != null && rawRatings.isNotEmpty) {
+            final decoded = jsonDecode(rawRatings);
+            if (decoded is Map && decoded.containsKey(entry.id)) {
+              final data = decoded[entry.id];
+              if (data is Map && data['rating'] is num) {
+                entry.rating = (data['rating'] as num).toDouble();
+              }
+            }
+          }
+        } catch (_) {}
 
         return true;
       } else {
@@ -156,9 +203,92 @@ Future<void> getComics(String comicsId) async {
   await isar.writeTxn(() async {
     await isar.entrys.putAll(entries);
   });
+  if (url != null && userId != null) {
+    unawaited(_enrichAuthorCountries(
+      url: url,
+      userId: userId,
+      headers: headers,
+      entries: entries,
+      isar: isar,
+      prefs: prefs,
+    ));
+  }
 
   // update folders
   await updateFolders();
+}
+
+/// Best-effort author country resolution from the Jellyfin Person item
+/// (`ProductionLocations`) cached in SharedPreferences for achievements.
+Future<void> _enrichAuthorCountries({
+  required String url,
+  required String userId,
+  required Map<String, String> headers,
+  required List<Entry> entries,
+  required Isar isar,
+  required SharedPreferences prefs,
+}) async {
+  try {
+    final raw = prefs.getString('achievementAuthorCountries:v1');
+    final cache = <String, String>{};
+    if (raw != null && raw.isNotEmpty) {
+      final decoded = jsonDecode(raw);
+      if (decoded is Map) {
+        decoded.forEach((key, value) {
+          if (value != null && '$value'.trim().isNotEmpty) {
+            cache[key.toString()] = '$value'.trim();
+          }
+        });
+      }
+    }
+    final dio = Dio();
+    var cacheChanged = false;
+    final entriesChanged = <Entry>[];
+    for (final entry in entries) {
+      if (entry.authorIds.isEmpty) continue;
+      final countries = <String>{...entry.authorCountries};
+      for (final personId in entry.authorIds) {
+        var country = cache[personId];
+        if (country == null) {
+          try {
+            final response = await dio.get<dynamic>(
+              '$url/Users/$userId/Items/$personId',
+              options: Options(headers: headers),
+            );
+            final data = response.data;
+            if (data is Map) {
+              final locations = data['ProductionLocations'] ??
+                  data['productionLocations'];
+              if (locations is List && locations.isNotEmpty) {
+                country = '${locations.first}'.trim();
+                if (country.isNotEmpty) {
+                  cache[personId] = country;
+                  cacheChanged = true;
+                }
+              }
+            }
+          } catch (_) {
+            // Missing metadata is expected for many authors; ignore.
+          }
+        }
+        if (country != null && country.isNotEmpty) countries.add(country);
+      }
+      if (countries.length != entry.authorCountries.length) {
+        entry.authorCountries = countries.toList();
+        entriesChanged.add(entry);
+      }
+    }
+    if (cacheChanged) {
+      await prefs.setString('achievementAuthorCountries:v1', jsonEncode(cache));
+    }
+    if (entriesChanged.isNotEmpty) {
+      await isar.writeTxn(() async {
+        await isar.entrys.putAll(entriesChanged);
+      });
+    }
+  } catch (_) {
+    // Best effort only.
+  }
 }
 
 Future<void> updateFolders() async {

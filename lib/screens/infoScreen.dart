@@ -14,6 +14,7 @@ import 'package:jellybris/providers/updateLike.dart';
 import 'package:jellybris/screens/EditScreen.dart';
 import 'package:jellybris/screens/downloaderScreen.dart';
 import 'package:jellybris/screens/readingScreen.dart';
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
@@ -156,6 +157,9 @@ class _InfoScreenState extends State<InfoScreen> {
     setState(() => entry.isFavorited = newValue);
     await _saveEntry();
     try {
+      await AchievementService.instance.onFavoriteChanged();
+    } catch (_) {}
+    try {
       await ReadingSyncController.instance.onFavoriteChanged(
         itemId: entry.id,
         isFavorite: newValue,
@@ -173,10 +177,19 @@ class _InfoScreenState extends State<InfoScreen> {
   }
 
   Future<void> _toggleRead() async {
+    final previous = entry.progress;
+    final next = previous >= 100 ? 0.0 : 100.0;
     setState(() {
-      entry.progress = entry.progress >= 100 ? 0 : 100;
+      entry.progress = next;
     });
     await _saveEntry();
+    try {
+      await AchievementService.instance.onManualProgressChanged(
+        itemId: entry.id,
+        previousProgress: previous,
+        nextProgress: next,
+      );
+    } catch (_) {}
   }
 
   Future<void> _edit() async {

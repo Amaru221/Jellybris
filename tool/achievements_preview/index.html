@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="es" data-theme="dark">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jellybris · Simulador de Logros</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-icon">🏆</span>
+      <div>
+        <strong>Jellybris · Simulador de Logros</strong>
+        <span>Vista previa local · pruebas de marcos (no aplicados a la app)</span>
+      </div>
+    </div>
+    <nav class="tabs" id="sceneTabs">
+      <button data-scene="framelab" class="active">✨ Marcos</button>
+      <button data-scene="all">Todos desbloqueados</button>
+      <button data-scene="partial">Parcial</button>
+      <button data-scene="locked">Bloqueados</button>
+      <button data-scene="popup">Popup de desbloqueo</button>
+      <button data-scene="showcase">Expositor en Estadísticas</button>
+      <button data-scene="rarities">Rarezas</button>
+    </nav>
+    <label class="frame-picker" title="Marco usado en todas las vistas de prueba">
+      <span>Marco</span>
+      <select id="frameSelect">
+        <option value="classic">Clásico (actual)</option>
+        <option value="radiant">A · Radiante</option>
+        <option value="runic">B · Rúnico</option>
+        <option value="crystal">C · Cristal</option>
+        <option value="heraldic">D · Heráldico</option>
+        <option value="laurel">E · Laurel</option>
+        <option value="arcane">F · Arcano</option>
+      </select>
+    </label>
+    <button class="ghost" id="themeToggle" title="Cambiar tema">☀️ Tema</button>
+  </header>
+
+  <main id="app"></main>
+
+  <script src="catalog.js"></script>
+  <script src="frames.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

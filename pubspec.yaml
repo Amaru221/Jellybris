@@ -161,6 +161,7 @@ flutter:
     - assets/images/logo_192.png
     - assets/images/NoCoverArt.png
     - assets/images/ProfilePicture.png
+    - assets/badges/
     - assets/epub_reader/
 
   generate: true

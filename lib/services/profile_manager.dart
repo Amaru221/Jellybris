@@ -14,6 +14,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/annotation_conflict.dart';
+import 'package:jellybris/models/achievement_local.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/favorite_local.dart';
@@ -21,6 +22,7 @@ import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/study_card.dart';
+import 'package:jellybris/services/achievement_controller.dart';
 import 'package:jellybris/services/secure_storage_service.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -74,6 +76,11 @@ final List<CollectionSchema<dynamic>> profileSchemas = [
   FavoriteLocalSchema,
   StudyCardSchema,
   StudyReviewLogSchema,
+  AchievementRecordSchema,
+  ReadingSessionLocalSchema,
+  ReadingDailyStatsSchema,
+  BookReadingHistorySchema,
+  AchievementCounterSchema,
 ];
 
 class ProfileRecord {
@@ -528,6 +535,10 @@ class ProfileManager {
     await _saveProfileSecureSession(profile, prefs);
 
     final isar = await openActiveDatabase(baseDataDir);
+    try {
+      await AchievementController.instance
+          .initialize(isar: isar, prefs: prefs);
+    } catch (_) {}
     await isar.writeTxn(() async {
       final previous = await isar.logins.where().findAll();
       if (previous.isNotEmpty) {
@@ -594,7 +605,11 @@ class ProfileManager {
       }
     } catch (_) {}
 
-    await openActiveDatabase(baseDataDir);
+    final isar = await openActiveDatabase(baseDataDir);
+    try {
+      await AchievementController.instance
+          .initialize(isar: isar, prefs: preferences);
+    } catch (_) {}
     localPath = await resolveLibraryDirectory();
     return target;
   }

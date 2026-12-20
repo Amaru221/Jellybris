@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import 'package:jellybris/providers/fixRichText.dart';
 import 'package:jellybris/widgets/ToggleEditPreviewButton.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/image_picker_service.dart';
 import 'package:isar/isar.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
@@ -47,6 +48,7 @@ class _EditScreenState extends State<EditScreen> {
   bool editMode = true;
   bool offline;
   bool changed = false;
+  bool _ratingTouched = false;
   Entry entry;
   _EditScreenState({
     required this.entry,
@@ -142,6 +144,17 @@ class _EditScreenState extends State<EditScreen> {
     await isar?.writeTxn(() async {
       await isar.entrys.put(entry);
     });
+    if (_ratingTouched && entry.rating >= 0) {
+      _ratingTouched = false;
+      try {
+        await AchievementService.instance.onRatingChanged(
+          itemId: entry.id,
+          rating: entry.rating,
+        );
+      } catch (e) {
+        logger.w('Could not record user rating achievement: $e');
+      }
+    }
   }
 
   Future<void> saveToServer() async {
@@ -480,8 +493,11 @@ class _EditScreenState extends State<EditScreen> {
       ),
       onRating: (double score) {
         entry.rating = score * 2;
+        if (interactive) {
+          changed = true;
+          _ratingTouched = true;
+        }
         setState(() {});
-        if (interactive) changed = true;
       },
     );
     return Wrap(

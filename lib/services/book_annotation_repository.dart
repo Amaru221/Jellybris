@@ -6,9 +6,12 @@
 // sync engine (Etapa 4). Deletions are soft deletes (tombstones) that keep the
 // record until the server confirms the removal.
 
+import 'dart:async';
+
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/annotation_search.dart';
 import 'package:jellybris/utils/annotation_id.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
@@ -362,6 +365,9 @@ class BookAnnotationRepository {
     await _isar.writeTxn(() async {
       await _isar.bookAnnotations.put(annotation);
     });
+    try {
+      unawaited(AchievementService.instance.onAnnotationsChanged());
+    } catch (_) {}
     return annotation;
   }
 
@@ -385,6 +391,9 @@ class BookAnnotationRepository {
     await _isar.writeTxn(() async {
       await _isar.bookAnnotations.putAll(list);
     });
+    try {
+      unawaited(AchievementService.instance.onAnnotationsChanged());
+    } catch (_) {}
     return list;
   }
 
@@ -404,6 +413,9 @@ class BookAnnotationRepository {
     await _isar.writeTxn(() async {
       await _isar.bookAnnotations.put(existing);
     });
+    try {
+      unawaited(AchievementService.instance.onAnnotationsChanged());
+    } catch (_) {}
     return existing;
   }
 
@@ -419,6 +431,9 @@ class BookAnnotationRepository {
     await _isar.writeTxn(() async {
       await _isar.bookAnnotations.put(existing);
     });
+    try {
+      unawaited(AchievementService.instance.onAnnotationsChanged());
+    } catch (_) {}
     return existing;
   }
 
@@ -429,6 +444,9 @@ class BookAnnotationRepository {
     await _isar.writeTxn(() async {
       await _isar.bookAnnotations.delete(existing.isarId);
     });
+    try {
+      unawaited(AchievementService.instance.onAnnotationsChanged());
+    } catch (_) {}
     return true;
   }
 

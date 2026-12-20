@@ -10,6 +10,7 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/models/favorite_dto.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/models/sync_error_record.dart';
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/annotation_sync_service.dart'
     show onlineConnectivityStream;
@@ -194,6 +195,16 @@ class ReadingSyncController extends ChangeNotifier {
     int pageInChapter = 0,
     int totalPagesInChapter = 0,
   }) async {
+    try {
+      unawaited(AchievementService.instance.onProgressChanged(
+        itemId: itemId,
+        percentage: percentage.clamp(0.0, 100.0).toDouble(),
+        isFinished: isFinished || percentage >= 100,
+        currentPage: currentPage,
+        totalPages: totalPages,
+        position: position,
+      ));
+    } catch (_) {}
     try {
       final canonicalId = canonicalItemId(itemId);
       final runtime = _runtime ??= await _runtimeFactory();

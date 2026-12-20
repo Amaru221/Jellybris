@@ -36,6 +36,14 @@ class Entry {
   String epubCfi = "";
   bool isFavorited = false;
 
+  /// Extended Jellyfin metadata used by the achievements system (Etapa 10).
+  List<String> authors = [];
+  List<String> authorIds = [];
+  List<String> authorCountries = [];
+  List<String> genres = [];
+  String language = "";
+  String seriesName = "";
+
   /// ComicInfoXML fields (for comics)
   String? writer;
   String? penciller;
@@ -67,6 +75,12 @@ class Entry {
     this.parentId = '',
     this.epubCfi = '',
     this.isFavorited = false,
+    List<String> authors = const [],
+    List<String> authorIds = const [],
+    List<String> authorCountries = const [],
+    List<String> genres = const [],
+    this.language = '',
+    this.seriesName = '',
     this.writer,
     this.penciller,
     this.inker,
@@ -78,7 +92,10 @@ class Entry {
     this.publisher,
     this.imprint,
     this.isarId = Isar.autoIncrement,
-  });
+  })  : authors = List<String>.of(authors),
+        authorIds = List<String>.of(authorIds),
+        authorCountries = List<String>.of(authorCountries),
+        genres = List<String>.of(genres);
 
   static Entry fromJson(Map<String, dynamic> json) {
     return Entry(
@@ -104,6 +121,19 @@ class Entry {
       parentId: json['parentId'] ?? '',
       epubCfi: json['epubCfi'] ?? '',
       isFavorited: json['isFavorited'] ?? false,
+      authors: json['authors'] != null
+          ? List<String>.from(json['authors'])
+          : const [],
+      authorIds: json['authorIds'] != null
+          ? List<String>.from(json['authorIds'])
+          : const [],
+      authorCountries: json['authorCountries'] != null
+          ? List<String>.from(json['authorCountries'])
+          : const [],
+      genres:
+          json['genres'] != null ? List<String>.from(json['genres']) : const [],
+      language: json['language'] ?? '',
+      seriesName: json['seriesName'] ?? '',
       writer: json['writer'],
       penciller: json['penciller'],
       inker: json['inker'],

@@ -4,6 +4,7 @@
 
 import 'dart:async';
 
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/annotation_api.dart';
 import 'package:jellybris/services/reading_sync_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -44,6 +45,13 @@ class ReadingSessionTracker {
   Future<void> startSession({required String itemId}) async {
     if (_sessionId != null) return;
     try {
+      await AchievementService.instance.onReadingSessionStarted(
+        itemId: itemId,
+      );
+    } catch (_) {
+      // Achievements are best-effort and never block reading.
+    }
+    try {
       final api = await _apiFactory();
       if (api == null) return;
       String deviceId = '';
@@ -70,6 +78,9 @@ class ReadingSessionTracker {
   }
 
   Future<void> heartbeat() async {
+    try {
+      await AchievementService.instance.onReadingSessionHeartbeat();
+    } catch (_) {}
     final api = _api;
     final sessionId = _sessionId;
     if (api == null || sessionId == null) return;
@@ -87,6 +98,11 @@ class ReadingSessionTracker {
     final api = _api;
     final sessionId = _sessionId;
     _stopLocal();
+    try {
+      await AchievementService.instance.onReadingSessionEnded();
+    } catch (_) {
+      // Achievements are best-effort and never block closing a reader.
+    }
     if (api == null || sessionId == null) return;
     try {
       await api.endSession(sessionId);

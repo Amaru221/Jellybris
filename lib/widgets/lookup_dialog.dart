@@ -4,6 +4,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -127,6 +128,13 @@ class _LookupDialogState extends State<LookupDialog> {
         _result = result;
         _loading = false;
       });
+      try {
+        if (widget.action == LookupAction.define) {
+          unawaited(AchievementService.instance.onDictionaryLookup());
+        } else if (widget.action == LookupAction.wikipedia) {
+          unawaited(AchievementService.instance.onWikipediaLookup());
+        }
+      } catch (_) {}
     } on LookupException catch (e) {
       if (!mounted) return;
       setState(() {

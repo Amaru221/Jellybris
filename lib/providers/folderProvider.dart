@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/services/achievement_service.dart';
 
 // This function takes the list of entries and creates folders if their parentId is not one of the categories
 // It adds the folder to the list of folders in a isar box
@@ -51,6 +52,9 @@ class CreateFolders {
         });
       }
     }
+    try {
+      await AchievementService.instance.onCollectionsChanged();
+    } catch (_) {}
   }
 
   static Future<void> getFolders(List<String> categories) async {

@@ -23,6 +23,7 @@ import 'package:provider/provider.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
+import 'package:jellybris/services/achievement_controller.dart';
 import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/update_installer.dart';
@@ -30,6 +31,7 @@ import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/utils/scroll_behavior.dart';
 import 'package:jellybris/variables.dart';
+import 'package:jellybris/widgets/achievement_celebration_overlay.dart';
 import 'package:jellybris/widgets/updateDialog.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:path/path.dart' as p;
@@ -142,6 +144,11 @@ Future<void> main() async {
   );
   final isar = await ProfileManager.instance.openActiveDatabase(dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
+  try {
+    await AchievementController.instance.initialize(isar: isar, prefs: prefs);
+  } catch (e) {
+    logger.w('Could not initialize achievements: $e');
+  }
 
   // Resume queued/incomplete downloads from the previous session.
   unawaited(DownloadManager.instance.init());
@@ -235,6 +242,9 @@ class MyApp extends StatelessWidget {
                 ? themeChangeNotifier.oledTheme
                 : ThemeChangeNotifier.buildTheme(Brightness.dark),
             themeMode: themeChangeNotifier.themeMode,
+            builder: (context, child) => AchievementCelebrationHost(
+              child: child ?? const SizedBox.shrink(),
+            ),
             home: _StartupGate(
               url: url,
               username: username,

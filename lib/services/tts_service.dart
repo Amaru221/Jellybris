@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:jellybris/services/achievement_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String ttsRatePreference = 'ttsSpeechRate';
@@ -931,6 +932,11 @@ class TtsController extends ChangeNotifier {
     state = TtsPlaybackState.speaking;
     _notify();
     await _speakCurrent();
+    if (state == TtsPlaybackState.speaking) {
+      try {
+        unawaited(AchievementService.instance.onTtsStarted());
+      } catch (_) {}
+    }
   }
 
   Future<void> _speakCurrent() async {

@@ -116,6 +116,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 7. Madurez de sincronización y anotaciones | ✅ Completada (100 %) | E7-T1..E7-T7 completadas: centro de conflictos, búsqueda global offline, exportar/importar y backup/restore con integridad, diagnóstico avanzado de sincronización, ajustes del lector por Client Data Blobs y panel de administración del plugin (`0.2.2.0`); prueba de integración Etapa 7 sobre Isar real, `flutter test` 293/293, `flutter analyze lib` sin errores, plugin 142/142 y release app `v2.4.4` (`2.4.4+10`) con Windows/Android/Linux y 10 assets con SHA-256. |
 | 8. Descargas y lectura aumentada | ✅ Completada (100 %) | E8-T1..E8-T4 completadas: `DownloadManager` con cola persistente por prioridad/concurrencia, pausa/reanudación/cancelación, `Range`/`If-Range`, reintentos con backoff, integridad (tamaño/firma ZIP-RAR/SHA-256) y UI en descarga/Descargas; TTS con `TtsController`/`flutter_tts` (EPUB capítulos, PDF páginas, selección, voz/idioma/velocidad y degradación clara en Linux); diccionario/traducción/Wikipedia con caché, privacidad, modo offline e interruptor de servicios externos; 49 pruebas nuevas (`flutter test` 342/342), `flutter analyze lib` sin errores, builds Windows/Android/Linux (Docker) y release `v2.5.0` (`2.5.0+12`) con 10 assets. |
 | 9. Estudio y perfiles multiusuario | ✅ Completada (100 %) | E9-T1 (modo estudio/flashcards con SM-2, generación desde anotaciones, sesiones de repaso, estadísticas y export/import JSON), E9-T2 (perfiles multiusuario con Isar/descargas/credenciales/preferencias aisladas, migración sin pérdida y cambio rápido) y E9-T3 (tests 414/414, docs `study-mode.md`/`profiles.md`, builds Windows/Android/Linux y release `v2.6.0`) completadas. |
+| 10. Sistema de logros | 🟡 Parcial (~90 %) | Implementado el sistema completo en la app: catálogo de 84 tarjetas, 5 rarezas con marcos geométricos, contador/barra y fases bloqueadas, servicio de métricas y eventos, Isar por perfil (`achievement_local`), metadatos Jellyfin (`Entry` + `fetchBooks`), hooks en lectores/TTS/diccionario/Wikipedia/valoraciones/anotaciones/favoritos/colecciones, expositor en Estadísticas, pantalla de logros, popup de celebración estilo Reddit y sincronización cliente por blobs (logros + valoraciones) con fusión monotónica. `flutter test` 428/428 y `flutter analyze lib` sin errores. Pendiente: añadir los GUIDs reservados al plugin externo (`Jellyfin.Plugin.Jellybris`) y builds/release (E10-T7). |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
@@ -174,6 +175,16 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 2026-12-16 | — | Almacenamiento del plugin en SQLite (`Microsoft.Data.Sqlite` 10.0.16) en `<DataPath>/Jellybris/annotations.db`, con `PRAGMA user_version`, WAL, clave `(UserId, Id)`, índices por `(UserId, ItemId)` y `UpdatedAt`, backups online e integrity check | Opción recomendada en E4-T4 por concurrencia, índices, migraciones y copias; `Microsoft.Data.Sqlite` 10.0.16 evita la vulnerabilidad conocida de SQLitePCLRaw 2.1.11 y fija 2.1.14 | E4-T4, E4-T5, E4-T11, E4-T12, docs del repo del plugin | Asistente |
 | 2026-12-17 | — | TTS con `flutter_tts` 4.2.5 vendorizado en `third_party/flutter_tts` (parche AGP 9 con Kotlin integrado); motor abstracto `TtsEngine` con degradación a no soportado en Linux/fallos | Es la opción multiplataforma madura (Windows/Android/iOS/macOS/Web); el vendorizado replica el patrón de `flutter_inappwebview_android` y evita el fallo de Gradle con `android.builtInKotlin=true`; Linux clásico (D-10) muestra aviso claro sin bloquear el lector | E8-T2, E8-T4, `pubspec.yaml`, `third_party/README.md` | Asistente |
 | 2026-12-17 | — | Diccionario/traducción/Wikipedia con servicios externos desactivables, caché opcional (memoria + `SharedPreferences`, máx. 80 entradas) y aviso de privacidad en diálogo y Configuración | Permite usar las ayudas al seleccionar texto sin acoplar el lector a la red; el usuario controla las peticiones externas y el modo offline siempre es explícito | E8-T3, E8-T4, `docs/reading-aids.md` | Asistente |
+| 2026-12-20 | D-11 | Sistema de logros: catálogo base de 80 logros del txt (corregido el conteo; el txt dice 80) + 4 tarjetas nuevas (Notas creadas, Diccionario, Wikipedia, Lectura en voz alta/TTS) = 84 tarjetas; rarezas estáticas por umbrales del txt (5 niveles); contador + barra de progreso por logro; logros multiphase con fases futuras bloqueadas; arte vacío permitido (`icon: ''`) | Aprobado por el usuario el 2026-12-20 (voz/TTS aclarado en D-16) | Etapa 10 completa | Usuario |
+| 2026-12-20 | D-12 | Redefiniciones aprobadas: Tarde de lluvia → sesión de tarde (17:00–20:00); Etiquetador → 5 colecciones (`Folder`); Crítico de bolsillo → valoraciones con `Entry.rating` (fases 1/5/10) sincronizadas por blob; Año nuevo/Cierre de telón → leer/terminar el 1 ene/31 dic; Doble formato → dos formatos digitales/ebook+audiolibro; Cazador de pendientes → empezar un favorito; Sin remordimientos → resetear a 0 % un libro con progreso previo > 0 %; Minimalista → 0 libros activos durante 7 días consecutivos; Número capicúa → total/sesión de páginas palindrómico ≥ 100 | Sin añadir estados ni campos nuevos de interfaz (respuesta "No" a estados DNF/Por leer); se usan datos existentes | Etapa 10, E10-T1/T3/T4/T5 | Usuario |
+| 2026-12-20 | D-13 | Ampliar captura de metadatos desde Jellyfin: autores, país del autor vía ítem Person (productionLocations), géneros, idioma original, serie y año; `Entry.rating` como valoración del usuario y sincronización de valoraciones por blob | El usuario confirma que los datos de autor vienen en Jellyfin | Etapa 10, E10-T2/T5; `Entry`, `fetchBooks`, plugin | Usuario |
+| 2026-12-20 | D-14 | Logros por perfil aislados en Isar y sincronizados entre dispositivos mediante Client Data Blobs del plugin (blob global de logros + blob global de valoraciones, GUIDs reservados) con fusión monotónica; modo degradado local si el plugin no está disponible/actualizado | Aprobado por el usuario | Etapa 10, E10-T5; requiere nueva versión del plugin con GUIDs reservados | Usuario |
+| 2026-12-20 | D-15 | Textos de logros sin requisito de idiomas (español base); no se añaden traducciones ARB para esta etapa | Aprobado por el usuario | Etapa 10, E10-T6 | Usuario |
+| 2026-12-20 | D-16 | El logro de voz usa el TTS existente (`ttsStarted`, lectura en voz alta), no dictado speech-to-text; añadir **Expositor de logros** dentro de la pantalla de Estadísticas de lectura (`ReadingStatisticsScreen`) y popup de celebración estilo Reddit al salir de la lectura cuando se completa un logro/fase | Aclaración y nuevos requisitos del usuario | Etapa 10, E10-T3/T4/T6 | Usuario |
+| 2026-12-20 | D-17 | Assets de logros convertidos de PNG a WebP (calidad 90, method=4, 1024×1024) en `assets/badges/` y registrados en `pubspec.yaml`; originales PNG conservados en la carpeta `logros` | Reducción de 23,8 MB a 2,3 MB (−90,4 %) sin pérdida apreciable para ilustraciones; el txt ya usaba rutas `.webp` | Etapa 10, E10-T1/T6 | Usuario |
+| 2026-12-20 | D-18 | Familias de marco definitivas por rareza: Común → Heráldico, Poco común → Radiante, Raro → Cristal, Épico → Arcano, Legendario → Radiante (con ornamentación legendaria completa). Efectos animados con reloj compartido (`AchievementFrameClock`): aura pulsante, barrido de brillo, arcos giratorios, rayos, gemas, orbes y partículas | Elegido por el usuario tras probar los conceptos en `tool/achievements_preview` | `lib/widgets/rarity_frame_painter.dart`, `lib/widgets/achievement_badge.dart`, E10-T6 | Usuario |
+| 2026-12-20 | D-19 | 13 iconos propios nuevos convertidos a WebP calidad 90 en `assets/badges/` (`completista`, `critico-bolsillo`, `notas-creadas`, `diccionario-buscas`, `wikipedia-buscas`, `tts-uso`, `archivero`, `aniversario`, `cazador-pendientes`, `reencuentro`, `ladrillo-domado`, `monstruo-tinta`, `bocado-rapido`) y asignados en `achievements_catalog.dart`; `tts-uso` deja de estar vacío | Archivos nuevos aportados por el usuario en la carpeta `logros` (25,1 MB PNG → 2,4 MB WebP) | `assets/badges/`, `lib/data/achievements_catalog.dart`, `tool/achievements_preview/catalog.js` | Usuario |
+| 2026-12-20 | D-20 | Plugin `Jellyfin.Plugin.Jellybris 0.2.5.0` publicado con `AchievementsGlobalItemId` y `RatingsGlobalItemId` accesibles sin ítem de biblioteca (GET/PUT/batch) y test de aislamiento; 150/150 tests | Necesario para sincronizar logros y valoraciones por Client Data Blobs (D-14) | Repo externo `Jellyfin.Plugin.Jellybris` release `v0.2.5.0` | Asistente |
 
 ---
 
@@ -806,6 +817,268 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
+## 12A. Etapa 10 (planificada) — Sistema de logros
+
+**Fecha de diseño:** 2026-12-20.
+**Estado:** 🟡 Parcial (~90 %) — implementación cliente completa (E10-T1..E10-T4, E10-T6) y sincronización cliente (E10-T5 parcial); pendiente la whitelist de GUIDs en el plugin externo y builds/release (E10-T7). Ver `docs/achievements.md`.
+**Fuentes:** `sistema-logros.txt` y las 13 imágenes de `D:\Personal-D\garcis\Proyects\JellyBookW\logros` (el txt también está en `C:\Users\null221\Downloads\sistema-logros.txt`).
+
+**Objetivo:** sistema de logros por perfil, offline-first, con catálogo tipado, rarezas estáticas de 5 niveles, contador y barra de progreso por logro, logros con fases, desbloqueo retroactivo seguro, sincronización entre dispositivos mediante Client Data Blobs del plugin y pantalla dedicada en la app.
+
+### 12A.1 Decisiones de diseño aprobadas (2026-12-20)
+
+- **Catálogo:** 80 logros base del txt + 4 tarjetas nuevas = **84 tarjetas**. Corrección: el txt dice "80 logros" y el conteo real de sus secciones es 14+12+10+10+8+10+8+8 = **80** (la sección 8 tiene 8 logros, no 10).
+- **Rarezas estáticas** según los umbrales del txt, sin depender de cuándo desbloqueó cada usuario (la app es local y no conoce tiempos globales):
+  - `common` (Común): inicio, rachas 2–5 días, primeras acciones. Borde fino mate neutro, forma circular.
+  - `uncommon` (Poco común): hábitos 7–14 días, géneros nuevos, acciones sencillas. Bisel suave/cinta discreta, forma hexagonal/redondeada.
+  - `rare` (Raro): rachas 20–45 días, libros 600+ págs., maratones moderados, secretos. Marco metálico sutil + destello estático, forma octogonal.
+  - `epic` (Épico): rachas 60–100 días, maratones, 25–50+ libros, hitos exigentes. Doble marco con gemas/esquinas + halo suave, forma de escudo angular.
+  - `legendary` (Legendario): 180–365 días, 100+ libros, 50 000 págs., 1 000 h, 250 libros/completista. Filigrana/laurel + micro-brillo animado solo al abrir el detalle, forma circular con laurel.
+- **Contador + barra por logro:** debajo de cada logro se muestra siempre un contador tipo `10 de 50` y una barra de progreso hacia el objetivo de la **fase activa** (o del logro si es de fase única). Al completar todas las fases, el contador queda lleno (`50 de 50`).
+- **Logros multiphase:** un logro puede tener N fases (p. ej. 5). Mientras la primera fase está activa (contador/barra sobre la primera), las demás fases aparecen como **bloqueadas** (silueta en gris/baja opacidad + candado/contorno punteado). Al superar una fase, esa fase queda desbloqueada, la siguiente pasa a ser la activa con su propio contador/barra y las posteriores siguen bloqueadas. El logro completo se considera desbloqueado cuando se cumplen todas sus fases; las fases intermedias muestran aviso de "Fase X de Y desbloqueada" y cuentan como medallas de fase, pero **Completista** cuenta tarjetas de logro completadas (fase final).
+- **Fases de los logros nuevos:**
+  - `notas-creadas` — Notas creadas: fases **1, 5, 10, 25, 50** notas (5 fases; rarezas Común → Poco común → Raro → Épico → Legendario).
+  - `diccionario-buscas` — Diccionario: fases **1, 5, 10, 25, 50** búsquedas exitosas (5 fases).
+  - `wikipedia-buscas` — Wikipedia: fases **1, 5, 10, 25, 50** búsquedas exitosas (5 fases).
+  - `critico-bolsillo` — Crítico de bolsillo (redefinido): fases **1, 5, 10** valoraciones de libros (3 fases; Común → Poco común → Raro).
+  - `tts-uso` — Lectura en voz alta (TTS): 1 fase (1 uso de TTS; hook `ttsStarted`). **No** es dictado por voz/speech-to-text: se usa el TTS ya existente (D-16).
+- **Textos:** español base; sin requisito de traducción ni de añadir claves ARB en esta etapa (D-15). El catálogo admite textos en cualquier idioma si se añaden después.
+- **Iconos faltantes:** si un logro no tiene arte, `icon: ''`; la UI pinta un medallón placeholder con el marco de su rareza y un símbolo genérico (sin romper ni ocultar la tarjeta).
+- **Valoración del usuario:** se reutiliza `Entry.rating` (campo "valoración" de `EditScreen`). Se sincroniza/comparte por blob global de valoraciones. Las valoraciones comunitarias importadas de Jellyfin (`communityRating`) **no** cuentan como acción del usuario.
+- **Metadatos ampliados desde Jellyfin** (D-13): autor/es, país del autor, géneros, idioma, serie y año; ver 12A.6.
+- **Sin estados nuevos** en la ficha (no se añade DNF ni "Por leer" ni campo de reseña): las redefiniciones usan datos existentes (ver 12A.4).
+- **Sincronización:** logros y valoraciones por perfil vía Client Data Blobs del plugin (D-14); sin sesión/plugin/red se guarda todo local y queda pendiente.
+- **Expositor de logros:** sección visible dentro de la pantalla de Estadísticas de lectura (`ReadingStatisticsScreen`), independiente del plugin/red, con los logros destacados (fijables) y acceso a la pantalla completa de logros (ver 12A.3.1).
+- **Celebración al salir de la lectura:** al cerrar un lector, si se completó un logro o fase durante la sesión, aparece una ventanita con efecto estilo Reddit de "logro desbloqueado" (ver 12A.3.2).
+
+### 12A.2 Assets e imágenes
+
+Las 13 imágenes originales son PNG 1024×1024 con fondo gris texturado opaco y están intactas en `D:\Personal-D\garcis\Proyects\JellyBookW\logros`. Se convierten a **WebP con calidad 90** (`method=4`, sin redimensionar) en `assets/badges/` con nombres normalizados: pasan de **23,8 MB a 2,3 MB (−90,4 %)** manteniendo 1024×1024, y se recortan dentro de la forma del medallón (no hace falta recortar transparencia). El arte queda intacto; la capa de rareza se dibuja encima en Flutter (`CustomPainter`), nunca se generan 84 imágenes ni 84 marcos.
+
+| Archivo origen | Nombre destino en `assets/badges/` | Familia / uso |
+|---|---|---|
+| `Marcapaginas con cinta dorada.png` | `streak-ribbon-flame.webp` | Rachas y constancia (llama) |
+| `pila de libros y reloj de arena.png` | `time-hourglass-books.webp` | Páginas y tiempo acumulado |
+| `pila de libros y lupa.png` | `volume-stack-magnifier.webp` | Volumen y libros terminados |
+| `libro con laurel y un sello.png` | `events-laurel-seal.webp` | Completista / hitos emblemáticos |
+| `libro abierto y ave fenix.png` | `events-phoenix-book.webp` | Eventos/resiliencia (Resurrección, aniversario) |
+| `buho libro y luna.png` | `schedule-owl-moon.webp` | Horarios y ritmos |
+| `libro con alas.png` | `speed-winged-book.webp` | Velocidad y maratones |
+| `libro mapa mundo y brujula.png` | `explore-world-map.webp` | Exploración (países, idiomas, géneros) |
+| `libro abierto y distintos formatos.png` | `explore-formats.webp` | Exploración — formatos |
+| `libro abierto y auriculares.png` | `explore-headphones.webp` | Audiolibro |
+| `comic abierto.png` | `explore-comic.webp` | Cómic/manga |
+| `libro con tic y pluma.png` | `habits-check-quill.webp` | Hábitos — citas, notas, valoraciones |
+| `libro con marcapaginas y un escudo.png` | `habits-bookmark-shield.webp` | Hábitos — colecciones, favoritos, saga |
+
+Nuevos logros sin arte asignado: `tts-uso` (vacío; no hay logo de voz/auriculares con libro que se use para audiolibro), `diccionario-buscas` y `wikipedia-buscas` usan `/assets/badges/volume-stack-magnifier.webp` y `/assets/badges/explore-world-map.webp` respectivamente si se aprueba; si no, quedan vacíos. `notas-creadas` usa `habits-check-quill.webp`.
+
+### 12A.3 Sistema visual, rarezas y tarjeta de logro
+
+- **Formas por rareza (`frameVariant`):** `common` → `circle`; `uncommon` → `bevel` (hexagonal/bisel con cinta); `rare` → `octagon` (marco metálico + destello estático); `epic` → `shield` (doble marco + gemas/esquinas + halo); `legendary` → `laurel` (filigrana/laurel + brillo dorado; animación de micro-brillo solo en el detalle y desactivada con `MediaQuery.disableAnimations`).
+- **Familia de marco aprobada (D-18, 2026-12-20):** Común → **Heráldico**; Poco común → **Radiante**; Raro → **Cristal**; Épico → **Arcano**; Legendario → **Radiante** (con rayos, aura fuerte, orbes y partículas legendarias). Efectos implementados en `RarityFramePainter` con un `AchievementFrameClock` compartido (~30 fps, se detiene sin badges animados) y respeto a `TickerMode`/`MediaQuery.disableAnimations`.
+- **Bloqueado:** arte en escala de grises (`ColorFiltered` matriz de luminancia) + opacidad 0,35–0,45 + contorno punteado. **Desbloqueado:** arte a color + marco de su rareza. No se comunica el nivel solo por color: cambian forma geométrica, medallón, etiqueta textual y `Semantics`.
+- **Tarjeta de logro (rejilla):**
+  1. Medallón con arte y marco de rareza (o placeholder si `icon` vacío).
+  2. Título y descripción breve.
+  3. Chip de rareza (`RARO`, `ÉPICO`, `LEGENDARIO`…) + chip de categoría.
+  4. **Fila de fases** (si `phases.length > 1`): slots ordenados; fases completadas con check/medalla mini, fase activa resaltada, fases futuras con candado + gris/baja opacidad.
+  5. **Contador** `${current} de ${target}` de la fase activa (p. ej. `10 de 50`) y **barra de progreso** (`LinearProgressIndicator`/custom con valor `current/target`, colores de la rareza y `Semantics` con valor numérico).
+  6. Estado: bloqueado / en progreso / desbloqueado (fecha local de desbloqueo en el detalle).
+- **Detalle:** medallón grande, rareza, categoría, descripción, progreso total, lista de fases con su estado/rareza, fecha de desbloqueo y nota de sincronización. En legendario se permite la animación de brillo.
+- **Aviso de desbloqueo dentro de la app:** las notificaciones completadas se encolan en `AchievementController.pendingCelebrations`; `notifiedAt`/`phaseNotifiedAt` evitan repetir. Durante una lectura no se interrumpe al lector: se difieren y se celebran al salir (12A.3.2). Las fases intermedias no cuentan para Completista.
+- **Pantalla:** `AchievementsScreen` accesible principalmente desde **Estadísticas de lectura → Expositor de logros → «Ver todos los logros»** (y opcionalmente desde Configuración/menú); cabecera con resumen `X de 84`, filtros por categoría y estado (todos/bloqueados/en progreso/desbloqueados), rejilla adaptativa (2 columnas móvil, 3–4 escritorio) con `RepaintBoundary`, y estado de sincronización (pendiente/sincronizado/plugin no disponible) sin bloquear la vista local.
+- **Accesibilidad:** `Semantics` por tarjeta con título, rareza, estado, contador `10 de 50`, fase `2 de 5`, y barras con `value`/`label`.
+
+#### 12A.3.1 Expositor de logros (dentro de Estadísticas de lectura)
+
+- **Ubicación:** sección/widget `AchievementsShowcase` dentro de `ReadingStatisticsScreen` (pantalla "Estadísticas de lectura"), **siempre visible y funcional en local** aunque falle la carga de estadísticas del plugin o no haya sesión/red (hoy la pantalla muestra una tarjeta de error si falla `GET /Jellybris/Statistics`; el expositor se carga aparte desde Isar y no queda tapado por ese error).
+- **Contenido:**
+  - Cabecera «Expositor de logros» + resumen `X de 84 logros` con barra de progreso global y chips de progreso por categoría (opcional/compacto).
+  - **Vitrina de 6 ranuras** (2×3 en móvil, 6×1 o 3×2 en escritorio): por defecto muestra los últimos logros desbloqueados (ordenados por `unlockedAt` descendente; se rellena con los más recientes/relevantes). El usuario puede **fijar/desfijar** hasta 6 logros destacados (`pinned`/orden en `AchievementRecord` o preferencia de perfil, sincronizado en el blob de logros); las ranuras libres se dibujan como medallón vacío con contorno punteado («Vacío / fija un logro»). Cada ranura muestra medallón con marco de rareza, título corto, contador/fase si aplica; al pulsarla abre el detalle del logro.
+  - Botón **«Ver todos los logros»** que abre `AchievementsScreen`; si aún no hay ninguno desbloqueado, el expositor muestra ranuras vacías con CTA para explorar el catálogo.
+  - Estado de sincronización compacto (pendiente/sincronizado/plugin no disponible) y, si aplica, botón de reintento.
+- **Componentes:** `AchievementsShowcase` reutiliza `AchievementBadge`/`RarityFramePainter` y se alimenta de `AchievementController` (mismo estado que la pantalla completa).
+
+#### 12A.3.2 Popup de logro desbloqueado estilo Reddit al salir de la lectura
+
+- **Disparo:** al cerrar cualquier lector (EPUB activo, EPUB clásico/Linux, PDF, CBZ/CBR y audiolibro) se finaliza la sesión local, se evalúan logros y se comprueba si durante esa sesión de lectura se completó alguna **fase** o **logro**. Las notificaciones generadas mientras hay un lector activo se marcan como diferidas (`deferredForReading`) y no se muestran hasta que el lector se cierra y la app vuelve a la pantalla anterior.
+- **Presentación:** ventanita flotante superpuesta (overlay no modal, sin bloquear interacción) con animación de entrada tipo Reddit:
+  - Tarjeta compacta redondeada con fondo del tema, borde/brillo de la rareza del logro, medallón que aparece con rebote/spring + destello radial y partículas/confeti (`CustomPainter`) en colores de la rareza; halo pulsante en legendario.
+  - Texto: «¡Logro desbloqueado!» (o «¡Fase X de Y desbloqueada!» para fases intermedias), nombre del logro, descripción breve y chip de rareza; si hay varios pendientes, contador `1 de N` y se muestran en cola uno tras otro.
+  - Auto-cierre a los ~3,5–4 s con salida suave; se puede cerrar tocando o deslizando; no roba foco ni interrumpe la lectura (se muestra solo tras salir).
+  - Haptics suaves en móvil (si están disponibles); con `MediaQuery.disableAnimations` se sustituye el movimiento/confeti por fade estático; `Semantics(liveRegion: true)` anuncia el logro.
+- **Arquitectura:** `AchievementCelebrationHost` global (en `MaterialApp.builder`/`Overlay` raíz) escucha `AchievementController.pendingCelebrations`; los lectores al hacer `dispose`/pop llaman a `ReadingSessionTracker.endSession()` + `AchievementController.onReadingSessionEnded()` y, tras el frame del pop, el host muestra la cola. Si la app se cierra antes de mostrar una celebración, queda persistida por `notifiedAt == null` y se muestra en el siguiente arranque sin duplicados. Los desbloqueos fuera de lectura (notas, búsquedas, valoraciones, expositor) pueden usar el mismo overlay o un snackbar discreto.
+- **Archivos/componentes:** `lib/widgets/achievement_celebration_overlay.dart` (`AchievementCelebrationHost`, `AchievementUnlockedPopup`, `ConfettiBurstPainter`), integración en `lib/main.dart`, `AchievementController` y los 5 lectores.
+
+### 12A.4 Catálogo: 80 logros base + 4 nuevos = 84 tarjetas
+
+**Convención de IDs:** kebab-case sin acentos derivado del título (`racha-30-dias`, `libros-50`, `paginas-1000`, etc.); IDs fijos para los nuevos y casos especiales (`notas-creadas`, `diccionario-buscas`, `wikipedia-buscas`, `tts-uso`, `critico-bolsillo`, `sin-remordimientos`, `cazador-pendientes`, `tarde-lluvia`, `etiquetador`, `anio-nuevo-hoja-nueva`, `cierre-teleton`, `doble-formato`).
+
+**Redefiniciones aprobadas (D-12):**
+
+| Logro | Regla definitiva |
+|---|---|
+| Tarde de lluvia | Sesión de lectura entre 17:00 y 20:00 (sin clima) |
+| Etiquetador | Crear 5 colecciones (`Folder`) en la biblioteca |
+| Crítico de bolsillo | Valorar libros con `Entry.rating` (fases 1, 5, 10; solo valoraciones hechas por el usuario; se sincroniza el blob de valoraciones) |
+| Año nuevo, hoja nueva | Iniciar una sesión de lectura el 1 de enero (hora local) |
+| Cierre de telón | Terminar un libro el 31 de diciembre (hora local) |
+| Doble formato | Leer el mismo libro en dos formatos distintos (mismo `itemId` con 2 formatos de anotación/archivo, o mismo título+autor normalizado en ebook/PDF/cómic/audiolibro) |
+| Cazador de pendientes | Iniciar la lectura de un libro marcado como favorito |
+| Sin remordimientos | Llevar un libro con progreso previo > 0 % de vuelta a 0 % (abandono implícito; sin estado DNF nuevo) |
+| Ladrillo domado / Monstruo de tinta / Bocado rápido | Usar `totalPages` cuando se conozca (PDF/CBZ/CBR y EPUB con total estimado por ubicaciones/caracteres); si no se conoce, el logro no progresa |
+| Minimalista | 0 libros "leyendo ahora" (`0 < progress < 100`) durante 7 días consecutivos (snapshot diario local) |
+| Número capicúa | Total acumulado de páginas leídas o páginas de una sesión es un palíndromo ≥ 100 |
+| Aniversario | 1 año desde `ProfileRecord.createdAt` (o fecha de primer arranque guardada por perfil) |
+| Resurrección | Volver a leer tras ≥ 30 días sin actividad registrada |
+| Caos controlado | 5 libros con `0 < progress < 100` simultáneamente |
+| Fuera de zona | Leer un libro de un género que no aparecía en el historial de libros leídos (el primer género leído no cuenta como "nuevo") |
+| Pasaporte literario / Vuelta al mundo | Leer libros de autores de 5 / 15 países distintos (país vía Jellyfin; si falta, no suma) |
+| Políglota | Leer un libro con `language` distinto al idioma habitual de la app/perfil |
+| No ficción al poder | Terminar 3 libros cuyos géneros correspondan a ensayo/ciencia/biografía (mapa de sinónimos configurable) |
+| Fiel a la saga | Terminar 3 libros con el mismo `seriesName` no vacío |
+| Cazador/Reencuentro | Reread detectado al terminar por segunda vez un libro ya terminado antes (historial local) |
+
+**Catálogo base (80) con rareza propuesta (los umbrales del txt):**
+
+- **1. Rachas y constancia (14):** Primera chispa — racha 2 días — Común; Calentando motores — 3 días — Común; Hábito en marcha — 5 días — Común; Semana de tinta — 7 días — Poco común; Dos semanas sin soltarlo — 10 días — Poco común; Quincena lectora — 14 días — Poco común; Veinte días de vértigo — 20 días — Raro; Mes de páginas — 30 días — Raro; Cuarentena literaria — 45 días — Raro; Dos meses de inercia — 60 días — Épico; Trimestre de papel — 90 días — Épico; Cien días de adicción — 100 días — Épico; Medio año entre líneas — 180 días — Legendario; Vuelta al sol lectora — 365 días — Legendario.
+- **2. Volumen y libros terminados (12):** Punto y final — 1 libro — Común; Dúo dinámico — 2 — Común; La tercera es la vencida — 3 — Común; Mano llena — 5 — Poco común; Docena cubierta — 12 — Raro; Veinticinco en el estante — 25 — Raro; Medio centenar — 50 — Épico; Club de los cien — 100 — Legendario; Biblioteca propia — 250 — Legendario; Ladrillo domado — libro > 600 págs. — Raro; Monstruo de tinta — libro > 1000 págs. — Épico; Bocado rápido — libro < 120 págs. — Poco común.
+- **3. Páginas y tiempo acumulado (10):** Primer millar — 1 000 págs. — Común; Cinco mil hojas — 5 000 — Poco común; Bosque talado — 10 000 — Raro; Océano de papel — 50 000 — Legendario; Hora punta — 1 h — Común; Jornada laboral — 8 h — Común; Fin de semana largo — 24 h — Poco común; Semana entera — 168 h — Raro; Mil horas de vuelo — 1 000 h — Legendario; Velocidad crucero — 50 págs. en un día — Poco común.
+- **4. Horarios y ritmos (10):** Búho nocturno — 00:00–04:00 — Común; Madrugador de tinta — 05:00–07:00 — Común; Café y capítulos — 07:00–09:00 — Común; Pausa del mediodía — 13:00–15:00 — Común; Tarde de lluvia — 17:00–20:00 — Común; Desconexión total — leer después de 22:00 en 5 días — Raro; Domingo de manta — sesión un domingo — Común; Lunes sin drama — ≥ 15 min un lunes antes de 09:00 — Raro; Atracón de sábado — 3 h un mismo sábado — Raro; Relojero — 30 sesiones de ≥ 20 min — Raro.
+- **5. Velocidad y maratones (8):** De una sentada — terminar libro en < 24 h — Raro; Fin de semana exprés — 2 libros el mismo fin de semana — Raro; Sprint literario — 100 págs. en un día — Raro; Sin pestañear — sesión continua de 2 h — Poco común; Maratoniano — sesión continua de 4 h — Épico; Mes relámpago — 5 libros en un mismo mes — Épico; Ráfaga corta — 3 días seguidos con ≥ 60 págs./día — Raro; Freno de mano — terminar libro empezado hace > 6 meses — Raro.
+- **6. Exploración, géneros y formatos (10):** Fuera de zona — género nuevo — Poco común; Pasaporte literario — 5 países de autor — Raro; Vuelta al mundo — 15 países — Épico; Políglota — idioma distinto — Raro; Doble formato — 2 formatos mismo libro — Raro; Oído atento — 1.er audiolibro — Común; Viñeta a viñeta — cómic/manga — Común; Clásico desempolvado — libro > 50 años — Raro; Novedad fresca — libro del año actual — Común; No ficción al poder — 3 libros de no ficción — Raro.
+- **7. Hábitos de librería y organización (8 base + 1 nueva):** Cazador de pendientes — empezar favorito — Común; Sin remordimientos — resetear progreso > 0 a 0 — Poco común; Reencuentro — releer — Raro; Coleccionista de citas — 25 subrayados/citas — Poco común; Archivero — 100 — Épico; Crítico de bolsillo — valorar 10 libros (fases 1/5/10) — [Común, Poco común, Raro]; Etiquetador — 5 colecciones — Común; Fiel a la saga — 3 libros de misma serie — Raro; **Notas creadas** (`notas-creadas`) — fases 1/5/10/25/50 notas — [Común, Poco común, Raro, Épico, Legendario].
+- **8. Eventos, resiliencia y secretos (8):** Resurrección — volver tras ≥ 30 días — Raro; Año nuevo, hoja nueva — leer el 1 de enero — Raro; Cierre de telón — terminar el 31 de diciembre — Épico; Aniversario — 1 año con la app — Raro; Minimalista — 0 activos 1 semana — Raro; Caos controlado — 5 leyendo a la vez — Poco común; Número capicúa — palíndromo ≥ 100 — Raro; Completista — 50 logros completados — Legendario.
+- **9. Herramientas de lectura (3 nuevas):** **Diccionario** (`diccionario-buscas`) — fases 1/5/10/25/50 búsquedas exitosas en diccionario — [Común, Poco común, Raro, Épico, Legendario]; **Wikipedia** (`wikipedia-buscas`) — fases 1/5/10/25/50 búsquedas exitosas en Wikipedia — [Común, Poco común, Raro, Épico, Legendario]; **Lectura en voz alta (TTS)** (`tts-uso`) — usa la lectura en voz alta al menos una vez (hook `ttsStarted`) — Común.
+
+**Nota sobre la lectura en voz alta (TTS):** el usuario aclaró que se refería al TTS existente, no a dictado por voz. El logro se dispara con `ttsStarted` cuando `TtsController` inicia correctamente una reproducción (capítulo/página/selección/audiolibro TTS); el contador `ttsUses` incrementa una vez por reproducción iniciada (no por cada frase). En plataformas donde el TTS no está disponible (p. ej. Linux clásico) el logro permanece bloqueado. No se añade dependencia ni UI de speech-to-text.
+
+**Definición de "nota" para el contador:** `BookAnnotation` activa (no borrada) con `kind == note` o `note` no vacío; crear/editar cuenta la anotación una vez; borrarla deja de contar. **Búsqueda exitosa:** `ReadingLookupService.lookup` devuelve resultado (online o caché) para `LookupAction.define` (diccionario) o `LookupAction.wikipedia` (Wikipedia); errores/offline/deshabilitado no cuentan.
+
+### 12A.5 Modelo de datos y arquitectura
+
+**Colecciones Isar nuevas (registradas en `profileSchemas` de `profile_manager.dart`, aisladas por perfil):**
+
+- `AchievementRecord` (`achievement_records`): `id` (id de logro, único), `completedPhases` (int), `currentValue` (double/int), `unlockedAt` (DateTime?), `phaseUnlockedAt` (List<DateTime>), `notifiedAt` (DateTime?), `phaseNotifiedAt` (List<DateTime>), `pinned` (bool), `pinnedOrder` (int), `dirty` (bool), `updatedAt` (DateTime), `lastSyncedAt` (DateTime?). Solo se crean/actualizan logros tocados; el catálogo es estático en código.
+- `ReadingSessionLocal` (`reading_sessions`): `id` (UUID), `itemId`, `startedAt`, `lastHeartbeatAt`, `endedAt`, `activeSeconds`, `pagesRead`, `maxContinuousSeconds`, `completedBook` (bool), `format` (epub/pdf/cbz/cbr/audiobook). Sustituye/amplía el tracking local de sesiones (hoy `ReadingSessionTracker` solo envía al plugin con sesión+red).
+- `ReadingDailyStats` (`reading_daily_stats`): `dateKey` (`yyyy-MM-dd` local, único), `readingSeconds`, `pagesRead`, `sessionsCount`, `qualifiedSessions` (≥ 20 min), `finishedBooks`, `startedBooks`, `activeBooksAtEnd`, `readAfter22`, `hourSlots` (máscara/bitset de horas con lectura), `weekday`. Base para rachas locales, horarios, minimalista, capicúa y velocidad.
+- `ReadingActivityLog`/`BookReadingHistory`: por `itemId` único: `firstStartedAt`, `lastReadAt`, `lastProgress`, `finishedCount`, `finishedAtList`, `formatsSeen` (Set/List<String>), `genresAtRead`, `language`, `authorCountries` (snapshot); `seenGenres` global en contadores. Permite De una sentada, Freno de mano, Reencuentro, Mes relámpago, Resurrección, Fuera de zona, Doble formato.
+- `AchievementCounter` (`achievement_counters`): `key` único y `value` int monotónico (`pagesTotal`, `dictionaryLookups`, `wikipediaLookups`, `ttsUses`, `ratingsCount`, `bestStreak`, etc.), `updatedAt`, `dirty`.
+- `AuthorMetadata` (opcional, o caché en `SharedPreferences`): `authorId`, `name`, `country`, `fetchedAt`; caché de país de autor desde Jellyfin.
+
+**Evaluador `AchievementService` / `AchievementController` (ChangeNotifier):**
+
+- Catálogo `lib/data/achievements_catalog.dart` (84 definiciones: id, título, descripción, categoría, icon, rareza(s), frameVariant, fases, tipo de regla, objetivo, evento fuente).
+- `evaluate()` combina: `Entry` (progreso/finalizados/rating/favorito/tipo/año/serie/género/idioma/autores), `Folder`, `BookAnnotation` activas, `ReadingProgressLocal`, colecciones locales de actividad, `AchievementCounter`, estadísticas del plugin (`ReadingStatisticsDto`: tiempo total, sesiones, racha actual/máxima, libros terminados) solo como *seed*/refuerzo cuando esté online.
+- **Primera pasada retroactiva segura** al abrir la app/actualizar: logros derivables del estado actual (libros terminados, citas/notas, colecciones, favoritos, valoraciones existentes, caos controlado, aniversario, viñeta/audiolibro, clásico/novedad si hay año, crítico, etc.). `unlockedAt` = ahora (no se inventan fechas). Rachas/tiempo usan `longestStreakDays`/`totalReadingSeconds` del plugin si está disponible; páginas/horas locales sin historial arrancan en 0 honestamente (solo avanzan desde la instalación de la función).
+- **Idempotencia:** recalcular no re-desbloquea ni notifica; `completedPhases`/`unlockedAt` se conservan. Notificación de fases/logros pendiente en `AchievementController.notifications` hasta `notifiedAt`.
+- **Eventos/hooks a instrumentar:** `ReadingSessionTracker` (inicio/heartbeat cada minuto/fin; registrar sesión local siempre, incluso sin Jellyfin), lectores al cambiar página/progreso (`onProgressChanged`: delta de páginas para PDF/CBZ/CBR; EPUB por delta de % × total estimado; audiolibro por tiempo), finalización (`isFinished`/progress ≥ 100), `BookAnnotationRepository.save/softDelete` (notas/citas), `ReadingLookupService`/`showLookupDialog` (resultado exitoso de dictionary/wikipedia), `EditScreen` al cambiar `rating` (valoración de usuario + blob), `Favorite` toggle, creación de `Folder`, reset de progreso > 0 → 0, arranque/reanudación de app y cambio de perfil, hook `ttsStarted` desde `TtsController` (inicio de reproducción TTS exitoso), y al completar un libro/abrir app se actualiza `ReadingDailyStats`. Al cerrar cada lector se llama a `AchievementController.onReadingSessionEnded()` para finalizar la sesión, evaluar y encolar/liberar las celebraciones diferidas.
+- **Sesión local:** duración activa con tope de inactividad (p. ej. 5 min sin heartbeat/página cuenta como pausa; `maxContinuousSeconds` para Sin pestañear/Maratoniano). Zona horaria local para franjas/días; el plugin usa UTC pero solo se usa como seed de totales.
+
+**Archivos previstos:**
+
+- `lib/data/achievements_catalog.dart`
+- `lib/models/achievement.dart` (modelo de catálogo/serialización JSON)
+- `lib/models/achievement_record.dart` + `.g.dart`, `lib/models/reading_activity.dart` + `.g.dart`
+- `lib/services/achievement_repository.dart`, `achievement_service.dart`, `achievement_controller.dart`, `achievement_sync_service.dart`
+- `lib/services/reading_session_tracker.dart` (ampliar con registro local)
+- `lib/widgets/achievement_badge.dart`, `rarity_frame_painter.dart`, `achievement_card.dart`, `achievement_showcase.dart`, `achievement_celebration_overlay.dart`
+- `lib/screens/achievements_screen.dart`; ampliar `lib/screens/reading_statistics_screen.dart` con `AchievementsShowcase`
+- `docs/achievements.md`; `workflow_state.md`/README actualizados.
+
+### 12A.6 Captura de metadatos y valoración (D-13)
+
+**Problema actual:** `Entry` solo guarda `tags` (no géneros), `releaseDate` (año de `productionYear`), `writer`/`publisher` (solo ComicInfo), `rating` importado de `communityRating` y `isFavorited`; `fetchBooks.dart` no pide ni persiste autor, géneros, idioma, serie ni país.
+
+**Cambios:**
+
+- Ampliar `Entry` con campos persistentes nuevos (compatibles con DB existente; valores por defecto vacíos): `authors` (`List<String>`), `authorIds` (`List<String>`), `authorCountries` (`List<String>`), `genres` (`List<String>`), `language` (`String`), `seriesName` (`String`). Mantener `releaseDate` como año/fecha y `tags`.
+- En `fetchBooks.dart`: ampliar `fieldsList` de la petición a Jellyfin con `Genres`, `People`, `ProductionLocations`, `OriginalLanguage`, `SeriesName`, `Studios`, `PremiereDate`, `ProviderIds` (y los que falten) y mapear:
+  - `authors`/`authorIds` desde `element.people` (roles Author/Writer; guardar id de persona).
+  - `genres` desde `element.genres` (fallback `tags`).
+  - `language` desde `element.originalLanguage` (o `dc:language` del EPUB al abrir/parsear).
+  - `seriesName` desde `element.seriesName` (o metadato EPUB `calibre:series`).
+  - `publicationYear`/fecha desde `productionYear`/`premiereDate` (reutilizar `releaseDate`).
+- **País del autor:** para cada `authorId` (o nombre) consultar el ítem Person de Jellyfin (`/Users/{userId}/Items/{personId}` o API equivalente de Tentacle) y leer `productionLocations`/`premiereDate`/`overview`; guardar país en `AuthorMetadata`/caché local para no repetir peticiones. Si Jellyfin no devuelve país para ese autor, `authorCountries` queda vacío y ese autor no suma a Pasaporte/Vuelta al mundo (no inventar país).
+- **Géneros de no ficción:** mapa de sinónimos/normalización configurable (ensayo, ciencia, biografía, memoria, divulgación, etc.) sobre `genres`/`tags`.
+- **Valoración del usuario:** `EditScreen` ya edita `Entry.rating` (escala 0–10 en el modelo, mostrada /5). Al guardar cambio de valoración: conservar `Entry.rating`, registrar la valoración en el blob global de valoraciones (`ratings`) como `{itemId: {rating, updatedAt}}` y notificar al evaluador (fases de Crítico de bolsillo y contador de valoraciones). En `fetchBooks`, no pisar una valoración local del usuario con `communityRating` (si existe valoración local en blob/registro, conservarla; si no, comportamiento actual). No cuentan valoraciones comunitarias sin acción del usuario.
+- **Doble formato / formatos:** usar `EntryType` + extensión del archivo/URL y `BookAnnotation.format`/sesiones locales; mismo `itemId` con dos formatos registrados o mismo `title+authors` normalizado en dos tipos (ebook/PDF/cómic/audiolibro).
+
+### 12A.7 Sincronización por Client Data Blobs (D-14)
+
+Se reutiliza la infraestructura E6/E7 (`ClientDataBlobLocal`, `ReadingSyncController.onBlobChanged`, `ReadingSyncEngine`, `ReadingSyncRepository`) y el patrón de `ReaderSettingsSyncService` (blob global reservado, merge por `updatedAt`/esquema, `dirty`, modo degradado). El servidor **no** interpreta el contenido (blob JSON opaco, límite 64 KiB UTF-8 por blob).
+
+- **Blob global de logros:** GUID reservado nuevo en el plugin (p. ej. `BlobsController.AchievementsGlobalItemId`, junto a `GlobalSettingsItemId`; el plugin actual 0.2.4.0 solo permite el GUID de ajustes sin ítem de biblioteca → se requiere release del plugin, p. ej. 0.2.5.0, para whitelistear el/los GUIDs nuevos). Payload versionado:
+  ```json
+  {
+    "schemaVersion": 1,
+    "kind": "achievements",
+    "scope": "global",
+    "updatedAt": "2026-12-20T12:00:00Z",
+    "achievements": {
+      "racha-30-dias": { "completedPhases": 1, "unlockedAt": "2026-12-01T08:00:00Z", "phaseUnlockedAt": ["2026-12-01T08:00:00Z"], "value": 30 }
+    },
+    "counters": { "pagesTotal": 1234, "dictionaryLookups": 12, "wikipediaLookups": 3, "ttsUses": 1, "ratingsCount": 4, "bestStreak": 30 },
+    "daily": { "2026-12-01": { "seconds": 1200, "pages": 45, "sessions": 1, "finished": 0, "active": 2, "flags": 1 } }
+  }
+  ```
+  El histórico local completo (sesiones/logs) no se sube; se sincroniza el estado derivado (logros/fases/contadores, preferencia de `pinned`/orden del expositor y agregado diario compacto de los últimos 365 días para rachas/horarios/minimalista). Si el tamaño se acerca a 64 KiB, se recorta `daily` más antiguo conservando contadores/logros (los logros ya desbloqueados nunca se pierden).
+- **Blob global de valoraciones:** segundo GUID reservado (`RatingsGlobalItemId`): `{schemaVersion:1, kind:"ratings", scope:"global", updatedAt, ratings: {itemId: {rating, updatedAt}}}`. Fusión por ítem: gana `updatedAt` más reciente; si empata, se conserva el valor local. Permite compartir/sincronizar las valoraciones del usuario entre dispositivos y alimenta Crítico de bolsillo.
+- **Reglas de fusión de logros (monotónica):**
+  - `completedPhases`: máximo; `unlockedAt`/`phaseUnlockedAt[i]`: el más temprano no nulo; `value`/contadores: máximo; `daily`: por fecha, máximo de campos o suma según campo (definir por campo: `seconds` máximo/suma con tope, `pages` máximo, `finished` máximo; documentado y testeado); nunca se pierde un desbloqueo. Ante empate gana el payload remoto y se aplica localmente; si hay `409` inesperado se re-fusiona.
+  - Las valoraciones se fusionan por ítem como arriba.
+- **Disparadores:** login/cambio de perfil (pull+push), arranque de app, cambios locales con debounce (~400 ms), `syncNow` manual desde Ajustes/diagnóstico, recuperación de conectividad. `AchievementController` expone estado (`idle/syncing/synced/pluginUnavailable/error`, pendientes, última sincronización) y botón "Sincronizar logros".
+- **Modo degradado:** sin sesión Jellyfin, sin red, plugin ausente o versión antigua → todo funciona local; los blobs quedan `dirty` pendientes; la UI muestra aviso discreto y reintenta. No se requiere plugin para desbloquear logros.
+- **Aislamiento:** los blobs se guardan por `userId` (claim del token en el plugin) y las colecciones Isar por perfil; al cambiar de perfil se cierra/abre la BD y se recarga el estado del perfil activo.
+- **Plugin (repo externo):** añadir whitelist de los GUIDs reservados de logros/valoraciones en `BlobsController` (GET/PUT/batch sin ítem de biblioteca), tests de aislamiento entre usuarios y de límite 64 KiB, documentar payloads y publicar release. El cliente tolera plugin sin los GUIDs (trata como no disponible y reintenta más tarde).
+
+### 12A.8 Tareas planificadas (Etapa 10)
+
+- [x] **E10-T1 — Catálogo, modelos y assets de logros.**
+  - Crear `achievements_catalog.dart` con las 84 tarjetas, fases, rarezas, iconos, categorías, reglas y helpers de serialización JSON (esquema del txt + `phases`/progreso).
+  - Copiar/normalizar las 13 imágenes a `assets/badges/`, registrar en `pubspec.yaml`; soporte de `icon: ''` con placeholder.
+  - Tests de catálogo: 84 ids únicos, categorías/rarezas válidas, fases ordenadas, iconos existentes o vacíos, JSON round-trip.
+  - **Hecho:** `lib/models/achievement.dart`, `lib/data/achievements_catalog.dart`, 13 WebP en `assets/badges/` (registrados en `pubspec.yaml`), `test/achievements_test.dart`.
+- [x] **E10-T2 — Captura de metadatos y valoración de usuario.**
+  - Ampliar `Entry` y codegen; actualizar `fetchBooks.dart` (campos Jellyfin), parseo EPUB de idioma/serie, servicio/caché de país de autor vía persona de Jellyfin; migración compatible.
+  - `EditScreen`: registrar valoración de usuario y blob de valoraciones; no pisar rating local en `fetchBooks`.
+  - Tests de mapeo de metadatos, país de autor (con/sin datos), preservación de rating local y migración.
+  - **Hecho:** campos `authors/authorIds/authorCountries/genres/language/seriesName` en `Entry` + codegen, `fetchBooks` solicita `Genres/People/ProductionLocations/Studios` y enriquece país de autor en segundo plano, `EditScreen.saveToDevice` registra la valoración tocada y `fetchBooks` preserva la valoración local.
+- [x] **E10-T3 — Tracking local de actividad y eventos.**
+  - Colecciones Isar de sesiones/día/historial/contadores; `ReadingSessionTracker` con registro local offline; hooks en lectores, anotaciones, lookups, TTS (`ttsStarted`), favoritos, colecciones y reset de progreso.
+  - Reglas de notas/citas, diccionario, Wikipedia, TTS, valoraciones y páginas/tiempo; tests con reloj inyectable y BD Isar real/temporal.
+  - **Hecho:** `lib/models/achievement_local.dart/.g.dart`, `lib/services/achievement_repository.dart`, hooks en `reading_session_tracker.dart`, `reading_sync_controller.dart`, `book_annotation_repository.dart`, `tts_service.dart`, `lookup_dialog.dart`, `infoScreen.dart`, `folderProvider.dart` y `EditScreen.dart`.
+- [x] **E10-T4 — Evaluador, fases y persistencia por perfil.**
+  - `AchievementRepository`/`AchievementService`/`AchievementController`; evaluación retroactiva segura, fases, idempotencia, notificaciones diferidas/cola de celebraciones, integración de estadísticas del plugin como seed; registro en `profileSchemas`.
+  - Tests de cada regla, fases (5 fases con futuras bloqueadas), no duplicación, aislamiento entre perfiles, cambio de perfil, diferimiento de celebraciones durante lectura y liberación al salir.
+  - **Hecho:** `lib/services/achievement_service.dart`, `achievement_controller.dart`, registro de las 5 colecciones en `profileSchemas`, evaluación silenciosa inicial y monotónica, aislamiento por perfil, `onProgressChanged` de `ReadingSyncController` desacoplado para funcionar online/offline.
+- [~] **E10-T5 — Sincronización de logros y valoraciones por blobs + plugin.**
+  - `AchievementSyncService` con blobs globales reservados, fusión monotónica, `dirty`, debounce, `409`, modo degradado, tamaño 64 KiB y disparadores.
+  - Cambios en el repositorio del plugin (GUIDs reservados, tests, release) y tests de cliente (push/pull/conflicto/offline/plugin antiguo).
+  - **Hecho (cliente):** `lib/services/achievement_sync_service.dart` con GUIDs `achievementsGlobalItemId` y `ratingsGlobalItemId`, fusión monotónica de logros/contadores/diario, fusión de valoraciones por `updatedAt`, comparación canónica, push/pull/conflicto, estado degradado en el controlador y tests de merge/sync.
+  - **Pendiente (externo):** whitelist de los dos GUIDs reservados en `BlobsController` del repositorio `Jellyfin.Plugin.Jellybris`, tests de aislamiento/límite y release del plugin.
+- [x] **E10-T6 — UI de logros, expositor y celebración estilo Reddit.**
+  - `AchievementBadge`/`RarityFramePainter`/`AchievementCard`/`AchievementsScreen`: 5 marcos y geometrías, bloqueado/en progreso/desbloqueado, contador `X de Y`, barra de progreso por logro/fase activa, fila de fases con futuras bloqueadas, placeholder sin icono, filtros, resumen, estado de sync, `Semantics`.
+  - `AchievementsShowcase` integrado en `ReadingStatisticsScreen` (visible offline aunque falle el plugin): resumen `X de 84`, 6 ranuras fijables/destacadas, medallón vacío, botón «Ver todos los logros», estado de sync.
+  - `AchievementCelebrationHost`/`AchievementUnlockedPopup` (overlay raíz estilo Reddit: medallón con rebote, brillo/confeti, cola de pendientes, auto-cierre, cierre táctil, `disableAnimations`, `Semantics(liveRegion)`) mostrado al salir de cualquier lector si se completó logro/fase; integración en los 5 lectores y `main.dart`.
+  - Tests de widgets: contador/barra, 5 fases con 1 activa y 4 bloqueadas, rarezas/geometría, estados bloqueado/desbloqueado, icono vacío, accesibilidad, responsive, sincronización visible, expositor en estadísticas (con y sin error de plugin) y popup/cola de celebración al salir de lectura.
+  - **Hecho:** `lib/widgets/rarity_frame_painter.dart`, `achievement_badge.dart`, `achievement_card.dart`, `achievement_showcase.dart`, `achievement_celebration_overlay.dart`, `lib/screens/achievements_screen.dart`, integración en `reading_statistics_screen.dart`, `main.dart` y los 5 lectores vía `ReadingSessionTracker.endSession()`.
+- [~] **E10-T7 — Integración, documentación, builds y release.**
+  - `docs/achievements.md`; actualizar `workflow_state.md`, README y versión; `flutter analyze lib`, `flutter test`, builds Windows/Android/Linux (Docker), release con assets y SHA-256; prueba visual con datos reales/mock.
+  - **Hecho:** `docs/achievements.md`, `workflow_state.md` actualizado, `flutter test` 428/428 y `flutter analyze lib` sin errores.
+  - **Pendiente:** actualizar README/versión, builds de release Windows/Android/Linux y publicación de assets.
+
+### Criterio de cierre de Etapa 10
+
+- Existen las 84 tarjetas con rareza, icono o placeholder, contador `X de Y`, barra de progreso y fases correctas; los 80 logros base y 4 nuevos están definidos con sus reglas y rarezas (incluido `tts-uso` con `ttsStarted`).
+- Cada logro desbloquea de forma idempotente y por perfil; los retroactivos seguros se desbloquean al actualizar sin inventar fechas; los que requieren historial avanzan desde el registro local.
+- Metadatos ampliados desde Jellyfin y valoraciones del usuario funcionan; logros y valoraciones se sincronizan entre dispositivos por blobs del plugin con modo degradado offline y sin pérdida de desbloqueos.
+- El **Expositor de logros** es visible y operativo dentro de Estadísticas de lectura incluso sin plugin/red, y al salir de un lector con logro/fase completado aparece el popup de celebración estilo Reddit (con cola, accesibilidad y respeto a `disableAnimations`).
+- Tests de catálogo/reglas/fases/sync/UI en verde, `flutter analyze lib` sin errores, builds y releases actualizadas.
+
+---
+
 ## 13. Backlog futuro (fuera del alcance de estas etapas)
 
 - Exportar/importar anotaciones y compartirlas entre usuarios (diferido por D-04).
@@ -897,10 +1170,14 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-17 | Asistente | 8 | E8-T4 — Integración, pruebas, documentación y release de Etapa 8: docs `downloads.md`/`reading-aids.md`, README EN actualizado, versión `2.5.0+12`, `third_party/README.md`, workflow_state actualizado y release `v2.5.0` | `bdbdc9c` | `flutter test` 342/342; `flutter analyze lib` sin errores; `Jellybris-Windows-x64.zip` (25,8 MB), `Jellybris-Setup-Windows-x64.exe` (25,9 MB), `Jellybris-Android.apk` (53,8 MB), `Jellybris-Linux-x64.tar.gz` (20 MB) y `jellybris_2.5.0+12_amd64.deb` (17 MB) + `.sha256`; package Windows y Linux (Docker) correctos |
 | 2026-12-17 | Asistente | 8 | Fix TTS v2.5.1 — Extracción de capítulos EPUB por callback (`requestChapterText`/`onChapterText` + `Completer`, caché y fallback síncrono `getCurrentChapterText`) para evitar `"{}"`; modo audiolibro con `sanitizeTextForSpeech` y `splitTextForTts` por párrafos/frases (sin puntuación, comillas, símbolos, URLs; números y abreviaturas normalizados); aviso de modo audiolibro en el panel; versión `2.5.1+13` y release `v2.5.1` con 10 assets | `0b42d0e` | `assets/epub_reader/reader.js`, `lib/screens/readingScreens/epubReader.dart`, `lib/services/tts_service.dart`, `lib/widgets/tts_panel.dart`, `docs/reading-aids.md`, `test/tts_service_test.dart`, `test/tts_panel_test.dart`, `test/reading_aids_integration_test.dart`; `flutter test` 351/351; `flutter analyze lib` sin errores; builds release Windows/Android/Linux (Docker) correctas; release https://github.com/Amaru221/Jellybris/releases/tag/v2.5.1 |
 | 2026-12-17 | Asistente | 8 | UX lectura v2.5.2 — `TtsUtterance` con pausas de coma/punto y coma/frase/párrafo y espera en `TtsController`; resaltado de la frase actual y avance automático de páginas en EPUB (`jb-tts-highlight`, `ttsHighlightSentence`, `makeTtsHighlightVisible`) y PDF (`tts_text_highlight.dart`, overlay ámbar, `onActivate`); barra de progreso como loader indeterminado en los 5 lectores; eliminado el bloqueo del progreso al 99 % (`math.max` en EPUB y `clampedProgress >`) permitiendo bajar al volver al inicio; títulos reales en conflictos de anotaciones resolviendo GUID compacto/canónico; traducciones ES en Continuar leyendo, ficha y edición (ARB en/es/es_US + gen-l10n); `download_manager` sin carrera de borrado en Windows; versión `2.5.2+14` y release `v2.5.2` con 10 assets | `544863c` | `lib/services/tts_service.dart`, `lib/utils/tts_text_highlight.dart`, `assets/epub_reader/reader.js`, lectores, `reader_progress_bar.dart`, `annotation_conflicts_screen.dart`, `continueReadingScreen.dart`, `infoScreen.dart`, `EditScreen.dart`, ARB, `docs/reading-aids.md`, README, tests; `flutter test` 367/367; `flutter analyze lib` sin errores; builds release Windows/Android/Linux (Docker) correctas; release https://github.com/Amaru221/Jellybris/releases/tag/v2.5.2 |
+| 2026-12-20 | Asistente | 10 | E10-T1..E10-T6 (cliente) — Sistema de logros: 84 tarjetas (80 base + 4 nuevas), rarezas y marcos geométricos, contador/barra y fases bloqueadas, catálogo/JSON, modelos Isar por perfil, servicio de métricas/eventos, hooks en lectores/TTS/diccionario/Wikipedia/valoraciones/anotaciones/favoritos/colecciones, metadatos Jellyfin ampliados, expositor en Estadísticas, pantalla de logros, popup de celebración estilo Reddit y sincronización cliente por blobs (logros + valoraciones) con fusión monotónica. Assets WebP en `assets/badges/` (23,8 MB → 2,3 MB) | — | `lib/data/achievements_catalog.dart`, `lib/models/achievement*.dart`, `lib/services/achievement_*.dart`, `lib/widgets/achievement_*.dart`, `rarity_frame_painter.dart`, `lib/screens/achievements_screen.dart`, `docs/achievements.md`, `test/achievements_test.dart`; `flutter test` 428/428; `flutter analyze lib` sin errores; pendientes: whitelist de GUIDs en plugin externo y builds/release (E10-T7) |
+| 2026-12-20 | Asistente | 10 | Marcos definitivos (D-18), 13 iconos nuevos (D-19) y plugin 0.2.5.0 (D-20): `RarityFramePainter` con Heráldico/Radiante/Cristal/Arcano y efectos animados con reloj compartido; 13 PNG nuevos convertidos a WebP en `assets/badges/` y asignados en catálogo/preview; plugin externo actualizado con GUIDs reservados de logros/valoraciones, 150/150 tests y release `v0.2.5.0` | — (plugin `0bbb35b` / tag `v0.2.5.0`) | `lib/widgets/rarity_frame_painter.dart`, `lib/widgets/achievement_badge.dart`, `lib/data/achievements_catalog.dart`, `assets/badges/*.webp`, `tool/achievements_preview/*`; `flutter test` 428/428; plugin release https://github.com/Amaru221/Jellyfin.Plugin.Jellybris/releases/tag/v0.2.5.0 |
 
 ### Próxima tarea recomendada al retomar
 
 ✅ Etapa 8 completada (app `v2.5.2` / `2.5.2+14` y plugin `0.2.3.0`). Pendientes externos: E4-T12/E5-T9 (validación E2E contra Jellyfin 12.4 real; la imagen Docker `12.4.0` no está disponible) y E3-T5 (compilación macOS/iOS con Xcode). Etapa 9 completada: app v2.6.0 (2.6.0+16) y plugin 0.2.4.0; pendientes externos E4-T12/E5-T9 y E3-T5.
+
+🛠️ **Etapa 10 — Sistema de logros:** implementación cliente completada (E10-T1..E10-T4, E10-T6). Pendientes: whitelist de GUIDs de logros/valoraciones en el plugin externo `Jellyfin.Plugin.Jellybris` (E10-T5) y builds/release (E10-T7). Ver `docs/achievements.md`.
 
 ---
 
