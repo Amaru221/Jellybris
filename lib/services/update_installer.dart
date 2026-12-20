@@ -26,14 +26,22 @@ import 'package:jellybris/variables.dart';
 enum UpdateInstallResult { started, needsPermission, openedReleasePage }
 
 class UpdateInstaller {
-  UpdateInstaller(this.service);
+  UpdateInstaller(
+    this.service, {
+    UpdatePlatform? platformOverride,
+    Future<Directory> Function()? temporaryDirectoryResolver,
+  })  : _platformOverride = platformOverride,
+        _temporaryDirectoryResolver =
+            temporaryDirectoryResolver ?? getTemporaryDirectory;
 
   final UpdateService service;
+  final UpdatePlatform? _platformOverride;
+  final Future<Directory> Function() _temporaryDirectoryResolver;
 
   static const MethodChannel _androidChannel =
       MethodChannel('com.amaru221.jellybris/updater');
 
-  UpdatePlatform get platform => currentUpdatePlatform();
+  UpdatePlatform get platform => _platformOverride ?? currentUpdatePlatform();
 
   String get appImagePath => Platform.environment['APPIMAGE'] ?? '';
 
@@ -51,7 +59,7 @@ class UpdateInstaller {
       assetFor(release) != null;
 
   Future<Directory> _stagingRoot(AppRelease release) async {
-    final temp = await getTemporaryDirectory();
+    final temp = await _temporaryDirectoryResolver();
     final safeVersion = release.version.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
     final root = Directory(p.join(temp.path, 'jellybris_update', safeVersion));
     try {
