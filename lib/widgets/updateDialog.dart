@@ -5,6 +5,7 @@
 import 'package:flutter/material.dart';
 import 'package:jellybris/providers/updateProvider.dart';
 import 'package:jellybris/services/update_service.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 Future<void> showUpdateAvailableDialog(
   BuildContext context,
@@ -44,8 +45,8 @@ class _UpdateDialog extends StatelessWidget {
             : 'This release does not include an automatic update package for this platform yet. You can download it from GitHub.';
 
         return AlertDialog(
-          icon: const Icon(Icons.system_update_alt),
-          title: const Text('New version available'),
+          icon: Icon(Icons.system_update_alt),
+          title: Text(context.l10n.newVersionAvailable),
           content: SizedBox(
             width: 500,
             child: SingleChildScrollView(
@@ -59,20 +60,20 @@ class _UpdateDialog extends StatelessWidget {
                         ?.copyWith(fontWeight: FontWeight.w600),
                   ),
                   if (dateLabel.isNotEmpty) ...[
-                    const SizedBox(height: 4),
+                    SizedBox(height: 4),
                     Text(
                       'Published $dateLabel',
                       style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant),
                     ),
                   ],
-                  const SizedBox(height: 14),
-                  const Text('Release notes',
+                  SizedBox(height: 14),
+                  Text(context.l10n.releaseNotes,
                       style: TextStyle(fontWeight: FontWeight.w600)),
-                  const SizedBox(height: 6),
+                  SizedBox(height: 6),
                   Container(
                     width: double.infinity,
-                    constraints: const BoxConstraints(maxHeight: 200),
+                    constraints: BoxConstraints(maxHeight: 200),
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: theme.colorScheme.surfaceContainerHighest
@@ -89,13 +90,13 @@ class _UpdateDialog extends StatelessWidget {
                     ),
                   ),
                   if (!canAuto) ...[
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(Icons.info_outline,
                             size: 18, color: theme.colorScheme.primary),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Expanded(
                           child: Text(platformNote,
                               style: theme.textTheme.bodySmall?.copyWith(
@@ -105,13 +106,13 @@ class _UpdateDialog extends StatelessWidget {
                     ),
                   ],
                   if (downloading) ...[
-                    const SizedBox(height: 14),
+                    SizedBox(height: 14),
                     LinearProgressIndicator(
                       value: updater.totalBytes > 0
                           ? updater.downloadProgress
                           : null,
                     ),
-                    const SizedBox(height: 6),
+                    SizedBox(height: 6),
                     Text(
                       _progressLabel(updater),
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -119,7 +120,7 @@ class _UpdateDialog extends StatelessWidget {
                     ),
                   ],
                   if (!downloading && status != null && status.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     Text(
                       status,
                       style: theme.textTheme.bodySmall
@@ -127,13 +128,13 @@ class _UpdateDialog extends StatelessWidget {
                     ),
                   ],
                   if (error != null && error.isNotEmpty) ...[
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Icon(Icons.error_outline,
                             size: 18, color: theme.colorScheme.error),
-                        const SizedBox(width: 8),
+                        SizedBox(width: 8),
                         Expanded(
                           child: Text(
                             error,
@@ -157,35 +158,35 @@ class _UpdateDialog extends StatelessWidget {
                         updater.skipCurrentVersion();
                         Navigator.of(context).pop();
                       },
-                child: const Text('Skip this version'),
+                child: Text(context.l10n.skipThisVersion),
               ),
             TextButton(
               onPressed:
                   downloading ? null : () => Navigator.of(context).pop(),
-              child: const Text('Later'),
+              child: Text(context.l10n.later),
             ),
             TextButton.icon(
               onPressed: downloading ? null : () => updater.openReleasePage(),
-              icon: const Icon(Icons.open_in_new, size: 16),
-              label: const Text('GitHub'),
+              icon: Icon(Icons.open_in_new, size: 16),
+              label: Text(context.l10n.githubLabel),
             ),
             if (canAuto)
               FilledButton.icon(
                 onPressed: downloading ? null : () => updater.installUpdate(),
                 icon: downloading
-                    ? const SizedBox(
+                    ? SizedBox(
                         width: 16,
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2),
                       )
-                    : const Icon(Icons.system_update_alt, size: 18),
+                    : Icon(Icons.system_update_alt, size: 18),
                 label: Text(downloading ? 'Updating…' : 'Update now'),
               )
             else
               FilledButton.icon(
                 onPressed: downloading ? null : () => updater.openReleasePage(),
-                icon: const Icon(Icons.open_in_new, size: 18),
-                label: const Text('Open on GitHub'),
+                icon: Icon(Icons.open_in_new, size: 18),
+                label: Text(context.l10n.openOnGitHub),
               ),
           ],
         );

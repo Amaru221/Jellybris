@@ -5,7 +5,7 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/deleteComic.dart';
 import 'package:jellybris/screens/infoScreen.dart';
@@ -65,7 +65,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not open folder: $e')),
+        SnackBar(content: Text(context.l10n.couldNotOpenFolder('$e'))),
       );
     }
   }
@@ -83,28 +83,28 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
-          icon: const Icon(Icons.refresh_rounded),
+          icon: Icon(Icons.refresh_rounded),
           tooltip: loc?.refresh ?? 'Refresh',
           onPressed: _reload,
         ),
         title: Text(
           loc?.downloads ?? 'Downloads',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
         actions: [
           if (compactAppBar)
             IconButton(
               tooltip: 'Open library folder',
-              icon: const Icon(Icons.folder_open_rounded),
+              icon: Icon(Icons.folder_open_rounded),
               onPressed: _openLibraryFolder,
             )
           else
             TextButton.icon(
               onPressed: _openLibraryFolder,
-              icon: const Icon(Icons.folder_open_rounded, size: 19),
-              label: const Text('Open library folder'),
+              icon: Icon(Icons.folder_open_rounded, size: 19),
+              label: Text(context.l10n.openLibraryFolder),
             ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
         ],
       ),
       body: Column(
@@ -118,7 +118,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               future: _entriesFuture,
               builder: (context, snapshot) {
                 if (snapshot.connectionState != ConnectionState.done) {
-                  return const Center(child: CircularProgressIndicator());
+                  return Center(child: CircularProgressIndicator());
                 }
                 if (snapshot.hasError) {
                   return Center(child: Text('${snapshot.error}'));
@@ -134,14 +134,14 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           Icon(Icons.download_for_offline_outlined,
                               size: 64,
                               color: theme.colorScheme.onSurfaceVariant),
-                          const SizedBox(height: 14),
+                          SizedBox(height: 14),
                           Text(
                             loc?.noBooksFound ??
                                 'No books have been downloaded yet',
                             textAlign: TextAlign.center,
                             style: theme.textTheme.titleMedium,
                           ),
-                          const SizedBox(height: 8),
+                          SizedBox(height: 8),
                           Text(
                             'Open a book from your library and choose Download to read it offline.',
                             textAlign: TextAlign.center,
@@ -155,11 +155,11 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                 }
                 return Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1040),
+                    constraints: BoxConstraints(maxWidth: 1040),
                     child: ListView.separated(
                       padding: const EdgeInsets.all(22),
                       itemCount: entries.length,
-                      separatorBuilder: (_, __) => const SizedBox(height: 10),
+                      separatorBuilder: (_, __) => SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final entry = entries[index];
                         return Card(
@@ -185,7 +185,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                       radius: 8,
                                     ),
                                   ),
-                                  const SizedBox(width: 16),
+                                  SizedBox(width: 16),
                                   Expanded(
                                     child: Column(
                                       crossAxisAlignment:
@@ -195,11 +195,11 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                           entry.title,
                                           maxLines: 2,
                                           overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(
+                                          style: TextStyle(
                                               fontSize: 17,
                                               fontWeight: FontWeight.w700),
                                         ),
-                                        const SizedBox(height: 4),
+                                        SizedBox(height: 4),
                                         Text(
                                           [
                                             entry.type == EntryType.audiobook
@@ -217,7 +217,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                                       .onSurfaceVariant),
                                         ),
                                         if (entry.progress > 0) ...[
-                                          const SizedBox(height: 8),
+                                          SizedBox(height: 8),
                                           ClipRRect(
                                             borderRadius:
                                                 BorderRadius.circular(4),
@@ -231,10 +231,10 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                                       ],
                                     ),
                                   ),
-                                  const SizedBox(width: 12),
+                                  SizedBox(width: 12),
                                   IconButton(
                                     tooltip: loc?.delete ?? 'Delete download',
-                                    icon: const Icon(Icons.delete_outline),
+                                    icon: Icon(Icons.delete_outline),
                                     onPressed: () => _delete(entry),
                                   ),
                                 ],
@@ -274,7 +274,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
     if (tasks.isEmpty) return const SizedBox.shrink();
     final theme = Theme.of(context);
     return ConstrainedBox(
-      constraints: const BoxConstraints(maxHeight: 280),
+      constraints: BoxConstraints(maxHeight: 280),
       child: Card(
         margin: const EdgeInsets.fromLTRB(22, 16, 22, 0),
         child: Column(
@@ -285,8 +285,8 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
               padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
               child: Row(
                 children: [
-                  const Icon(Icons.downloading, size: 20),
-                  const SizedBox(width: 8),
+                  Icon(Icons.downloading, size: 20),
+                  SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Download queue (${activeTasks.length} active)',
@@ -295,17 +295,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                     ),
                   ),
                   IconButton(
-                    key: const Key('downloadQueuePauseAll'),
+                    key: Key('downloadQueuePauseAll'),
                     tooltip: 'Pause all',
-                    icon: const Icon(Icons.pause_circle_outline),
+                    icon: Icon(Icons.pause_circle_outline),
                     onPressed: activeTasks.isEmpty
                         ? null
                         : () => manager.pauseAll(),
                   ),
                   IconButton(
-                    key: const Key('downloadQueueResumeAll'),
+                    key: Key('downloadQueueResumeAll'),
                     tooltip: 'Resume all',
-                    icon: const Icon(Icons.play_circle_outline),
+                    icon: Icon(Icons.play_circle_outline),
                     onPressed:
                         tasks.any((t) => t.state == DownloadTaskState.paused)
                             ? () => manager.resumeAll()
@@ -367,7 +367,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           IconButton(
                             key: Key('downloadQueuePause-${task.entryId}'),
                             tooltip: 'Pause',
-                            icon: const Icon(Icons.pause),
+                            icon: Icon(Icons.pause),
                             onPressed: () => manager.pause(task.id),
                           ),
                         if (task.state == DownloadTaskState.paused ||
@@ -375,13 +375,13 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           IconButton(
                             key: Key('downloadQueueResume-${task.entryId}'),
                             tooltip: 'Resume',
-                            icon: const Icon(Icons.play_arrow),
+                            icon: Icon(Icons.play_arrow),
                             onPressed: () => manager.resume(task.id),
                           ),
                         IconButton(
                           key: Key('downloadQueueCancel-${task.entryId}'),
                           tooltip: 'Cancel',
-                          icon: const Icon(Icons.close),
+                          icon: Icon(Icons.close),
                           onPressed: () async {
                             if (task.state == DownloadTaskState.failed) {
                               await manager.remove(task.id);

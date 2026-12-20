@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:flutter_star/flutter_star.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/Author.dart';
 import 'package:jellybris/providers/deleteComic.dart';

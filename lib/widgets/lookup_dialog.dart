@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 Future<void> showLookupDialog(
   BuildContext context, {
@@ -47,7 +48,7 @@ class LookupDialog extends StatefulWidget {
 class _LookupDialogState extends State<LookupDialog> {
   late final ReadingLookupService _service =
       widget.service ?? ReadingLookupService();
-  LookupSettings _settings = const LookupSettings();
+  LookupSettings _settings = LookupSettings();
   bool _loading = true;
   LookupResult? _result;
   String? _error;
@@ -152,13 +153,13 @@ class _LookupDialogState extends State<LookupDialog> {
         ? '${widget.query.substring(0, 180)}…'
         : widget.query;
     return Dialog(
-      key: const Key('lookupDialog'),
+      key: Key('lookupDialog'),
       insetPadding: EdgeInsets.symmetric(
         horizontal: width < 480 ? 12 : 32,
         vertical: 24,
       ),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 600, maxHeight: 680),
+        constraints: BoxConstraints(maxWidth: 600, maxHeight: 680),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -167,7 +168,7 @@ class _LookupDialogState extends State<LookupDialog> {
               child: Row(
                 children: [
                   Icon(_actionIcon(widget.action)),
-                  const SizedBox(width: 10),
+                  SizedBox(width: 10),
                   Expanded(
                     child: Text(
                       '${widget.action.dialogTitle} · ${widget.action.label}',
@@ -178,7 +179,7 @@ class _LookupDialogState extends State<LookupDialog> {
                   ),
                   IconButton(
                     tooltip: 'Cerrar',
-                    icon: const Icon(Icons.close),
+                    icon: Icon(Icons.close),
                     onPressed: () => Navigator.of(context).pop(),
                   ),
                 ],
@@ -197,31 +198,31 @@ class _LookupDialogState extends State<LookupDialog> {
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(fontStyle: FontStyle.italic),
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     _buildLanguageControls(theme),
-                    const SizedBox(height: 10),
+                    SizedBox(height: 10),
                     Row(
                       children: [
                         FilledButton.icon(
-                          key: const Key('lookupSearchButton'),
+                          key: Key('lookupSearchButton'),
                           onPressed: _loading || !_settings.externalServicesEnabled
                               ? null
                               : _run,
-                          icon: const Icon(Icons.search, size: 18),
+                          icon: Icon(Icons.search, size: 18),
                           label: Text(_result == null ? 'Buscar' : 'Buscar de nuevo'),
                         ),
-                        const Spacer(),
+                        Spacer(),
                         if (_result != null && _result!.fromCache)
                           Chip(
-                            avatar: const Icon(Icons.save_outlined, size: 16),
-                            label: const Text('Caché'),
+                            avatar: Icon(Icons.save_outlined, size: 16),
+                            label: Text(context.l10n.cacheLabel),
                             visualDensity: VisualDensity.compact,
                           ),
                       ],
                     ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     _buildResult(theme),
-                    const SizedBox(height: 12),
+                    SizedBox(height: 12),
                     _buildPrivacyBox(theme),
                   ],
                 ),
@@ -259,7 +260,7 @@ class _LookupDialogState extends State<LookupDialog> {
         isExpanded: true,
         decoration: InputDecoration(
           labelText: label,
-          border: const OutlineInputBorder(),
+          border: OutlineInputBorder(),
           isDense: true,
         ),
         items: [
@@ -280,20 +281,20 @@ class _LookupDialogState extends State<LookupDialog> {
         children: [
           Expanded(
             child: dropdown(
-              key: const Key('lookupSourceLanguage'),
+              key: Key('lookupSourceLanguage'),
               label: 'Origen',
               value: _settings.translationSource,
               onChanged: (v) =>
                   _updateSettings(_settings.copyWith(translationSource: v)),
             ),
           ),
-          const Padding(
+          Padding(
             padding: EdgeInsets.symmetric(horizontal: 8),
             child: Icon(Icons.arrow_forward),
           ),
           Expanded(
             child: dropdown(
-              key: const Key('lookupTargetLanguage'),
+              key: Key('lookupTargetLanguage'),
               label: 'Destino',
               value: _settings.translationTarget,
               onChanged: (v) =>
@@ -305,7 +306,7 @@ class _LookupDialogState extends State<LookupDialog> {
     }
     if (widget.action == LookupAction.define) {
       return dropdown(
-        key: const Key('lookupDictionaryLanguage'),
+        key: Key('lookupDictionaryLanguage'),
         label: 'Idioma del diccionario',
         value: _settings.dictionaryLanguage,
         onChanged: (v) =>
@@ -313,7 +314,7 @@ class _LookupDialogState extends State<LookupDialog> {
       );
     }
     return dropdown(
-      key: const Key('lookupWikipediaLanguage'),
+      key: Key('lookupWikipediaLanguage'),
       label: 'Idioma de Wikipedia',
       value: _settings.wikipediaLanguage,
       onChanged: (v) =>
@@ -323,14 +324,14 @@ class _LookupDialogState extends State<LookupDialog> {
 
   Widget _buildResult(ThemeData theme) {
     if (_loading) {
-      return const Padding(
+      return Padding(
         padding: EdgeInsets.symmetric(vertical: 28),
         child: Center(child: CircularProgressIndicator()),
       );
     }
     if (_error != null) {
       return Column(
-        key: const Key('lookupError'),
+        key: Key('lookupError'),
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Icon(
@@ -344,31 +345,31 @@ class _LookupDialogState extends State<LookupDialog> {
                 ? theme.colorScheme.primary
                 : theme.colorScheme.error,
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Text(
             _error!,
             textAlign: TextAlign.center,
             style: theme.textTheme.bodyMedium,
           ),
-          const SizedBox(height: 12),
+          SizedBox(height: 12),
           Wrap(
             spacing: 8,
             alignment: WrapAlignment.center,
             children: [
               if (_disabled)
                 FilledButton.icon(
-                  key: const Key('lookupEnableExternal'),
+                  key: Key('lookupEnableExternal'),
                   onPressed: () => _updateSettings(
                       _settings.copyWith(externalServicesEnabled: true)),
-                  icon: const Icon(Icons.public, size: 18),
-                  label: const Text('Activar servicios externos'),
+                  icon: Icon(Icons.public, size: 18),
+                  label: Text(context.l10n.enableExternalServices),
                 )
               else
                 OutlinedButton.icon(
-                  key: const Key('lookupRetryButton'),
+                  key: Key('lookupRetryButton'),
                   onPressed: _run,
-                  icon: const Icon(Icons.refresh, size: 18),
-                  label: const Text('Reintentar'),
+                  icon: Icon(Icons.refresh, size: 18),
+                  label: Text(context.l10n.actionRetry),
                 ),
             ],
           ),
@@ -379,20 +380,20 @@ class _LookupDialogState extends State<LookupDialog> {
     if (result == null) return const SizedBox.shrink();
     if (widget.action == LookupAction.translate) {
       return Column(
-        key: const Key('lookupTranslationResult'),
+        key: Key('lookupTranslationResult'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (result.title != null)
             Text(result.title!,
                 style: theme.textTheme.labelLarge
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-          const SizedBox(height: 6),
+          SizedBox(height: 6),
           SelectableText(
             result.translation ?? '',
             style: theme.textTheme.titleMedium
                 ?.copyWith(fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 8),
+          SizedBox(height: 8),
           Align(
             alignment: Alignment.centerRight,
             child: TextButton.icon(
@@ -400,17 +401,17 @@ class _LookupDialogState extends State<LookupDialog> {
                 Clipboard.setData(
                     ClipboardData(text: result.translation ?? ''));
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Traducción copiada')),
+                  SnackBar(content: Text(context.l10n.translationCopied)),
                 );
               },
-              icon: const Icon(Icons.copy, size: 16),
-              label: const Text('Copiar'),
+              icon: Icon(Icons.copy, size: 16),
+              label: Text(context.l10n.actionCopy),
             ),
           ),
           for (final entry in result.entries) ...[
-            const Divider(),
+            Divider(),
             Text(entry.heading, style: theme.textTheme.labelMedium),
-            const SizedBox(height: 2),
+            SizedBox(height: 2),
             Text(entry.body, style: theme.textTheme.bodyMedium),
           ],
         ],
@@ -418,7 +419,7 @@ class _LookupDialogState extends State<LookupDialog> {
     }
     if (widget.action == LookupAction.wikipedia) {
       return Column(
-        key: const Key('lookupWikipediaResult'),
+        key: Key('lookupWikipediaResult'),
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
@@ -427,19 +428,19 @@ class _LookupDialogState extends State<LookupDialog> {
                 ?.copyWith(fontWeight: FontWeight.bold),
           ),
           if (result.subtitle != null && result.subtitle!.isNotEmpty) ...[
-            const SizedBox(height: 2),
+            SizedBox(height: 2),
             Text(result.subtitle!,
                 style: theme.textTheme.bodySmall
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
           ],
-          const SizedBox(height: 10),
+          SizedBox(height: 10),
           SelectableText(result.extract ?? ''),
           if (result.articleUrl != null && result.articleUrl!.isNotEmpty) ...[
-            const SizedBox(height: 10),
+            SizedBox(height: 10),
             Align(
               alignment: Alignment.centerRight,
               child: OutlinedButton.icon(
-                key: const Key('lookupOpenWikipedia'),
+                key: Key('lookupOpenWikipedia'),
                 onPressed: () async {
                   final uri = Uri.tryParse(result.articleUrl!);
                   if (uri == null) return;
@@ -448,8 +449,8 @@ class _LookupDialogState extends State<LookupDialog> {
                         mode: LaunchMode.externalApplication);
                   } catch (_) {}
                 },
-                icon: const Icon(Icons.open_in_browser, size: 18),
-                label: const Text('Abrir en el navegador'),
+                icon: Icon(Icons.open_in_browser, size: 18),
+                label: Text(context.l10n.openInBrowser),
               ),
             ),
           ],
@@ -457,7 +458,7 @@ class _LookupDialogState extends State<LookupDialog> {
       );
     }
     return Column(
-      key: const Key('lookupDefinitionResult'),
+      key: Key('lookupDefinitionResult'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
@@ -472,26 +473,26 @@ class _LookupDialogState extends State<LookupDialog> {
               ),
             ),
             if (result.subtitle != null && result.subtitle!.isNotEmpty) ...[
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Text(result.subtitle!,
                   style: theme.textTheme.bodyMedium
                       ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             ],
           ],
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         for (var i = 0; i < result.entries.length; i++) ...[
-          if (i > 0) const Divider(height: 16),
+          if (i > 0) Divider(height: 16),
           Text(
             '${i + 1}. ${result.entries[i].heading}',
             style: theme.textTheme.labelLarge
                 ?.copyWith(color: theme.colorScheme.primary),
           ),
-          const SizedBox(height: 2),
+          SizedBox(height: 2),
           SelectableText(result.entries[i].body),
           if (result.entries[i].example != null &&
               result.entries[i].example!.isNotEmpty) ...[
-            const SizedBox(height: 4),
+            SizedBox(height: 4),
             Text(
               '«${result.entries[i].example!}»',
               style: theme.textTheme.bodySmall
@@ -522,19 +523,19 @@ class _LookupDialogState extends State<LookupDialog> {
             ),
           ),
           SwitchListTile(
-            key: const Key('lookupExternalSwitch'),
+            key: Key('lookupExternalSwitch'),
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: const Text('Servicios externos'),
+            title: Text(context.l10n.externalServices),
             value: _settings.externalServicesEnabled,
             onChanged: (value) => _updateSettings(
                 _settings.copyWith(externalServicesEnabled: value)),
           ),
           SwitchListTile(
-            key: const Key('lookupCacheSwitch'),
+            key: Key('lookupCacheSwitch'),
             dense: true,
             contentPadding: EdgeInsets.zero,
-            title: const Text('Guardar resultados en caché'),
+            title: Text(context.l10n.saveResultsInCache),
             value: _settings.cacheEnabled,
             onChanged: (value) =>
                 _updateSettings(_settings.copyWith(cacheEnabled: value)),

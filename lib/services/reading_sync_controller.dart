@@ -7,6 +7,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
+import 'package:jellybris/l10n/service_localizations.dart';
 import 'package:jellybris/models/favorite_dto.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/models/sync_error_record.dart';
@@ -87,25 +88,33 @@ typedef ReadingSyncRuntimeFactory = Future<ReadingSyncRuntime?> Function();
 typedef ReadingSyncOnlineStreamFactory = Stream<bool> Function();
 
 String readingSyncErrorMessage(AnnotationApiException error) {
+  final l = ServiceLocalizations.current;
   switch (error.kind) {
     case AnnotationApiErrorKind.pluginUnavailable:
-      return 'Sincronización de lectura no disponible: instala o actualiza el plugin Jellybris a la versión 0.2.0.0 en Jellyfin. El progreso y tus datos siguen guardándose en local.';
+      return l?.syncReadingPluginUnavailable ??
+          'Sincronización de lectura no disponible: instala o actualiza el plugin Jellybris a la versión 0.2.0.0 en Jellyfin. El progreso y tus datos siguen guardándose en local.';
     case AnnotationApiErrorKind.notConfigured:
-      return 'Inicia sesión en Jellyfin para sincronizar el progreso de lectura.';
+      return l?.syncReadingNotConfigured ??
+          'Inicia sesión en Jellyfin para sincronizar el progreso de lectura.';
     case AnnotationApiErrorKind.notAuthenticated:
-      return 'La sesión de Jellyfin ha caducado. Vuelve a iniciar sesión.';
+      return l?.syncReadingNotAuthenticated ??
+          'La sesión de Jellyfin ha caducado. Vuelve a iniciar sesión.';
     case AnnotationApiErrorKind.forbidden:
-      return 'No tienes acceso a este libro en Jellyfin.';
+      return l?.syncReadingForbidden ??
+          'No tienes acceso a este libro en Jellyfin.';
     case AnnotationApiErrorKind.notFound:
       return error.message;
     case AnnotationApiErrorKind.validationError:
       return error.message;
     case AnnotationApiErrorKind.serverError:
-      return 'El servidor Jellyfin ha devuelto un error. El progreso sigue guardado en local.';
+      return l?.syncReadingServerError ??
+          'El servidor Jellyfin ha devuelto un error. El progreso sigue guardado en local.';
     case AnnotationApiErrorKind.networkError:
-      return 'Sin conexión con Jellyfin. El progreso se guardará en local y se subirá al reconectar.';
+      return l?.syncReadingNetworkError ??
+          'Sin conexión con Jellyfin. El progreso se guardará en local y se subirá al reconectar.';
     case AnnotationApiErrorKind.invalidResponse:
-      return 'El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.';
+      return l?.syncReadingInvalidResponse ??
+          'El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.';
   }
 }
 

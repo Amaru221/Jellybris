@@ -5,6 +5,7 @@ import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/utils/annotation_sync_status.dart';
 import 'package:jellybris/widgets/annotation_sync_banner.dart';
 import 'package:jellybris/widgets/annotations_panel.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 
 class _FakeSyncController extends AnnotationSyncController {
   _FakeSyncController(this._state)
@@ -124,6 +125,9 @@ void main() {
       AnnotationSyncController? syncController,
     }) {
       return MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: MediaQuery(
           data: MediaQueryData(
             size: Size(width, 800),
@@ -241,6 +245,9 @@ void main() {
       bool? narrow;
       bool? wide;
       await tester.pumpWidget(MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: MediaQuery(
           data: const MediaQueryData(size: Size(360, 800)),
           child: Builder(builder: (context) {
@@ -250,6 +257,9 @@ void main() {
         ),
       ));
       await tester.pumpWidget(MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: MediaQuery(
           data: const MediaQueryData(size: Size(1280, 800)),
           child: Builder(builder: (context) {
@@ -323,6 +333,9 @@ void main() {
       ));
       addTearDown(controller.dispose);
       await tester.pumpWidget(MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: Builder(
             builder: (context) => TextButton(

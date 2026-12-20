@@ -6,6 +6,8 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/l10n/l10n.dart';
+import 'package:jellybris/l10n/service_localizations.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/annotation_conflict.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
@@ -18,7 +20,7 @@ import 'dart:ffi' hide Size;
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:provider/provider.dart';
 import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/providers/themeProvider.dart';
@@ -294,6 +296,10 @@ class MyApp extends StatelessWidget {
                 ? themeChangeNotifier.oledTheme
                 : ThemeChangeNotifier.buildTheme(Brightness.dark),
             themeMode: themeChangeNotifier.themeMode,
+            builder: (context, child) {
+              ServiceLocalizations.current = AppLocalizations.of(context);
+              return child ?? const SizedBox.shrink();
+            },
             home: _StartupGate(
               url: url,
               username: username,

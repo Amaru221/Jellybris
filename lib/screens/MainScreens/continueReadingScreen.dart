@@ -6,7 +6,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/screens/downloaderScreen.dart';
@@ -192,9 +192,7 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      _isSpanish(context)
-                          ? 'Los libros que empieces en cualquier dispositivo aparecerán aquí.'
-                          : 'Books you start on any device will appear here.',
+                      context.l10n.continueReadingEmptyHint,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.bodyMedium
                           ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
@@ -230,9 +228,6 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
     );
   }
 }
-
-bool _isSpanish(BuildContext context) =>
-    Localizations.localeOf(context).languageCode.toLowerCase() == 'es';
 
 class _ContinueReadingCard extends StatelessWidget {
   final ContinueReadingItem item;

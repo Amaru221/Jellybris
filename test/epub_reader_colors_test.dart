@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/utils/epub_reader_colors.dart';
 import 'package:jellybris/widgets/epub_reading_colors_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -85,6 +86,9 @@ void main() {
       await setViewSize(tester, const Size(1280, 800));
       EpubReaderColors? result;
       await tester.pumpWidget(MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: EpubColorsButton(
             current: const EpubReaderColors.followApp(),
@@ -117,6 +121,9 @@ void main() {
       await setViewSize(tester, const Size(360, 800));
       EpubReaderColors? result;
       await tester.pumpWidget(MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: EpubColorsButton(
             current: const EpubReaderColors.followApp(),
@@ -149,6 +156,9 @@ void main() {
       await setViewSize(tester, const Size(1280, 800));
       EpubReaderColors? result;
       await tester.pumpWidget(MaterialApp(
+        locale: const Locale('es'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
         home: Scaffold(
           body: EpubColorsButton(
             current: const EpubReaderColors(

@@ -16,7 +16,7 @@ import 'package:isar/isar.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
 import 'package:jellybris/models/entry.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/variables.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
 import 'package:tentacle/tentacle.dart';

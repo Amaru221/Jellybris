@@ -11,7 +11,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
@@ -93,7 +93,7 @@ class _PdfReaderState extends State<PdfReader> {
   final Map<int, PdfPageRawText?> _pdfRawTextCache = {};
   String _lastTtsHighlightKey = '';
   int _ttsHighlightPage = 0;
-  List<double> _ttsHighlightRects = const [];
+  List<double> _ttsHighlightRects = [];
   final PageTurnHostController _pageTurnHostController =
       PageTurnHostController();
   PageTransitionMode _pageTransitionMode = PageTransitionMode.pageTurn;
@@ -114,7 +114,7 @@ class _PdfReaderState extends State<PdfReader> {
         AnnotationSyncController.instance.syncGeneration;
     AnnotationSyncController.instance.addListener(_onAnnotationSyncChanged);
     _ttsController.addListener(_onTtsChanged);
-    _layoutStrategy = const SequentialPagesLayout(fitMode: PdfFitMode.fit);
+    _layoutStrategy = SequentialPagesLayout(fitMode: PdfFitMode.fit);
     _searcher = PdfTextSearcher(_controller);
     _searcher.addListener(_onSearchChanged);
     _pagePaintCallbacks = [_searcher.pageTextMatchPaintCallback];
@@ -172,14 +172,14 @@ class _PdfReaderState extends State<PdfReader> {
           prefs.getString(pageTransitionPreference));
       _userId = prefs.getString('UserId') ?? '';
       if (_isVertical) {
-        _layoutStrategy = const SequentialPagesLayout(fitMode: PdfFitMode.fit);
+        _layoutStrategy = SequentialPagesLayout(fitMode: PdfFitMode.fit);
         _paging = null;
       } else {
-        _layoutStrategy = const SequentialPagesLayout(
+        _layoutStrategy = SequentialPagesLayout(
           scrollDirection: Axis.horizontal,
           fitMode: PdfFitMode.fit,
         );
-        _paging = const PdfPaging();
+        _paging = PdfPaging();
       }
       final isar = Isar.getInstance();
       final entry =
@@ -374,7 +374,7 @@ class _PdfReaderState extends State<PdfReader> {
     final result = await showDialog<int>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Ir a la página'),
+        title: Text(context.l10n.goToPage),
         content: TextField(
           controller: input,
           autofocus: true,
@@ -382,7 +382,7 @@ class _PdfReaderState extends State<PdfReader> {
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           decoration: InputDecoration(
             hintText: '1 – $_totalPages',
-            border: const OutlineInputBorder(),
+            border: OutlineInputBorder(),
           ),
           onSubmitted: (value) =>
               Navigator.of(dialogContext).pop(int.tryParse(value)),
@@ -390,12 +390,12 @@ class _PdfReaderState extends State<PdfReader> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancelar'),
+            child: Text(context.l10n.cancel),
           ),
           FilledButton(
             onPressed: () =>
                 Navigator.of(dialogContext).pop(int.tryParse(input.text)),
-            child: const Text('Ir'),
+            child: Text(context.l10n.actionGo),
           ),
         ],
       ),
@@ -599,7 +599,7 @@ class _PdfReaderState extends State<PdfReader> {
         if (_ttsHighlightRects.isNotEmpty || _ttsHighlightPage != 0) {
           setState(() {
             _ttsHighlightPage = 0;
-            _ttsHighlightRects = const [];
+            _ttsHighlightRects = [];
           });
         }
       }
@@ -763,7 +763,7 @@ class _PdfReaderState extends State<PdfReader> {
                 controller: _searchController,
                 focusNode: _searchFocus,
                 textInputAction: TextInputAction.search,
-                decoration: const InputDecoration(
+                decoration: InputDecoration(
                   isDense: true,
                   hintText: 'Buscar en el PDF',
                   prefixIcon: Icon(Icons.search, size: 20),
@@ -773,14 +773,14 @@ class _PdfReaderState extends State<PdfReader> {
                 onSubmitted: (_) => _searcher.goToNextMatch(),
               ),
             ),
-            const SizedBox(width: 10),
+            SizedBox(width: 10),
             if (_searchQuery.isNotEmpty)
               Text(
                 _searchStatusLabel(),
                 style: theme.textTheme.bodySmall,
               ),
             if (busy)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
                 child: SizedBox(
                   width: 16,
@@ -790,19 +790,19 @@ class _PdfReaderState extends State<PdfReader> {
               ),
             IconButton(
               tooltip: 'Resultado anterior',
-              icon: const Icon(Icons.keyboard_arrow_up),
+              icon: Icon(Icons.keyboard_arrow_up),
               onPressed:
                   matches.isEmpty ? null : () => _searcher.goToPrevMatch(),
             ),
             IconButton(
               tooltip: 'Resultado siguiente',
-              icon: const Icon(Icons.keyboard_arrow_down),
+              icon: Icon(Icons.keyboard_arrow_down),
               onPressed:
                   matches.isEmpty ? null : () => _searcher.goToNextMatch(),
             ),
             IconButton(
               tooltip: 'Cerrar búsqueda',
-              icon: const Icon(Icons.close),
+              icon: Icon(Icons.close),
               onPressed: _closeSearch,
             ),
           ],
@@ -936,7 +936,7 @@ class _PdfReaderState extends State<PdfReader> {
     await Clipboard.setData(ClipboardData(text: value));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Texto copiado al portapapeles')),
+        SnackBar(content: Text(context.l10n.textCopiedToClipboard)),
       );
     }
   }
@@ -974,7 +974,7 @@ class _PdfReaderState extends State<PdfReader> {
       if (!mounted) return;
       setState(() => _annotations.add(annotation));
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Nota añadida en la página $page')),
+        SnackBar(content: Text(context.l10n.noteAddedPage('$page'))),
       );
     } catch (e) {
       logger.w('Could not add PDF page note: $e');
@@ -986,7 +986,7 @@ class _PdfReaderState extends State<PdfReader> {
   void _jumpAnnotation(int direction) {
     if (_annotations.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No hay anotaciones en este libro')),
+        SnackBar(content: Text(context.l10n.noAnnotationsInBook)),
       );
       return;
     }
@@ -1012,7 +1012,7 @@ class _PdfReaderState extends State<PdfReader> {
         content: Text(
           'Anotación ${nextIndex + 1}/${sorted.length} · página ${annotation.page}${label.isEmpty ? '' : ': $label'}',
         ),
-        duration: const Duration(seconds: 2),
+        duration: Duration(seconds: 2),
       ),
     );
   }
@@ -1030,7 +1030,7 @@ class _PdfReaderState extends State<PdfReader> {
                 leading: Icon(_annotationIcon(annotation)),
                 title: Text(
                   'Página ${annotation.page} · ${_annotationKindLabel(annotation)}',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: annotation.note.isNotEmpty
                     ? Text(annotation.note)
@@ -1045,7 +1045,7 @@ class _PdfReaderState extends State<PdfReader> {
               if (annotation.kind != AnnotationKind.bookmark) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                  child: Text('Color',
+                  child: Text(context.l10n.color,
                       style: Theme.of(sheetContext).textTheme.labelLarge),
                 ),
                 Padding(
@@ -1057,7 +1057,7 @@ class _PdfReaderState extends State<PdfReader> {
                           padding: const EdgeInsets.only(right: 12),
                           child: InkWell(
                             key: Key('pdfSheetColor-$color'),
-                            customBorder: const CircleBorder(),
+                            customBorder: CircleBorder(),
                             onTap: () {
                               Navigator.of(sheetContext).pop();
                               _updateAnnotationColor(annotation, color);
@@ -1085,8 +1085,8 @@ class _PdfReaderState extends State<PdfReader> {
                 ),
               ],
               ListTile(
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Editar'),
+                leading: Icon(Icons.edit_outlined),
+                title: Text(context.l10n.edit),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   unawaited(_editAnnotation(annotation));
@@ -1094,24 +1094,24 @@ class _PdfReaderState extends State<PdfReader> {
               ),
               if (annotation.selectedText.isNotEmpty)
                 ListTile(
-                  leading: const Icon(Icons.copy_outlined),
-                  title: const Text('Copiar texto'),
+                  leading: Icon(Icons.copy_outlined),
+                  title: Text(context.l10n.copyText),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     unawaited(_copyText(annotation.selectedText));
                   },
                 ),
               ListTile(
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Eliminar'),
+                leading: Icon(Icons.delete_outline),
+                title: Text(context.l10n.actionDelete),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   unawaited(_deleteAnnotation(annotation));
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.close),
-                title: const Text('Cerrar'),
+                leading: Icon(Icons.close),
+                title: Text(context.l10n.actionClose),
                 onTap: () => Navigator.of(sheetContext).pop(),
               ),
             ],
@@ -1125,7 +1125,7 @@ class _PdfReaderState extends State<PdfReader> {
     showKeyboardShortcutsDialog(
       context,
       title: 'Atajos de teclado · PDF',
-      entries: const [
+      entries: [
         ShortcutHelpEntry(keys: '← / →', action: 'Página anterior / siguiente'),
         ShortcutHelpEntry(
             keys: 'RePág / AvPág / Espacio',
@@ -1170,7 +1170,7 @@ class _PdfReaderState extends State<PdfReader> {
         _annotations.removeWhere((a) => ids.contains(a.id));
       });
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Marcador eliminado de la página $page')),
+        SnackBar(content: Text(context.l10n.bookmarkRemovedPage('$page'))),
       );
       return;
     }
@@ -1193,7 +1193,7 @@ class _PdfReaderState extends State<PdfReader> {
     if (!mounted) return;
     setState(() => _annotations.add(annotation));
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('Marcador añadido en la página $page')),
+      SnackBar(content: Text(context.l10n.bookmarkAddedPage('$page'))),
     );
   }
 
@@ -1343,14 +1343,14 @@ class _PdfReaderState extends State<PdfReader> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Página ${annotation.page}'),
-                const SizedBox(height: 8),
+                Text(context.l10n.pageNumberLabel('${annotation.page}')),
+                SizedBox(height: 8),
                 if (annotation.selectedText.isNotEmpty) ...[
                   Text(
                     '«${annotation.selectedText}»',
-                    style: const TextStyle(fontStyle: FontStyle.italic),
+                    style: TextStyle(fontStyle: FontStyle.italic),
                   ),
-                  const SizedBox(height: 10),
+                  SizedBox(height: 10),
                 ],
                 if (annotation.note.isNotEmpty)
                   Text(annotation.note)
@@ -1359,7 +1359,7 @@ class _PdfReaderState extends State<PdfReader> {
                     annotation.kind == AnnotationKind.bookmark
                         ? 'Marcador en esta página.'
                         : 'Sin nota.',
-                    style: const TextStyle(color: Colors.grey),
+                    style: TextStyle(color: Colors.grey),
                   ),
               ],
             ),
@@ -1370,24 +1370,24 @@ class _PdfReaderState extends State<PdfReader> {
                 onPressed: () {
                   unawaited(_copyText(annotation.selectedText));
                 },
-                icon: const Icon(Icons.copy_outlined),
-                label: const Text('Copiar'),
+                icon: Icon(Icons.copy_outlined),
+                label: Text(context.l10n.actionCopy),
               ),
             TextButton.icon(
-              key: const Key('annotationEditButton'),
+              key: Key('annotationEditButton'),
               onPressed: () => Navigator.of(dialogContext).pop('edit'),
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Editar'),
+              icon: Icon(Icons.edit_outlined),
+              label: Text(context.l10n.edit),
             ),
             TextButton.icon(
-              key: const Key('annotationDeleteButton'),
+              key: Key('annotationDeleteButton'),
               onPressed: () => Navigator.of(dialogContext).pop('delete'),
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Eliminar'),
+              icon: Icon(Icons.delete_outline),
+              label: Text(context.l10n.actionDelete),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop('close'),
-              child: const Text('Cerrar'),
+              child: Text(context.l10n.actionClose),
             ),
           ],
         ),
@@ -1435,7 +1435,7 @@ class _PdfReaderState extends State<PdfReader> {
                   message: 'Resaltar',
                   child: InkWell(
                     key: Key('pdfColor-$color'),
-                    customBorder: const CircleBorder(),
+                    customBorder: CircleBorder(),
                     onTap: _dialogOpen
                         ? null
                         : () => _createAnnotationFromSelection(
@@ -1456,22 +1456,22 @@ class _PdfReaderState extends State<PdfReader> {
                   ),
                 ),
               ),
-            const SizedBox(width: 4),
+            SizedBox(width: 4),
             TextButton.icon(
-              key: const Key('pdfAddNoteButton'),
+              key: Key('pdfAddNoteButton'),
               onPressed: _dialogOpen
                   ? null
                   : () => _createAnnotationFromSelection(
                         _controller.textSelectionDelegate,
                         withNote: true,
                       ),
-              icon: const Icon(Icons.edit_note, size: 18),
-              label: const Text('Nota'),
+              icon: Icon(Icons.edit_note, size: 18),
+              label: Text(context.l10n.note),
             ),
             IconButton(
-              key: const Key('pdfClearSelectionButton'),
+              key: Key('pdfClearSelectionButton'),
               tooltip: 'Cancelar selección',
-              icon: const Icon(Icons.close),
+              icon: Icon(Icons.close),
               onPressed: _clearPdfSelection,
             ),
           ],
@@ -1582,11 +1582,11 @@ class _PdfReaderState extends State<PdfReader> {
             cursor: SystemMouseCursors.click,
             child: Container(
               padding: const EdgeInsets.all(6),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Colors.black54,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.bookmark, color: Colors.amber, size: 20),
+              child: Icon(Icons.bookmark, color: Colors.amber, size: 20),
             ),
           ),
         ),
@@ -1650,7 +1650,7 @@ class _PdfReaderState extends State<PdfReader> {
         _controller.setZoom(
           scroll.localPosition,
           target,
-          duration: const Duration(milliseconds: 0),
+          duration: Duration(milliseconds: 0),
         );
       });
       return;
@@ -1667,7 +1667,7 @@ class _PdfReaderState extends State<PdfReader> {
       final now = DateTime.now();
       if (_lastWheelTurnAt != null &&
           now.difference(_lastWheelTurnAt!) <
-              const Duration(milliseconds: 320)) {
+              Duration(milliseconds: 320)) {
         return;
       }
       _lastWheelTurnAt = now;
@@ -1692,19 +1692,19 @@ class _PdfReaderState extends State<PdfReader> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, color: Colors.redAccent, size: 56),
-            const SizedBox(height: 12),
-            const Text(
+            Icon(Icons.error_outline, color: Colors.redAccent, size: 56),
+            SizedBox(height: 12),
+            Text(
               'No se pudo abrir el PDF con pdfrx.',
               textAlign: TextAlign.center,
               style: TextStyle(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             SelectableText(
               '$error',
               textAlign: TextAlign.center,
             ),
-            const SizedBox(height: 18),
+            SizedBox(height: 18),
             FilledButton.icon(
               onPressed: () {
                 if (!mounted) return;
@@ -1714,8 +1714,8 @@ class _PdfReaderState extends State<PdfReader> {
                   _reloadTick++;
                 });
               },
-              icon: const Icon(Icons.refresh),
-              label: const Text('Reintentar'),
+              icon: Icon(Icons.refresh),
+              label: Text(context.l10n.actionRetry),
             ),
             if (theme.brightness == Brightness.dark) const SizedBox.shrink(),
           ],
@@ -1767,27 +1767,27 @@ class _PdfReaderState extends State<PdfReader> {
             ),
             IconButton(
               tooltip: 'Añadir nota a esta página (N)',
-              icon: const Icon(Icons.sticky_note_2_outlined),
+              icon: Icon(Icons.sticky_note_2_outlined),
               onPressed: _viewerReady && _totalPages > 0 ? _addPageNote : null,
             ),
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',
-              icon: const Icon(Icons.bookmarks_outlined),
+              icon: Icon(Icons.bookmarks_outlined),
               color: _showAnnotationsPanel && isWideAnnotationsLayout(context)
                   ? theme.colorScheme.primary
                   : null,
               onPressed: _toggleAnnotationsPanel,
             ),
             IconButton(
-              key: const Key('pdfTtsButton'),
+              key: Key('pdfTtsButton'),
               tooltip: 'Leer en voz alta (TTS)',
-              icon: const Icon(Icons.record_voice_over_outlined),
+              icon: Icon(Icons.record_voice_over_outlined),
               onPressed: () => unawaited(_openTtsPanel()),
             ),
             if (isDesktopPlatform)
               IconButton(
                 tooltip: 'Full screen (F11)',
-                icon: const Icon(Icons.fullscreen),
+                icon: Icon(Icons.fullscreen),
                 onPressed: _toggleFullscreen,
               ),
             IconButton(
@@ -1796,7 +1796,7 @@ class _PdfReaderState extends State<PdfReader> {
                   _audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
               onPressed: _onAudioPickerPressed,
             ),
-            const SizedBox(width: 6),
+            SizedBox(width: 6),
           ],
           bottom: ReaderProgressBar(
             value: _totalPages > 0 ? _page / _totalPages : 0,
@@ -1821,11 +1821,11 @@ class _PdfReaderState extends State<PdfReader> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.error_outline,
+                          Icon(Icons.error_outline,
                               color: Colors.redAccent, size: 56),
-                          const SizedBox(height: 12),
+                          SizedBox(height: 12),
                           Text(_error!, textAlign: TextAlign.center),
-                          const SizedBox(height: 18),
+                          SizedBox(height: 18),
                           FilledButton(
                             onPressed: () => Navigator.of(context).pop(),
                             child: Text(loc?.ok ?? 'OK'),
@@ -1860,7 +1860,7 @@ class _PdfReaderState extends State<PdfReader> {
                                 children: [
                                   Positioned.fill(
                                     child: ColoredBox(
-                                      color: const Color(0xFF2A2A2E),
+                                      color: Color(0xFF2A2A2E),
                                       child: PageTurnHost(
                                         controller: _pageTurnHostController,
                                         child: PdfViewer.file(
@@ -1870,7 +1870,7 @@ class _PdfReaderState extends State<PdfReader> {
                                         initialPageNumber: _initialPage,
                                         params: PdfViewerParams(
                                           backgroundColor:
-                                              const Color(0xFF2A2A2E),
+                                              Color(0xFF2A2A2E),
                                           layoutStrategy: _layoutStrategy,
                                           paging: _paging,
                                           panEnabled: true,
@@ -1928,7 +1928,7 @@ class _PdfReaderState extends State<PdfReader> {
                             ),
                             if (_showAnnotationsPanel &&
                                 isWideAnnotationsLayout(context)) ...[
-                              const VerticalDivider(width: 1),
+                              VerticalDivider(width: 1),
                               SizedBox(
                                 width: 340,
                                 child: _buildAnnotationsSidePanel(),
@@ -1959,7 +1959,7 @@ class _PdfReaderState extends State<PdfReader> {
             children: [
               IconButton(
                 tooltip: 'Acercar (+)',
-                icon: const Icon(Icons.add),
+                icon: Icon(Icons.add),
                 onPressed: ready ? _zoomIn : null,
                 visualDensity: VisualDensity.compact,
               ),
@@ -1972,13 +1972,13 @@ class _PdfReaderState extends State<PdfReader> {
               ),
               IconButton(
                 tooltip: 'Alejar (-)',
-                icon: const Icon(Icons.remove),
+                icon: Icon(Icons.remove),
                 onPressed: ready ? _zoomOut : null,
                 visualDensity: VisualDensity.compact,
               ),
               IconButton(
                 tooltip: 'Ajustar página (0)',
-                icon: const Icon(Icons.fit_screen),
+                icon: Icon(Icons.fit_screen),
                 onPressed: ready ? _resetZoom : null,
                 visualDensity: VisualDensity.compact,
               ),
@@ -2009,11 +2009,11 @@ class _PdfReaderState extends State<PdfReader> {
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
                 child: Text(
                   '$_page / ${_totalPages > 0 ? _totalPages : '…'}',
-                  style: const TextStyle(fontWeight: FontWeight.w600),
+                  style: TextStyle(fontWeight: FontWeight.w600),
                 ),
               ),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Expanded(
               child: Slider(
                 value: _totalPages > 1

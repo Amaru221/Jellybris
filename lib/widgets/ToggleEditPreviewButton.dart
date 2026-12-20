@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 class ToggleEditPreviewButton extends StatefulWidget {
   final bool isEditing;
@@ -52,7 +53,7 @@ class _ToggleEditPreviewButtonState extends State<ToggleEditPreviewButton> {
                 widget.onEdit();
               }
             },
-            child: const Text('Edit'),
+            child: Text(context.l10n.edit),
           ),
         ),
         SizedBox(
@@ -77,7 +78,7 @@ class _ToggleEditPreviewButtonState extends State<ToggleEditPreviewButton> {
                 widget.onPreview();
               }
             },
-            child: const Text('Preview'),
+            child: Text(context.l10n.preview),
           ),
         ),
       ],

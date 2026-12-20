@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/widgets/shortcuts_help_dialog.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 
 void main() {
   testWidgets('shortcuts help dialog lists keys and actions', (tester) async {
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: Builder(
           builder: (context) => Center(

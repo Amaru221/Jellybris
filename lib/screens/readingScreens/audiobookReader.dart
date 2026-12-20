@@ -7,7 +7,7 @@ import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reader_settings.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
@@ -409,7 +409,7 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                               ],
                               child: Chip(
                                 avatar: const Icon(Icons.speed, size: 18),
-                                label: Text('Speed: ${_playbackSpeed}x'),
+                                label: Text(context.l10n.speedValue('$_playbackSpeed')),
                               ),
                             ),
                             const SizedBox(height: 8),

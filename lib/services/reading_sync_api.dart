@@ -9,6 +9,7 @@
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:jellybris/l10n/service_localizations.dart';
 import 'package:jellybris/models/favorite_dto.dart';
 import 'package:jellybris/models/reading_sync_dto.dart';
 import 'package:jellybris/services/annotation_api.dart';
@@ -22,6 +23,10 @@ const String favoritesBasePath = '/Jellybris/Favorites';
 
 const String readingPluginUnavailableMessage =
     'El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.';
+
+String localizedReadingPluginUnavailableMessage() =>
+    ServiceLocalizations.current?.readingPluginUnavailableMessage ??
+    readingPluginUnavailableMessage;
 
 class ReadingSyncApi {
   final AnnotationApiSession session;
@@ -446,7 +451,8 @@ class ReadingSyncApi {
   AnnotationApiException _mapWriteNotFoundException(
           AnnotationApiException mapped) =>
       AnnotationApiException(
-        readingPluginUnavailableMessage,
+        localizedReadingPluginUnavailableMessage(),
+
         kind: AnnotationApiErrorKind.pluginUnavailable,
         statusCode: mapped.statusCode,
         errorCode: mapped.errorCode,
@@ -457,15 +463,15 @@ class ReadingSyncApi {
       return parser();
     } on AnnotationApiException catch (error) {
       if (error.kind == AnnotationApiErrorKind.invalidResponse) {
-        throw const AnnotationApiException(
-          readingPluginUnavailableMessage,
+        throw AnnotationApiException(
+          localizedReadingPluginUnavailableMessage(),
           kind: AnnotationApiErrorKind.pluginUnavailable,
         );
       }
       rethrow;
     } on Object {
-      throw const AnnotationApiException(
-        readingPluginUnavailableMessage,
+      throw AnnotationApiException(
+        localizedReadingPluginUnavailableMessage(),
         kind: AnnotationApiErrorKind.pluginUnavailable,
       );
     }

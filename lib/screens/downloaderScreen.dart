@@ -8,7 +8,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/material.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/services/download_manager.dart';
@@ -182,7 +182,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
       ),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: BoxConstraints(maxWidth: 560),
           child: Padding(
             padding: const EdgeInsets.all(24),
             child: Card(
@@ -204,17 +204,17 @@ class _DownloadScreenState extends State<DownloadScreen> {
                           ? theme.colorScheme.error
                           : theme.colorScheme.primary,
                     ),
-                    const SizedBox(height: 16),
+                    SizedBox(height: 16),
                     Text(
                       entry.title,
                       textAlign: TextAlign.center,
                       style: theme.textTheme.titleLarge
                           ?.copyWith(fontWeight: FontWeight.bold),
                     ),
-                    const SizedBox(height: 20),
+                    SizedBox(height: 20),
                     if (state == DownloadTaskState.queued) ...[
-                      const LinearProgressIndicator(minHeight: 8),
-                      const SizedBox(height: 12),
+                      LinearProgressIndicator(minHeight: 8),
+                      SizedBox(height: 12),
                       Text(
                         'Waiting in download queue…',
                         style: theme.textTheme.titleMedium,
@@ -225,34 +225,34 @@ class _DownloadScreenState extends State<DownloadScreen> {
                         minHeight: 8,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
                       Text(
                         totalBytes > 0
                             ? '${(progress * 100).toStringAsFixed(1)}%  ·  ${_formatBytes(receivedBytes)} / ${_formatBytes(totalBytes)}'
                             : '${_formatBytes(receivedBytes)} downloaded',
                         style: theme.textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 6),
+                      SizedBox(height: 6),
                       Text(
                         loc?.downloadingFile ?? 'Downloading File:',
                         style: theme.textTheme.bodyMedium?.copyWith(
                             color: theme.colorScheme.onSurfaceVariant),
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           OutlinedButton.icon(
-                            key: const Key('downloadPauseButton'),
+                            key: Key('downloadPauseButton'),
                             onPressed: task == null
                                 ? null
                                 : () => _manager.pause(task.id),
-                            icon: const Icon(Icons.pause),
-                            label: const Text('Pause'),
+                            icon: Icon(Icons.pause),
+                            label: Text(context.l10n.actionPause),
                           ),
-                          const SizedBox(width: 12),
+                          SizedBox(width: 12),
                           OutlinedButton.icon(
-                            key: const Key('downloadCancelButton'),
+                            key: Key('downloadCancelButton'),
                             onPressed: task == null
                                 ? null
                                 : () async {
@@ -261,7 +261,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
                                       Navigator.of(context).pop();
                                     }
                                   },
-                            icon: const Icon(Icons.close),
+                            icon: Icon(Icons.close),
                             label: Text(loc?.cancel ?? 'Cancel'),
                           ),
                         ],
@@ -272,17 +272,17 @@ class _DownloadScreenState extends State<DownloadScreen> {
                         minHeight: 8,
                         borderRadius: BorderRadius.circular(8),
                       ),
-                      const SizedBox(height: 12),
+                      SizedBox(height: 12),
                       Text(
                         'Paused  ·  ${_formatBytes(receivedBytes)}${totalBytes > 0 ? ' / ${_formatBytes(totalBytes)}' : ''}',
                         style: theme.textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: 16),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           OutlinedButton.icon(
-                            key: const Key('downloadCancelButton'),
+                            key: Key('downloadCancelButton'),
                             onPressed: task == null
                                 ? null
                                 : () async {
@@ -291,23 +291,23 @@ class _DownloadScreenState extends State<DownloadScreen> {
                                       Navigator.of(context).pop();
                                     }
                                   },
-                            icon: const Icon(Icons.close),
+                            icon: Icon(Icons.close),
                             label: Text(loc?.cancel ?? 'Cancel'),
                           ),
-                          const SizedBox(width: 12),
+                          SizedBox(width: 12),
                           FilledButton.icon(
-                            key: const Key('downloadResumeButton'),
+                            key: Key('downloadResumeButton'),
                             onPressed: task == null
                                 ? null
                                 : () => _manager.resume(task.id),
-                            icon: const Icon(Icons.play_arrow),
-                            label: const Text('Resume'),
+                            icon: Icon(Icons.play_arrow),
+                            label: Text(context.l10n.actionResume),
                           ),
                         ],
                       ),
                     ] else if (state == DownloadTaskState.extracting) ...[
-                      const LinearProgressIndicator(minHeight: 8),
-                      const SizedBox(height: 12),
+                      LinearProgressIndicator(minHeight: 8),
+                      SizedBox(height: 12),
                       Text(
                         '${loc?.extractingContent ?? 'Extracting Content'} (${(task?.extension ?? '').toUpperCase()})',
                         style: theme.textTheme.titleMedium,
@@ -317,10 +317,10 @@ class _DownloadScreenState extends State<DownloadScreen> {
                         loc?.fileDownloaded ?? 'File Downloaded',
                         style: theme.textTheme.titleMedium,
                       ),
-                      const SizedBox(height: 16),
+                      SizedBox(height: 16),
                       FilledButton(
                         onPressed: () => Navigator.of(context).pop(entry),
-                        child: const Text('Done'),
+                        child: Text(context.l10n.actionDone),
                       ),
                     ] else if (state == DownloadTaskState.failed) ...[
                       Text(
@@ -331,14 +331,14 @@ class _DownloadScreenState extends State<DownloadScreen> {
                             ?.copyWith(color: theme.colorScheme.error),
                       ),
                       if (task?.error != null && task!.error!.isNotEmpty) ...[
-                        const SizedBox(height: 10),
+                        SizedBox(height: 10),
                         SelectableText(
                           task.error!,
                           textAlign: TextAlign.center,
                           style: theme.textTheme.bodyMedium,
                         ),
                       ],
-                      const SizedBox(height: 20),
+                      SizedBox(height: 20),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
@@ -346,13 +346,13 @@ class _DownloadScreenState extends State<DownloadScreen> {
                             onPressed: () => Navigator.of(context).pop(),
                             child: Text(loc?.cancel ?? 'Cancel'),
                           ),
-                          const SizedBox(width: 12),
+                          SizedBox(width: 12),
                           FilledButton.icon(
-                            key: const Key('downloadRetryButton'),
+                            key: Key('downloadRetryButton'),
                             onPressed: task == null
                                 ? null
                                 : () => _manager.resume(task.id),
-                            icon: const Icon(Icons.refresh),
+                            icon: Icon(Icons.refresh),
                             label: Text(loc?.redownload ?? 'Retry'),
                           ),
                         ],

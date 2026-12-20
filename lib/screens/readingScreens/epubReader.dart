@@ -14,7 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reader_settings.dart';
@@ -345,7 +345,7 @@ class _EpubReaderState extends State<EpubReader> {
 
   void _scheduleSave() {
     _saveTimer?.cancel();
-    _saveTimer = Timer(const Duration(seconds: 1), _saveProgress);
+    _saveTimer = Timer(Duration(seconds: 1), _saveProgress);
   }
 
   Future<void> _saveProgress() async {
@@ -493,7 +493,7 @@ class _EpubReaderState extends State<EpubReader> {
     await Clipboard.setData(ClipboardData(text: value));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Texto copiado al portapapeles')),
+        SnackBar(content: Text(context.l10n.textCopiedToClipboard)),
       );
     }
   }
@@ -515,7 +515,7 @@ class _EpubReaderState extends State<EpubReader> {
                 ),
                 title: Text(
                   annotation.kind == AnnotationKind.note ? 'Nota' : 'Subrayado',
-                  style: const TextStyle(fontWeight: FontWeight.bold),
+                  style: TextStyle(fontWeight: FontWeight.bold),
                 ),
                 subtitle: annotation.selectedText.isEmpty
                     ? (annotation.note.isEmpty ? null : Text(annotation.note))
@@ -533,7 +533,7 @@ class _EpubReaderState extends State<EpubReader> {
                 ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: Text('Color',
+                child: Text(context.l10n.color,
                     style: Theme.of(sheetContext).textTheme.labelLarge),
               ),
               Padding(
@@ -545,7 +545,7 @@ class _EpubReaderState extends State<EpubReader> {
                         padding: const EdgeInsets.only(right: 12),
                         child: InkWell(
                           key: Key('epubSheetColor-$color'),
-                          customBorder: const CircleBorder(),
+                          customBorder: CircleBorder(),
                           onTap: () {
                             Navigator.of(sheetContext).pop();
                             _updateAnnotationColor(annotation, color);
@@ -570,9 +570,9 @@ class _EpubReaderState extends State<EpubReader> {
                 ),
               ),
               ListTile(
-                key: const Key('annotationEditButton'),
-                leading: const Icon(Icons.edit_outlined),
-                title: const Text('Editar nota'),
+                key: Key('annotationEditButton'),
+                leading: Icon(Icons.edit_outlined),
+                title: Text(context.l10n.editNote),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   unawaited(_editAnnotation(annotation));
@@ -580,25 +580,25 @@ class _EpubReaderState extends State<EpubReader> {
               ),
               if (annotation.selectedText.isNotEmpty)
                 ListTile(
-                  leading: const Icon(Icons.copy_outlined),
-                  title: const Text('Copiar texto'),
+                  leading: Icon(Icons.copy_outlined),
+                  title: Text(context.l10n.copyText),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     unawaited(_copyText(annotation.selectedText));
                   },
                 ),
               ListTile(
-                key: const Key('annotationDeleteButton'),
-                leading: const Icon(Icons.delete_outline),
-                title: const Text('Eliminar'),
+                key: Key('annotationDeleteButton'),
+                leading: Icon(Icons.delete_outline),
+                title: Text(context.l10n.actionDelete),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   unawaited(_deleteAnnotation(annotation));
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.close),
-                title: const Text('Cerrar'),
+                leading: Icon(Icons.close),
+                title: Text(context.l10n.actionClose),
                 onTap: () => Navigator.of(sheetContext).pop(),
               ),
             ],
@@ -640,7 +640,7 @@ class _EpubReaderState extends State<EpubReader> {
                   '«$preview»',
                   maxLines: 3,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontStyle: FontStyle.italic),
+                  style: TextStyle(fontStyle: FontStyle.italic),
                 ),
               ),
               Padding(
@@ -659,7 +659,7 @@ class _EpubReaderState extends State<EpubReader> {
                         padding: const EdgeInsets.only(right: 12),
                         child: InkWell(
                           key: Key('epubMenuColor-$color'),
-                          customBorder: const CircleBorder(),
+                          customBorder: CircleBorder(),
                           onTap: () {
                             Navigator.of(sheetContext).pop();
                             if (existing.isEmpty) {
@@ -691,8 +691,8 @@ class _EpubReaderState extends State<EpubReader> {
                 ),
               ),
               ListTile(
-                key: const Key('epubSelectionNoteButton'),
-                leading: const Icon(Icons.edit_note),
+                key: Key('epubSelectionNoteButton'),
+                leading: Icon(Icons.edit_note),
                 title: Text(existing.isEmpty ? 'Añadir nota' : 'Editar nota'),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
@@ -704,17 +704,17 @@ class _EpubReaderState extends State<EpubReader> {
                 },
               ),
               ListTile(
-                leading: const Icon(Icons.copy_outlined),
-                title: const Text('Copiar'),
+                leading: Icon(Icons.copy_outlined),
+                title: Text(context.l10n.actionCopy),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   unawaited(_copyText(selection.selectedText));
                 },
               ),
               ListTile(
-                key: const Key('epubSelectionTtsButton'),
-                leading: const Icon(Icons.record_voice_over_outlined),
-                title: const Text('Leer en voz alta'),
+                key: Key('epubSelectionTtsButton'),
+                leading: Icon(Icons.record_voice_over_outlined),
+                title: Text(context.l10n.readAloud),
                 onTap: () {
                   Navigator.of(sheetContext).pop();
                   unawaited(speakTextWithFeedback(
@@ -741,8 +741,8 @@ class _EpubReaderState extends State<EpubReader> {
                 ),
               if (existing.isNotEmpty)
                 ListTile(
-                  leading: const Icon(Icons.delete_outline),
-                  title: const Text('Eliminar'),
+                  leading: Icon(Icons.delete_outline),
+                  title: Text(context.l10n.actionDelete),
                   onTap: () {
                     Navigator.of(sheetContext).pop();
                     unawaited(_deleteAnnotation(existing.first));
@@ -750,8 +750,8 @@ class _EpubReaderState extends State<EpubReader> {
                   },
                 ),
               ListTile(
-                leading: const Icon(Icons.close),
-                title: const Text('Cancelar'),
+                leading: Icon(Icons.close),
+                title: Text(context.l10n.cancel),
                 onTap: () => Navigator.of(sheetContext).pop(),
               ),
             ],
@@ -800,14 +800,14 @@ class _EpubReaderState extends State<EpubReader> {
     if (!mounted) return;
     setState(() => _annotations.add(annotation));
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Nota guardada')),
+      SnackBar(content: Text(context.l10n.noteSaved)),
     );
   }
 
   void _jumpAnnotation(int direction) {
     if (_annotations.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No hay anotaciones en este libro')),
+        SnackBar(content: Text(context.l10n.noAnnotationsInBook)),
       );
       return;
     }
@@ -832,7 +832,7 @@ class _EpubReaderState extends State<EpubReader> {
         content: Text(
           'Anotación ${nextIndex + 1}/${sorted.length}${label.isEmpty ? '' : ': $label'}',
         ),
-        duration: const Duration(seconds: 2),
+        duration: Duration(seconds: 2),
       ),
     );
   }
@@ -841,7 +841,7 @@ class _EpubReaderState extends State<EpubReader> {
     showKeyboardShortcutsDialog(
       context,
       title: 'Atajos de teclado · EPUB',
-      entries: const [
+      entries: [
         ShortcutHelpEntry(keys: '← / →', action: 'Página anterior / siguiente'),
         ShortcutHelpEntry(
             keys: 'RePág / AvPág / Espacio',
@@ -1133,7 +1133,7 @@ class _EpubReaderState extends State<EpubReader> {
       }));
       try {
         text = await completer.future
-            .timeout(const Duration(seconds: 15), onTimeout: () => '');
+            .timeout(Duration(seconds: 15), onTimeout: () => '');
       } catch (e) {
         logger.w('Could not await EPUB chapter text: $e');
         text = '';
@@ -1235,7 +1235,7 @@ class _EpubReaderState extends State<EpubReader> {
     try {
       final bytes = await controller
           .takeScreenshot()
-          .timeout(const Duration(milliseconds: 500));
+          .timeout(Duration(milliseconds: 500));
       if (bytes == null || bytes.isEmpty) return null;
       final codec = await ui.instantiateImageCodec(bytes);
       try {
@@ -1321,7 +1321,7 @@ class _EpubReaderState extends State<EpubReader> {
         key: _scaffoldKey,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).pop(),
           ),
           title: Text(
@@ -1335,17 +1335,17 @@ class _EpubReaderState extends State<EpubReader> {
           actions: [
             if (!compactLayout) ...[
               IconButton(
-                key: const Key('epubPreviousPageButton'),
+                key: Key('epubPreviousPageButton'),
                 tooltip: 'Página anterior',
-                icon: const Icon(Icons.chevron_left),
+                icon: Icon(Icons.chevron_left),
                 onPressed: _loading || _contentLoading
                     ? null
                     : () => unawaited(_turnEpubPage(forward: false)),
               ),
               IconButton(
-                key: const Key('epubNextPageButton'),
+                key: Key('epubNextPageButton'),
                 tooltip: 'Página siguiente',
-                icon: const Icon(Icons.chevron_right),
+                icon: Icon(Icons.chevron_right),
                 onPressed: _loading || _contentLoading
                     ? null
                     : () => unawaited(_turnEpubPage(forward: true)),
@@ -1353,25 +1353,25 @@ class _EpubReaderState extends State<EpubReader> {
             ],
             IconButton(
               tooltip: 'Índice',
-              icon: const Icon(Icons.toc_rounded),
+              icon: Icon(Icons.toc_rounded),
               onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
             ),
             IconButton(
-              key: const Key('epubTtsButton'),
+              key: Key('epubTtsButton'),
               tooltip: 'Leer en voz alta (TTS)',
-              icon: const Icon(Icons.record_voice_over_outlined),
+              icon: Icon(Icons.record_voice_over_outlined),
               onPressed: () => unawaited(_openTtsPanel()),
             ),
             if (!compactLayout) ...[
               if (isDesktopPlatform)
                 IconButton(
                   tooltip: 'Pantalla completa (F11)',
-                  icon: const Icon(Icons.fullscreen),
+                  icon: Icon(Icons.fullscreen),
                   onPressed: _toggleFullscreen,
                 ),
               if (isDesktopPlatform)
                 IconButton(
-                  key: const Key('epubPageLayoutButton'),
+                  key: Key('epubPageLayoutButton'),
                   tooltip: _pageLayout == EpubPageLayout.doublePage
                       ? 'Vista de una página'
                       : 'Vista de doble página',
@@ -1385,17 +1385,17 @@ class _EpubReaderState extends State<EpubReader> {
                 onSelected: (option) => unawaited(_setFontOption(option)),
               ),
               IconButton(
-                key: const Key('epubFontDecreaseButton'),
+                key: Key('epubFontDecreaseButton'),
                 tooltip: 'Reducir tamaño de texto (${_fontScale}%)',
-                icon: const Icon(Icons.text_decrease),
+                icon: Icon(Icons.text_decrease),
                 onPressed: _fontScale > epubMinFontScale
                     ? () => unawaited(_changeFontScale(-epubFontScaleStep))
                     : null,
               ),
               IconButton(
-                key: const Key('epubFontIncreaseButton'),
+                key: Key('epubFontIncreaseButton'),
                 tooltip: 'Aumentar tamaño de texto (${_fontScale}%)',
-                icon: const Icon(Icons.text_increase),
+                icon: Icon(Icons.text_increase),
                 onPressed: _fontScale < epubMaxFontScale
                     ? () => unawaited(_changeFontScale(epubFontScaleStep))
                     : null,
@@ -1406,7 +1406,7 @@ class _EpubReaderState extends State<EpubReader> {
               ),
               IconButton(
                 tooltip: 'Anotaciones (${_annotations.length})',
-                icon: const Icon(Icons.bookmarks_outlined),
+                icon: Icon(Icons.bookmarks_outlined),
                 color: _showAnnotationsPanel && isWideAnnotationsLayout(context)
                     ? Theme.of(context).colorScheme.primary
                     : null,
@@ -1418,7 +1418,7 @@ class _EpubReaderState extends State<EpubReader> {
                     _audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
                 onPressed: _onAudioPickerPressed,
               ),
-              const SizedBox(width: 6),
+              SizedBox(width: 6),
             ],
           ],
         ),
@@ -1447,7 +1447,7 @@ class _EpubReaderState extends State<EpubReader> {
         iconSize: 22,
         padding: EdgeInsets.zero,
         visualDensity: VisualDensity.compact,
-        constraints: const BoxConstraints(minWidth: 40, minHeight: 44),
+        constraints: BoxConstraints(minWidth: 40, minHeight: 44),
         onPressed: onPressed,
       );
     }
@@ -1463,11 +1463,11 @@ class _EpubReaderState extends State<EpubReader> {
           height: 52,
           child: Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 620),
+              constraints: BoxConstraints(maxWidth: 620),
               child: Row(
                 children: [
                   item(compactIcon(
-                    key: const Key('epubFontDecreaseButton'),
+                    key: Key('epubFontDecreaseButton'),
                     tooltip: 'Reducir tamaño de texto (${_fontScale}%)',
                     icon: Icons.text_decrease,
                     onPressed: _fontScale > epubMinFontScale
@@ -1475,7 +1475,7 @@ class _EpubReaderState extends State<EpubReader> {
                         : null,
                   )),
                   item(compactIcon(
-                    key: const Key('epubFontIncreaseButton'),
+                    key: Key('epubFontIncreaseButton'),
                     tooltip: 'Aumentar tamaño de texto (${_fontScale}%)',
                     icon: Icons.text_increase,
                     onPressed: _fontScale < epubMaxFontScale
@@ -1483,14 +1483,14 @@ class _EpubReaderState extends State<EpubReader> {
                         : null,
                   )),
                   item(compactIcon(
-                    key: const Key('epubPreviousPageButton'),
+                    key: Key('epubPreviousPageButton'),
                     tooltip: 'Página anterior',
                     icon: Icons.chevron_left,
                     onPressed: () =>
                         unawaited(_turnEpubPage(forward: false)),
                   )),
                   item(compactIcon(
-                    key: const Key('epubNextPageButton'),
+                    key: Key('epubNextPageButton'),
                     tooltip: 'Página siguiente',
                     icon: Icons.chevron_right,
                     onPressed: () =>
@@ -1551,20 +1551,20 @@ class _EpubReaderState extends State<EpubReader> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline,
+              Icon(Icons.error_outline,
                   color: Colors.redAccent, size: 56),
-              const SizedBox(height: 12),
-              const Text(
+              SizedBox(height: 12),
+              Text(
                 'No se pudo abrir el EPUB con el lector WebView.',
                 textAlign: TextAlign.center,
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               SelectableText(
                 _error!,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               Wrap(
                 spacing: 10,
                 runSpacing: 10,
@@ -1579,13 +1579,13 @@ class _EpubReaderState extends State<EpubReader> {
                       });
                       _load();
                     },
-                    icon: const Icon(Icons.refresh),
-                    label: const Text('Reintentar'),
+                    icon: Icon(Icons.refresh),
+                    label: Text(context.l10n.actionRetry),
                   ),
                   FilledButton.icon(
                     onPressed: _switchToFallback,
-                    icon: const Icon(Icons.menu_book_rounded),
-                    label: const Text('Abrir lector clásico'),
+                    icon: Icon(Icons.menu_book_rounded),
+                    label: Text(context.l10n.openClassicReader),
                   ),
                 ],
               ),
@@ -1751,7 +1751,7 @@ class _EpubReaderState extends State<EpubReader> {
               ),
               if (_showAnnotationsPanel &&
                   isWideAnnotationsLayout(context)) ...[
-                const VerticalDivider(width: 1),
+                VerticalDivider(width: 1),
                 SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
               ],
             ],
@@ -1822,7 +1822,7 @@ class _EpubReaderState extends State<EpubReader> {
                   message: 'Resaltar',
                   child: InkWell(
                     key: Key('epubColor-$color'),
-                    customBorder: const CircleBorder(),
+                    customBorder: CircleBorder(),
                     onTap: () => _savePendingSelection(color: color),
                     child: Container(
                       width: 28,
@@ -1837,23 +1837,23 @@ class _EpubReaderState extends State<EpubReader> {
                   ),
                 ),
               ),
-            const SizedBox(width: 4),
+            SizedBox(width: 4),
             TextButton.icon(
-              key: const Key('epubAddNoteButton'),
+              key: Key('epubAddNoteButton'),
               onPressed: () => _savePendingSelection(withNote: true),
-              icon: const Icon(Icons.edit_note, size: 18),
-              label: const Text('Nota'),
+              icon: Icon(Icons.edit_note, size: 18),
+              label: Text(context.l10n.note),
             ),
             IconButton(
-              key: const Key('epubSelectionMenuButton'),
+              key: Key('epubSelectionMenuButton'),
               tooltip: 'Más opciones',
-              icon: const Icon(Icons.more_horiz),
+              icon: Icon(Icons.more_horiz),
               onPressed: _showSelectionContextMenu,
             ),
             IconButton(
-              key: const Key('epubClearSelectionButton'),
+              key: Key('epubClearSelectionButton'),
               tooltip: 'Cancelar selección',
-              icon: const Icon(Icons.close),
+              icon: Icon(Icons.close),
               onPressed: _clearEpubSelection,
             ),
           ],
@@ -1880,10 +1880,10 @@ class _EpubReaderState extends State<EpubReader> {
                     ?.copyWith(fontWeight: FontWeight.bold),
               ),
             ),
-            const Divider(height: 1),
+            Divider(height: 1),
             Expanded(
               child: _toc.isEmpty
-                  ? const Center(child: Text('Cargando índice…'))
+                  ? Center(child: Text(context.l10n.loadingIndex))
                   : ListView.builder(
                       itemCount: _toc.length,
                       itemBuilder: (context, index) {

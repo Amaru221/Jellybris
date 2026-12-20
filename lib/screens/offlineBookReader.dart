@@ -21,7 +21,7 @@ import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
 import 'package:jellybris/services/session_store.dart';
 
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/providers/languageProvider.dart';

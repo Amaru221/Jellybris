@@ -7,7 +7,7 @@
 import 'package:flutter/material.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 
 /// Width threshold from which the picker is shown as a centered dialog.

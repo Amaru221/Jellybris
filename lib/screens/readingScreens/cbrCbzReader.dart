@@ -12,7 +12,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/updatePagenum.dart';
@@ -330,7 +330,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     unawaited(_ensurePageSize(target));
     try {
       await precacheImage(FileImage(File(_pages[target])), context)
-          .timeout(const Duration(milliseconds: 260));
+          .timeout(Duration(milliseconds: 260));
     } catch (_) {}
   }
 
@@ -441,7 +441,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   void _jumpAnnotation(int direction) {
     if (_annotations.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No hay anotaciones en este cómic')),
+        SnackBar(content: Text(context.l10n.noAnnotationsInComic)),
       );
       return;
     }
@@ -471,7 +471,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         content: Text(
           'Anotación ${nextIndex + 1}/${sorted.length} · página ${annotation.page}${label.isEmpty ? '' : ': $label'}',
         ),
-        duration: const Duration(seconds: 2),
+        duration: Duration(seconds: 2),
       ),
     );
   }
@@ -480,7 +480,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     showKeyboardShortcutsDialog(
       context,
       title: 'Atajos de teclado · Cómic',
-      entries: const [
+      entries: [
         ShortcutHelpEntry(
             keys: '← / → / A / D', action: 'Página anterior / siguiente'),
         ShortcutHelpEntry(
@@ -664,7 +664,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Marcador eliminado de la página $page')),
+          SnackBar(content: Text(context.l10n.bookmarkRemovedPage('$page'))),
         );
       }
       return;
@@ -684,7 +684,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
     ));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Marcador añadido en la página $page')),
+        SnackBar(content: Text(context.l10n.bookmarkAddedPage('$page'))),
       );
     }
   }
@@ -839,8 +839,8 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Página ${annotation.page}'),
-                const SizedBox(height: 8),
+                Text(context.l10n.pageNumberLabel('${annotation.page}')),
+                SizedBox(height: 8),
                 if (annotation.note.isNotEmpty)
                   Text(annotation.note)
                 else
@@ -848,7 +848,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                     annotation.kind == AnnotationKind.bookmark
                         ? 'Marcador en esta página.'
                         : 'Sin nota.',
-                    style: const TextStyle(color: Colors.grey),
+                    style: TextStyle(color: Colors.grey),
                   ),
               ],
             ),
@@ -860,28 +860,28 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                   await Clipboard.setData(ClipboardData(text: annotation.note));
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Nota copiada')),
+                      SnackBar(content: Text(context.l10n.noteCopied)),
                     );
                   }
                 },
-                icon: const Icon(Icons.copy_outlined),
-                label: const Text('Copiar'),
+                icon: Icon(Icons.copy_outlined),
+                label: Text(context.l10n.actionCopy),
               ),
             TextButton.icon(
-              key: const Key('annotationEditButton'),
+              key: Key('annotationEditButton'),
               onPressed: () => Navigator.of(dialogContext).pop('edit'),
-              icon: const Icon(Icons.edit_outlined),
-              label: const Text('Editar'),
+              icon: Icon(Icons.edit_outlined),
+              label: Text(context.l10n.edit),
             ),
             TextButton.icon(
-              key: const Key('annotationDeleteButton'),
+              key: Key('annotationDeleteButton'),
               onPressed: () => Navigator.of(dialogContext).pop('delete'),
-              icon: const Icon(Icons.delete_outline),
-              label: const Text('Eliminar'),
+              icon: Icon(Icons.delete_outline),
+              label: Text(context.l10n.actionDelete),
             ),
             FilledButton(
               onPressed: () => Navigator.of(dialogContext).pop('close'),
-              child: const Text('Cerrar'),
+              child: Text(context.l10n.actionClose),
             ),
           ],
         ),
@@ -927,20 +927,20 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           ),
           IconButton(
             tooltip: 'Añadir nota a esta página',
-            icon: const Icon(Icons.sticky_note_2_outlined),
+            icon: Icon(Icons.sticky_note_2_outlined),
             onPressed: _loading || _error != null ? null : _addPageNote,
           ),
           IconButton(
             tooltip: _annotatingArea
                 ? 'Cancelar selección de zona (Esc)'
                 : 'Resaltar una zona de la página',
-            icon: const Icon(Icons.crop_free),
+            icon: Icon(Icons.crop_free),
             color: _annotatingArea ? Colors.yellowAccent : null,
             onPressed: _loading || _error != null ? null : _toggleAreaSelection,
           ),
           IconButton(
             tooltip: 'Anotaciones (${_annotations.length})',
-            icon: const Icon(Icons.bookmarks_outlined),
+            icon: Icon(Icons.bookmarks_outlined),
             color: _showAnnotationsPanel && isWideAnnotationsLayout(context)
                 ? Theme.of(context).colorScheme.primary
                 : null,
@@ -949,7 +949,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           if (isDesktopPlatform)
             IconButton(
               tooltip: 'Full screen (F11)',
-              icon: const Icon(Icons.fullscreen),
+              icon: Icon(Icons.fullscreen),
               onPressed: _toggleFullscreen,
             ),
           IconButton(
@@ -958,7 +958,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                 Icon(_audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
             onPressed: _onAudioPickerPressed,
           ),
-          const SizedBox(width: 6),
+          SizedBox(width: 6),
         ],
         bottom: ReaderProgressBar(
           value: _pages.isNotEmpty ? (_currentIndex + 1) / _pages.length : 0,
@@ -992,15 +992,15 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.error_outline,
+              Icon(Icons.error_outline,
                   color: Colors.redAccent, size: 56),
-              const SizedBox(height: 12),
+              SizedBox(height: 12),
               Text(
                 _error!,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Colors.white70, fontSize: 16),
+                style: TextStyle(color: Colors.white70, fontSize: 16),
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: 18),
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(),
                 child: Text(loc?.ok ?? 'OK'),
@@ -1018,14 +1018,14 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         children: [
           if (_annotatingArea)
             Container(
-              color: const Color(0xFF1F2937),
+              color: Color(0xFF1F2937),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
               child: Row(
                 children: [
-                  const Icon(Icons.crop_free,
+                  Icon(Icons.crop_free,
                       color: Colors.yellowAccent, size: 18),
-                  const SizedBox(width: 10),
-                  const Expanded(
+                  SizedBox(width: 10),
+                  Expanded(
                     child: Text(
                       'Arrastra sobre la página para marcar una zona.',
                       style: TextStyle(color: Colors.white70),
@@ -1035,14 +1035,14 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                     style: TextButton.styleFrom(
                         foregroundColor: Colors.yellowAccent),
                     onPressed: _cancelAreaSelection,
-                    child: const Text('Cancelar'),
+                    child: Text(context.l10n.cancel),
                   ),
                 ],
               ),
             ),
           if (_audioPath.isNotEmpty)
             Container(
-              color: const Color(0xFF151821),
+              color: Color(0xFF151821),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
               child: AudioPlayerWidget(
                 audioPath: _audioPath,
@@ -1057,7 +1057,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                 Expanded(child: _isVertical ? _buildVertical() : _buildPaged()),
                 if (_showAnnotationsPanel &&
                     isWideAnnotationsLayout(context)) ...[
-                  const VerticalDivider(width: 1),
+                  VerticalDivider(width: 1),
                   SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
                 ],
               ],
@@ -1084,7 +1084,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       final now = DateTime.now();
       if (_lastWheelTurnAt != null &&
           now.difference(_lastWheelTurnAt!) <
-              const Duration(milliseconds: 320)) {
+              Duration(milliseconds: 320)) {
         return;
       }
       _lastWheelTurnAt = now;
@@ -1108,7 +1108,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
               controller: _pageController,
               reverse: _isRtl,
               physics: _annotatingArea
-                  ? const NeverScrollableScrollPhysics()
+                  ? NeverScrollableScrollPhysics()
                   : null,
               itemCount: _pages.length,
               onPageChanged: _onPageChanged,
@@ -1153,12 +1153,12 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                   child: Align(
                     alignment: Alignment.centerLeft,
                     child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 150),
+                      duration: Duration(milliseconds: 150),
                       opacity: _currentIndex > 0 ? 0.55 : 0.0,
                       child: Container(
                         margin: const EdgeInsets.only(left: 10),
                         padding: const EdgeInsets.all(7),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: Colors.black54,
                           shape: BoxShape.circle,
                         ),
@@ -1188,12 +1188,12 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                   child: Align(
                     alignment: Alignment.centerRight,
                     child: AnimatedOpacity(
-                      duration: const Duration(milliseconds: 150),
+                      duration: Duration(milliseconds: 150),
                       opacity: _currentIndex < _pages.length - 1 ? 0.55 : 0.0,
                       child: Container(
                         margin: const EdgeInsets.only(right: 10),
                         padding: const EdgeInsets.all(7),
-                        decoration: const BoxDecoration(
+                        decoration: BoxDecoration(
                           color: Colors.black54,
                           shape: BoxShape.circle,
                         ),
@@ -1225,7 +1225,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       scaleEnabled: !_annotatingArea,
       boundaryMargin: const EdgeInsets.all(80),
       child: SingleChildScrollView(
-        physics: _annotatingArea ? const NeverScrollableScrollPhysics() : null,
+        physics: _annotatingArea ? NeverScrollableScrollPhysics() : null,
         child: Column(
           children: [
             for (var i = 0; i < _pages.length; i++)
@@ -1249,7 +1249,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         width: vertical ? double.infinity : null,
         gaplessPlayback: true,
         filterQuality: FilterQuality.medium,
-        errorBuilder: (context, error, stackTrace) => const Center(
+        errorBuilder: (context, error, stackTrace) => Center(
           child: Icon(Icons.broken_image_outlined,
               color: Colors.white38, size: 64),
         ),
@@ -1373,7 +1373,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
           fit: vertical ? BoxFit.fill : BoxFit.contain,
           gaplessPlayback: true,
           filterQuality: FilterQuality.medium,
-          errorBuilder: (context, error, stackTrace) => const Center(
+          errorBuilder: (context, error, stackTrace) => Center(
             child: Icon(Icons.broken_image_outlined,
                 color: Colors.white38, size: 64),
           ),
@@ -1408,7 +1408,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
                     onPanEnd: (_) => _finishAreaSelection(index, imageRect),
                     child: MouseRegion(
                       cursor: SystemMouseCursors.precise,
-                      child: const ColoredBox(color: Colors.transparent),
+                      child: ColoredBox(color: Colors.transparent),
                     ),
                   ),
                 ),
@@ -1441,9 +1441,9 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       padding: const EdgeInsets.only(left: 6),
       child: Material(
         color: Colors.black54,
-        shape: const CircleBorder(),
+        shape: CircleBorder(),
         child: InkWell(
-          customBorder: const CircleBorder(),
+          customBorder: CircleBorder(),
           onTap: onTap,
           child: Padding(
             padding: const EdgeInsets.all(6),
@@ -1507,7 +1507,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
   Widget _buildControls(AppLocalizations? loc) {
     final canSlide = _pages.length > 1;
     return Container(
-      color: const Color(0xFF101218),
+      color: Color(0xFF101218),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       child: SafeArea(
         top: false,
@@ -1521,10 +1521,10 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
             ),
             Text(
               '${_currentIndex + 1} / ${_pages.length}',
-              style: const TextStyle(
+              style: TextStyle(
                   color: Colors.white, fontWeight: FontWeight.w600),
             ),
-            const SizedBox(width: 8),
+            SizedBox(width: 8),
             Expanded(
               child: Slider(
                 value: _currentIndex.toDouble(),
@@ -1538,23 +1538,23 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
             IconButton(
               tooltip: 'Zoom out (-)',
               color: Colors.white,
-              icon: const Icon(Icons.zoom_out),
+              icon: Icon(Icons.zoom_out),
               onPressed: _scale > 1.01 ? () => _zoomBy(0.8) : null,
             ),
             Text(
               '${(_scale * 100).round()}%',
-              style: const TextStyle(color: Colors.white70, fontSize: 12),
+              style: TextStyle(color: Colors.white70, fontSize: 12),
             ),
             IconButton(
               tooltip: 'Zoom in (+)',
               color: Colors.white,
-              icon: const Icon(Icons.zoom_in),
+              icon: Icon(Icons.zoom_in),
               onPressed: () => _zoomBy(1.25),
             ),
             IconButton(
               tooltip: 'Fit page (0)',
               color: Colors.white,
-              icon: const Icon(Icons.fit_screen_outlined),
+              icon: Icon(Icons.fit_screen_outlined),
               onPressed: _scale > 1.01 ? _resetZoom : null,
             ),
             IconButton(

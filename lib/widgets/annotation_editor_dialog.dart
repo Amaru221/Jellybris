@@ -2,6 +2,7 @@
 // and highlighted areas) across the EPUB, PDF and CBZ/CBR readers.
 
 import 'package:flutter/material.dart';
+import 'package:jellybris/l10n/l10n.dart';
 
 const List<int> kAnnotationColors = [
   0xFFFFEB3B, // yellow
@@ -111,15 +112,15 @@ class _AnnotationEditorDialogState extends State<_AnnotationEditorDialog> {
                   '«$preview»',
                   maxLines: 6,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontStyle: FontStyle.italic),
+                  style: TextStyle(fontStyle: FontStyle.italic),
                 ),
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
             ],
             if (widget.showColors) ...[
-              const Text('Color',
+              Text(context.l10n.color,
                   style: TextStyle(fontWeight: FontWeight.w600)),
-              const SizedBox(height: 8),
+              SizedBox(height: 8),
               Row(
                 children: [
                   for (final color in kAnnotationColors)
@@ -131,7 +132,7 @@ class _AnnotationEditorDialogState extends State<_AnnotationEditorDialog> {
                         label: 'Color',
                         child: InkWell(
                           key: Key('annotationColor-$color'),
-                          customBorder: const CircleBorder(),
+                          customBorder: CircleBorder(),
                           onTap: () => setState(() => _selectedColor = color),
                           child: Container(
                             width: 32,
@@ -152,17 +153,17 @@ class _AnnotationEditorDialogState extends State<_AnnotationEditorDialog> {
                     ),
                 ],
               ),
-              const SizedBox(height: 14),
+              SizedBox(height: 14),
             ],
             TextField(
-              key: const Key('annotationNoteField'),
+              key: Key('annotationNoteField'),
               controller: _noteController,
               autofocus: true,
               maxLines: 4,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: widget.requireNote ? 'Nota' : 'Nota (opcional)',
-                border: const OutlineInputBorder(),
+                border: OutlineInputBorder(),
               ),
             ),
           ],
@@ -171,17 +172,17 @@ class _AnnotationEditorDialogState extends State<_AnnotationEditorDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Cancelar'),
+          child: Text(context.l10n.cancel),
         ),
         FilledButton(
-          key: const Key('annotationSaveButton'),
+          key: Key('annotationSaveButton'),
           onPressed: canSave
               ? () => Navigator.of(context).pop(AnnotationDraft(
                     color: _selectedColor,
                     note: _noteController.text.trim(),
                   ))
               : null,
-          child: const Text('Guardar'),
+          child: Text(context.l10n.actionSave),
         ),
       ],
     );

@@ -14,6 +14,7 @@ import 'package:crypto/crypto.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
+import 'package:jellybris/l10n/service_localizations.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/services/download_preparer.dart';
 import 'package:jellybris/services/profile_manager.dart';
@@ -821,24 +822,33 @@ class DownloadManager extends ChangeNotifier {
   }
 
   String _friendlyError(Object e) {
+    final l = ServiceLocalizations.current;
     if (e is _RangeRestartException) {
-      return 'The server could not resume the download. Try again.';
+      return l?.downloadRangeRestartError ??
+          'The server could not resume the download. Try again.';
     }
     if (e is DownloadIntegrityException) return e.message;
     if (e is DioException) {
       final code = e.response?.statusCode;
       if (code == 401 || code == 403) {
-        return 'Jellyfin rejected the download (HTTP $code). Sign out and sign in again.';
+        return l?.downloadRejected('$code') ??
+            'Jellyfin rejected the download (HTTP $code). Sign out and sign in again.';
       }
-      if (code != null) return 'Server returned HTTP $code while downloading.';
+      if (code != null) {
+        return l?.downloadHttpError('$code') ??
+            'Server returned HTTP $code while downloading.';
+      }
       if (e.type == DioExceptionType.receiveTimeout ||
           e.type == DioExceptionType.connectionTimeout) {
-        return 'The connection timed out. Check your server and try again.';
+        return l?.downloadTimeout ??
+            'The connection timed out. Check your server and try again.';
       }
-      return 'Could not connect to the server. Check your connection and try again.';
+      return l?.downloadConnectionError ??
+          'Could not connect to the server. Check your connection and try again.';
     }
     if (e is FileSystemException) {
-      return 'Could not write to the library folder: ${e.message}';
+      return l?.downloadWriteError(e.message) ??
+          'Could not write to the library folder: ${e.message}';
     }
     return e.toString();
   }

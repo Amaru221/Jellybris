@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/widgets/lookup_dialog.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:jellybris/l10n/app_localizations.dart';
 
 class _FakeLookupService extends ReadingLookupService {
   LookupResult? result;
@@ -39,6 +40,9 @@ void main() {
       ),
     );
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: LookupDialog(
           action: LookupAction.translate,
@@ -81,6 +85,9 @@ void main() {
       ),
     );
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: LookupDialog(
           action: LookupAction.define,
@@ -107,6 +114,9 @@ void main() {
       ),
     );
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: LookupDialog(
           key: const ValueKey('wiki-dialog'),
@@ -135,6 +145,9 @@ void main() {
       ),
     );
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: LookupDialog(
           action: LookupAction.translate,
@@ -172,6 +185,9 @@ void main() {
       ),
     );
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: LookupDialog(
           action: LookupAction.translate,
@@ -205,6 +221,9 @@ void main() {
       ),
     );
     await tester.pumpWidget(MaterialApp(
+      locale: const Locale('es'),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: Scaffold(
         body: LookupDialog(
           action: LookupAction.translate,

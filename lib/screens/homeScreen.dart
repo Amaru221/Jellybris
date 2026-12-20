@@ -4,7 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_nav_bar/google_nav_bar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/screens/MainScreens/continueReadingScreen.dart';
 import 'package:jellybris/screens/MainScreens/downloadsScreen.dart';
 import 'package:jellybris/screens/MainScreens/mainMenu.dart';

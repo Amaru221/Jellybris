@@ -5,7 +5,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:infinite_scroll_pagination/infinite_scroll_pagination.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
@@ -337,16 +337,15 @@ class _MainMenuState extends State<MainMenu> {
                                 _LibraryFilterPill(
                                   key: const Key('libraryFilterAll'),
                                   icon: Icons.grid_view_rounded,
-                                  label: _isSpanish(context) ? 'Todos' : 'All',
+                                  label: context.l10n.all,
                                   selected: !_favoritesOnly,
                                   onTap: () => _setFavoritesOnly(false),
                                 ),
                                 _LibraryFilterPill(
                                   key: const Key('libraryFilterFavorites'),
                                   icon: Icons.favorite_rounded,
-                                  label: _isSpanish(context)
-                                      ? 'Favoritos'
-                                      : 'Favorites',
+                                  label: context.l10n
+                                      .libraryFilterFavorites,
                                   count: _favoriteCount,
                                   selected: _favoritesOnly,
                                   onTap: () => _setFavoritesOnly(true),
@@ -404,22 +403,19 @@ class _MainMenuState extends State<MainMenu> {
                               child: _favoritesOnly
                                   ? _MessageState(
                                       icon: Icons.favorite_border_rounded,
-                                      title: _isSpanish(context)
-                                          ? 'Aún no tienes favoritos'
-                                          : 'No favorites yet',
-                                      message: _isSpanish(context)
-                                          ? 'Abre cualquier libro y pulsa el corazón para verlo aquí.'
-                                          : 'Open any book and tap the heart to keep it here.',
-                                      actionLabel: _isSpanish(context)
-                                          ? 'Ver toda la biblioteca'
-                                          : 'View all books',
+                                      title: context.l10n
+                                          .noFavoritesYet,
+                                      message: context.l10n
+                                          .noFavoritesMessage,
+                                      actionLabel: context.l10n
+                                          .viewAllBooks,
                                       onAction: () => _setFavoritesOnly(false),
                                     )
                                   : _MessageState(
                                       icon: Icons.menu_book_outlined,
                                       title: loc?.noBooks ?? 'No books found',
-                                      message:
-                                          'Add books, comics or audiobooks to a Books library in Jellyfin, then refresh.',
+                                      message: context.l10n
+                                          .libraryEmptyHint,
                                       actionLabel: loc?.refresh ?? 'Refresh',
                                       onAction: _refresh,
                                     ),
@@ -708,9 +704,6 @@ class _MessageState extends StatelessWidget {
     );
   }
 }
-
-bool _isSpanish(BuildContext context) =>
-    Localizations.localeOf(context).languageCode.toLowerCase() == 'es';
 
 class _LibraryFilterPill extends StatefulWidget {
   final IconData icon;

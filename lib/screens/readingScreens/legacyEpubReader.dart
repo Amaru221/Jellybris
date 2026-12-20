@@ -13,7 +13,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show SelectedContent;
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/book_annotation.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/AudioPicker.dart';
@@ -320,7 +320,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   Future<void> _toggleBookmark() async {
     if (_currentCfi.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Espera a que cargue el capítulo.')),
+        SnackBar(content: Text(context.l10n.waitChapterLoad)),
       );
       return;
     }
@@ -334,7 +334,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
       }
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Marcador eliminado')),
+          SnackBar(content: Text(context.l10n.bookmarkRemoved)),
         );
       }
       return;
@@ -355,7 +355,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     ));
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Marcador añadido')),
+        SnackBar(content: Text(context.l10n.bookmarkAdded)),
       );
     }
   }
@@ -479,7 +479,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
   void _jumpAnnotation(int direction) {
     if (_annotations.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No hay anotaciones en este libro')),
+        SnackBar(content: Text(context.l10n.noAnnotationsInBook)),
       );
       return;
     }
@@ -499,7 +499,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
         content: Text(
           'Anotación ${nextIndex + 1}/${sorted.length}${label.isEmpty ? '' : ': $label'}',
         ),
-        duration: const Duration(seconds: 2),
+        duration: Duration(seconds: 2),
       ),
     );
   }
@@ -508,7 +508,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
     return showKeyboardShortcutsDialog(
       context,
       title: 'Atajos de teclado · EPUB',
-      entries: const [
+      entries: [
         ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
         ShortcutHelpEntry(keys: 'B', action: 'Añadir / quitar marcador'),
         ShortcutHelpEntry(
@@ -579,7 +579,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   message: 'Resaltar',
                   child: InkWell(
                     key: Key('legacyEpubColor-$color'),
-                    customBorder: const CircleBorder(),
+                    customBorder: CircleBorder(),
                     onTap: () => _saveSelection(color: color),
                     child: Container(
                       width: 28,
@@ -594,23 +594,23 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   ),
                 ),
               ),
-            const SizedBox(width: 4),
+            SizedBox(width: 4),
             TextButton.icon(
-              key: const Key('legacyEpubAddNoteButton'),
+              key: Key('legacyEpubAddNoteButton'),
               onPressed: () => _saveSelection(withNote: true),
-              icon: const Icon(Icons.edit_note, size: 18),
-              label: const Text('Nota'),
+              icon: Icon(Icons.edit_note, size: 18),
+              label: Text(context.l10n.note),
             ),
             IconButton(
-              key: const Key('legacyEpubClearSelectionButton'),
+              key: Key('legacyEpubClearSelectionButton'),
               tooltip: 'Cancelar selección',
-              icon: const Icon(Icons.close),
+              icon: Icon(Icons.close),
               onPressed: () => setState(() => _selectedText = null),
             ),
             PopupMenuButton<String>(
-              key: const Key('legacyEpubSelectionMoreButton'),
+              key: Key('legacyEpubSelectionMoreButton'),
               tooltip: 'Más opciones',
-              icon: const Icon(Icons.more_vert),
+              icon: Icon(Icons.more_vert),
               onSelected: (action) {
                 switch (action) {
                   case 'copy':
@@ -618,8 +618,8 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                     if (text != null) {
                       unawaited(Clipboard.setData(ClipboardData(text: text)));
                       ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                            content: Text('Texto copiado al portapapeles')),
+                        SnackBar(
+                            content: Text(context.l10n.textCopiedToClipboard)),
                       );
                     }
                     break;
@@ -648,12 +648,12 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                     break;
                 }
               },
-              itemBuilder: (context) => const [
+              itemBuilder: (context) => [
                 PopupMenuItem(
                   value: 'copy',
                   child: ListTile(
                     leading: Icon(Icons.copy),
-                    title: Text('Copiar texto'),
+                    title: Text(context.l10n.copyText),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -661,7 +661,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   value: 'note',
                   child: ListTile(
                     leading: Icon(Icons.edit_note),
-                    title: Text('Añadir nota'),
+                    title: Text(context.l10n.addNote),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -669,7 +669,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   value: 'define',
                   child: ListTile(
                     leading: Icon(Icons.menu_book_outlined),
-                    title: Text('Definir'),
+                    title: Text(context.l10n.actionDefine),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -677,7 +677,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   value: 'translate',
                   child: ListTile(
                     leading: Icon(Icons.translate),
-                    title: Text('Traducir'),
+                    title: Text(context.l10n.actionTranslate),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -685,7 +685,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   value: 'wikipedia',
                   child: ListTile(
                     leading: Icon(Icons.public),
-                    title: Text('Buscar en Wikipedia'),
+                    title: Text(context.l10n.actionSearchWikipedia),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -693,7 +693,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   value: 'cancel',
                   child: ListTile(
                     leading: Icon(Icons.close),
-                    title: Text('Cancelar selección'),
+                    title: Text(context.l10n.cancelSelection),
                     contentPadding: EdgeInsets.zero,
                   ),
                 ),
@@ -771,12 +771,12 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.error_outline,
+                Icon(Icons.error_outline,
                     color: Colors.redAccent, size: 56),
-                const SizedBox(height: 12),
+                SizedBox(height: 12),
                 Text(_error ?? 'Could not open this EPUB.',
                     textAlign: TextAlign.center),
-                const SizedBox(height: 18),
+                SizedBox(height: 18),
                 FilledButton(
                   onPressed: () => Navigator.of(context).pop(),
                   child: Text(loc?.ok ?? 'OK'),
@@ -807,7 +807,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
         key: _scaffoldKey,
         appBar: AppBar(
           leading: IconButton(
-            icon: const Icon(Icons.arrow_back),
+            icon: Icon(Icons.arrow_back),
             onPressed: () => Navigator.of(context).pop(),
           ),
           title: EpubViewActualChapter(
@@ -830,7 +830,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             ),
             IconButton(
               tooltip: 'Añadir nota',
-              icon: const Icon(Icons.sticky_note_2_outlined),
+              icon: Icon(Icons.sticky_note_2_outlined),
               onPressed: _addNote,
             ),
             EpubFontMenuButton(
@@ -843,7 +843,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             ),
             IconButton(
               tooltip: 'Anotaciones (${_annotations.length})',
-              icon: const Icon(Icons.bookmarks_outlined),
+              icon: Icon(Icons.bookmarks_outlined),
               color: _showAnnotationsPanel && isWideAnnotationsLayout(context)
                   ? Theme.of(context).colorScheme.primary
                   : null,
@@ -851,13 +851,13 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
             ),
             IconButton(
               tooltip: 'Table of contents',
-              icon: const Icon(Icons.toc_rounded),
+              icon: Icon(Icons.toc_rounded),
               onPressed: () => _scaffoldKey.currentState?.openDrawer(),
             ),
             if (isDesktopPlatform)
               IconButton(
                 tooltip: 'Full screen (F11)',
-                icon: const Icon(Icons.fullscreen),
+                icon: Icon(Icons.fullscreen),
                 onPressed: _toggleFullscreen,
               ),
             IconButton(
@@ -866,7 +866,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                   _audioPath.isEmpty ? Icons.audiotrack : Icons.queue_music),
               onPressed: _onAudioPickerPressed,
             ),
-            const SizedBox(width: 6),
+            SizedBox(width: 6),
           ],
         ),
         drawer: Drawer(
@@ -885,7 +885,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                         ?.copyWith(fontWeight: FontWeight.bold),
                   ),
                 ),
-                const Divider(height: 1),
+                Divider(height: 1),
                 Expanded(
                   child: EpubViewTableOfContents(controller: _epubController!),
                 ),
@@ -916,7 +916,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                         Expanded(
                           child: Center(
                             child: ConstrainedBox(
-                              constraints: const BoxConstraints(maxWidth: 800),
+                              constraints: BoxConstraints(maxWidth: 800),
                               child: SelectionArea(
                                 onSelectionChanged: _onSelectionChanged,
                                 child: EpubView(
@@ -948,7 +948,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
                                     logger.d(
                                         'Document loaded: ${document.Title}');
                                     Future.delayed(
-                                        const Duration(milliseconds: 700), () {
+                                        Duration(milliseconds: 700), () {
                                       if (mounted)
                                         _goToSavedChapter(_epubController!);
                                     });
@@ -1005,7 +1005,7 @@ class _LegacyEpubReaderState extends State<LegacyEpubReader> {
               ),
               if (_showAnnotationsPanel &&
                   isWideAnnotationsLayout(context)) ...[
-                const VerticalDivider(width: 1),
+                VerticalDivider(width: 1),
                 SizedBox(width: 340, child: _buildAnnotationsSidePanel()),
               ],
             ],

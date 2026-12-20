@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:jellybris/providers/login.dart';
 import 'package:jellybris/screens/homeScreen.dart';
 import 'package:jellybris/screens/offlineBookReader.dart';
-import 'package:jellybris/l10n/app_localizations.dart';
+import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
@@ -178,16 +178,9 @@ class _LoginScreenState extends State<LoginScreen> {
                 onChanged: _loading
                     ? null
                     : (value) => setState(() => _allowSelfSigned = value),
-                title: Text(
-                  Localizations.localeOf(context).languageCode == 'es'
-                      ? 'Aceptar certificado autofirmado (HTTPS)'
-                      : 'Accept self-signed certificate (HTTPS)',
-                ),
+                title: Text(context.l10n.allowSelfSignedTitle),
                 subtitle: Text(
-                  Localizations.localeOf(context).languageCode == 'es'
-                      ? 'Solo para este servidor Jellyfin. Los servicios externos mantienen TLS estricto.'
-                      : 'Only for this Jellyfin server. External services keep strict TLS.',
-                ),
+                    context.l10n.allowSelfSignedSubtitle),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -216,8 +209,9 @@ class _LoginScreenState extends State<LoginScreen> {
                   labelText: loc?.pageLoginPassword ?? 'Password',
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
-                    tooltip:
-                        _passwordVisible ? 'Hide password' : 'Show password',
+                    tooltip: _passwordVisible
+                        ? context.l10n.hidePassword
+                        : context.l10n.showPassword,
                     icon: Icon(_passwordVisible
                         ? Icons.visibility
                         : Icons.visibility_off),
@@ -360,9 +354,7 @@ class _LoginScreenState extends State<LoginScreen> {
         const SizedBox(height: 10),
         Text(
           large
-              ? (Localizations.localeOf(context).languageCode == 'es'
-                  ? 'Tu biblioteca de Jellyfin, nativa en Windows.\nLee ebooks, cómics y PDFs, y escucha audiolibros.'
-                  : 'Your Jellyfin library, native on Windows.\nRead ebooks, comics and PDFs, and listen to audiobooks.')
+              ? context.l10n.loginTagline
               : (loc?.appName ?? 'Jellybris'),
           textAlign: large ? TextAlign.left : TextAlign.center,
           style: theme.textTheme.titleMedium?.copyWith(
