@@ -16,6 +16,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/services.dart';
+import 'package:jellybris/services/update_archive_validator.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -100,16 +101,22 @@ class UpdateInstaller {
     );
 
     final expected = await service.fetchExpectedSha256(release.assets, asset);
-    if (expected != null) {
-      onStage?.call('Verifying SHA-256 checksum…');
-      final actual = await sha256OfFile(archive);
-      if (actual != expected) {
-        try {
-          await archive.delete();
-        } catch (_) {}
-        throw const UpdateException(
-            'The downloaded file failed the SHA-256 verification. The update was cancelled.');
-      }
+    if (expected == null) {
+      try {
+        await archive.delete();
+      } catch (_) {}
+      throw UpdateException(
+          'The release does not publish a SHA-256 checksum for ${asset.name}. '
+          'The update was cancelled.');
+    }
+    onStage?.call('Verifying SHA-256 checksum…');
+    final actual = await sha256OfFile(archive);
+    if (actual != expected) {
+      try {
+        await archive.delete();
+      } catch (_) {}
+      throw const UpdateException(
+          'The downloaded file failed the SHA-256 verification. The update was cancelled.');
     }
 
     final name = asset.name.toLowerCase();
@@ -187,6 +194,7 @@ class UpdateInstaller {
 
     final extractDir = Directory(p.join(staging.path, 'extracted'));
     await extractDir.create(recursive: true);
+    await validateZipArchiveForUpdate(archive);
     final expand = await Process.run(
       'powershell.exe',
       [
@@ -222,6 +230,7 @@ class UpdateInstaller {
 \$installDir = '${_ps(installDir)}'
 \$exePath = '${_ps(exePath)}'
 \$logFile = '${_ps(logFile)}'
+\$backupDir = "\$installDir.jellybris-backup-$oldPid"
 try {
   "started \$(Get-Date -Format o) pid=\$oldPid" | Out-File -FilePath \$logFile -Append -Encoding utf8
   \$deadline = (Get-Date).AddSeconds(90)
@@ -229,13 +238,21 @@ try {
     Start-Sleep -Milliseconds 300
   }
   Start-Sleep -Milliseconds 700
+  if (Test-Path -LiteralPath \$backupDir) { Remove-Item -LiteralPath \$backupDir -Recurse -Force -ErrorAction SilentlyContinue }
+  if (Test-Path -LiteralPath \$installDir) { Move-Item -LiteralPath \$installDir -Destination \$backupDir -Force }
+  New-Item -ItemType Directory -Path \$installDir -Force | Out-Null
   & robocopy \$sourceDir \$installDir /E /IS /IT /R:3 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
   if (\$LASTEXITCODE -ge 8) { throw "robocopy exit code \$LASTEXITCODE" }
   "copied \$(Get-Date -Format o)" | Out-File -FilePath \$logFile -Append -Encoding utf8
   Start-Process -FilePath \$exePath -WorkingDirectory \$installDir
   "relaunched \$(Get-Date -Format o)" | Out-File -FilePath \$logFile -Append -Encoding utf8
+  Remove-Item -LiteralPath \$backupDir -Recurse -Force -ErrorAction SilentlyContinue
 } catch {
   (\$_ | Out-String) | Out-File -FilePath \$logFile -Append -Encoding utf8
+  try {
+    if (Test-Path -LiteralPath \$installDir) { Remove-Item -LiteralPath \$installDir -Recurse -Force -ErrorAction SilentlyContinue }
+    if (Test-Path -LiteralPath \$backupDir) { Move-Item -LiteralPath \$backupDir -Destination \$installDir -Force }
+  } catch {}
   exit 1
 }
 ''';
@@ -302,13 +319,20 @@ OLD_PID=$pid
 TARGET=${_sh(target)}
 NEW=${_sh(archive.path)}
 LOG=${_sh(logFile)}
+BACKUP="\$TARGET.bak.$pid"
 while kill -0 "\$OLD_PID" 2>/dev/null; do sleep 0.3; done
 sleep 0.4
+HAD_TARGET=0
+if [ -f "\$TARGET" ]; then
+  if mv -f "\$TARGET" "\$BACKUP"; then HAD_TARGET=1; fi
+fi
 if mv -f "\$NEW" "\$TARGET"; then
   chmod +x "\$TARGET" 2>/dev/null
   cd "\$(dirname "\$TARGET")" 2>/dev/null
   nohup "\$TARGET" >/dev/null 2>&1 &
+  rm -f "\$BACKUP" 2>/dev/null
 else
+  if [ "\$HAD_TARGET" = "1" ]; then mv -f "\$BACKUP" "\$TARGET" 2>/dev/null; fi
   echo "Could not replace \$TARGET" >> "\$LOG" 2>/dev/null
 fi
 ''';
@@ -336,6 +360,7 @@ fi
     onStage?.call('Extracting the update…');
     final extractDir = Directory(p.join(staging.path, 'extracted'));
     await extractDir.create(recursive: true);
+    await validateTarGzArchiveForUpdate(archive);
     final tar = await Process.run(
         'tar', ['-xzf', archive.path, '-C', extractDir.path]);
     if (tar.exitCode != 0) {
@@ -407,6 +432,7 @@ fi
     Directory? newApp;
     if (lowerName.endsWith('.zip')) {
       onStage?.call('Extracting the update…');
+      await validateZipArchiveForUpdate(archive);
       final extractDir = Directory(p.join(staging.path, 'extracted'));
       await extractDir.create(recursive: true);
       final result = await Process.run(
@@ -454,12 +480,18 @@ OLD_PID=$pid
 TARGET=${_sh(targetApp)}
 NEW_APP=${_sh(newApp.path)}
 LOG=${_sh(logFile)}
+BACKUP="\${TARGET}.jellybris-backup-$pid"
 while kill -0 "\$OLD_PID" 2>/dev/null; do sleep 0.3; done
 sleep 0.5
-rm -rf "\$TARGET" 2>/dev/null
+if [ -d "\$TARGET" ]; then
+  rm -rf "\$BACKUP" 2>/dev/null
+  mv "\$TARGET" "\$BACKUP" 2>/dev/null
+fi
 if mv "\$NEW_APP" "\$TARGET"; then
   open "\$TARGET"
+  rm -rf "\$BACKUP" 2>/dev/null
 else
+  if [ -d "\$BACKUP" ]; then mv "\$BACKUP" "\$TARGET" 2>/dev/null; fi
   echo "Could not replace \$TARGET" >> "\$LOG" 2>/dev/null
 fi
 ''';

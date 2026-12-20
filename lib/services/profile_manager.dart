@@ -22,7 +22,9 @@ import 'package:jellybris/models/login.dart';
 import 'package:jellybris/models/reading_sync_local.dart';
 import 'package:jellybris/models/study_card.dart';
 import 'package:jellybris/services/secure_storage_service.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
+import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:path/path.dart' as p;
@@ -40,6 +42,7 @@ const Set<String> _globalPreferenceKeys = {
   'updateLastCheck',
   'updateSkippedVersion',
   'updateNotifyOnStartup',
+  'allowSelfSignedServerCertificate',
 };
 
 const Set<String> profileCredentialKeys = {
@@ -114,7 +117,8 @@ class ProfileRecord {
         'serverId': serverId,
         'libraryPath': libraryPath,
         'deviceId': deviceId,
-        'accessToken': accessToken,
+        // accessToken is intentionally NOT serialized here (E10-T3); it is
+        // stored only in the platform secure store.
         'prefsSnapshot': prefsSnapshot,
         'createdAt': createdAt.toUtc().toIso8601String(),
         'lastUsedAt': lastUsedAt.toUtc().toIso8601String(),
@@ -288,7 +292,11 @@ class ProfileManager {
     await prefs.setString('username', profile.username);
     await prefs.setString('UserId', profile.userId);
     await prefs.setString('ServerId', profile.serverId);
-    await prefs.setString('accessToken', profile.accessToken);
+    // Token lives in memory/secure store, never in SharedPreferences.
+    await prefs.remove('accessToken');
+    if (profile.accessToken.isNotEmpty) {
+      SessionStore.setAccessToken(profile.accessToken);
+    }
     final device = prefs.getString('device');
     final deviceId = profile.deviceId.isNotEmpty
         ? profile.deviceId
@@ -297,6 +305,12 @@ class ProfileManager {
     await prefs.setString('deviceId', deviceId);
     await prefs.setString('client', 'Jellybris');
     await prefs.setString('version', prefs.getString('version') ?? '2.6.0');
+    TlsPolicy.configure(
+      serverUrl: profile.server,
+      allowSelfSigned: prefs.getBool(
+              allowSelfSignedServerCertificatePreference) ??
+          false,
+    );
   }
 
   /// Loads or creates the profile registry and migrates the legacy single
@@ -328,6 +342,7 @@ class ProfileManager {
       await Directory(libraryPath).create(recursive: true);
       final hasLegacyDb =
           File(p.join(baseDataDir, 'default.isar')).existsSync();
+      final legacyToken = (preferences.getString('accessToken') ?? '').trim();
       final profile = ProfileRecord(
         id: id,
         label: preferences.getString('username') ?? 'Perfil principal',
@@ -337,16 +352,17 @@ class ProfileManager {
         serverId: preferences.getString('ServerId') ?? '',
         libraryPath: libraryPath,
         deviceId: preferences.getString('deviceId') ?? '',
-        accessToken: preferences.getString('accessToken') ?? '',
+        accessToken: legacyToken,
         prefsSnapshot: snapshotScopedPreferences(preferences),
         createdAt: now,
         lastUsedAt: now,
       );
-      if (hasLegacySession) {
-        await preferences.setString(libraryPathPreference, libraryPath);
-      } else {
-        await preferences.setString(libraryPathPreference, libraryPath);
+      if (legacyToken.isNotEmpty) {
+        SessionStore.setAccessToken(legacyToken);
       }
+      await preferences.remove('accessToken');
+      await preferences.remove('password');
+      await preferences.setString(libraryPathPreference, libraryPath);
       _profiles = [profile];
       _activeProfileId = profile.id;
       if (hasLegacyDb) {
@@ -354,6 +370,12 @@ class ProfileManager {
       }
       await _saveRegistry(preferences);
       await _saveProfileSecureSession(profile, preferences);
+      TlsPolicy.configure(
+        serverUrl: profile.server,
+        allowSelfSigned: preferences.getBool(
+                allowSelfSignedServerCertificatePreference) ??
+            false,
+      );
       _initialized = true;
       return profile;
     }
@@ -367,11 +389,46 @@ class ProfileManager {
     if ((preferences.getString(libraryPathPreference) ?? '').isEmpty) {
       await preferences.setString(libraryPathPreference, active.libraryPath);
     }
+    // Restore the active profile's token from the secure store (never from
+    // the registry JSON) and migrate legacy plaintext tokens if present.
+    if (active.accessToken.isEmpty) {
+      try {
+        final session =
+            await SecureStorageService.readProfileSession(active.id);
+        if ((session['accessToken'] ?? '').isNotEmpty) {
+          active.accessToken = session['accessToken']!;
+        }
+        if ((session['password'] ?? '').isNotEmpty) {
+          SessionStore.setPassword(session['password']!);
+        }
+      } catch (_) {}
+    } else {
+      await _saveProfileSecureSession(active, preferences);
+    }
+    if (active.accessToken.isNotEmpty) {
+      SessionStore.setAccessToken(active.accessToken);
+    }
+    final legacyPrefsToken = preferences.getString('accessToken');
+    if (legacyPrefsToken != null) {
+      if (active.accessToken.isEmpty && legacyPrefsToken.trim().isNotEmpty) {
+        active.accessToken = legacyPrefsToken.trim();
+        SessionStore.setAccessToken(active.accessToken);
+        await _saveProfileSecureSession(active, preferences);
+      }
+      await preferences.remove('accessToken');
+    }
+    await preferences.remove('password');
     // Ensure credentials for the active profile are present (e.g. first launch
     // after upgrading from a build without profile sessions).
     if ((preferences.getString('UserId') ?? '').isEmpty) {
       await _applyCredentialsToPreferences(preferences, active);
     }
+    TlsPolicy.configure(
+      serverUrl: preferences.getString('server') ?? active.server,
+      allowSelfSigned: preferences.getBool(
+              allowSelfSignedServerCertificatePreference) ??
+          false,
+    );
     await _saveRegistry(preferences);
     _initialized = true;
     return active;
@@ -379,14 +436,23 @@ class ProfileManager {
 
   Future<void> _saveProfileSecureSession(
     ProfileRecord profile,
-    SharedPreferences prefs,
-  ) async {
+    SharedPreferences prefs, {
+    String? password,
+  }) async {
     try {
-      await SecureStorageService.saveProfileSession(
-        profile.id,
+      var effectivePassword = password ?? SessionStore.password;
+      if (effectivePassword.isEmpty) {
+        try {
+          final existing =
+              await SecureStorageService.readProfileSession(profile.id);
+          effectivePassword = existing['password'] ?? '';
+        } catch (_) {}
+      }
+      await SessionStore.saveProfileSession(
+        profileId: profile.id,
         server: profile.server,
         username: profile.username,
-        password: prefs.getString('password') ?? '',
+        password: effectivePassword,
         accessToken: profile.accessToken,
         serverId: profile.serverId,
         userId: profile.userId,
@@ -396,7 +462,7 @@ class ProfileManager {
         version: prefs.getString('version') ?? '2.6.0',
       );
     } catch (_) {
-      // Secure storage is best-effort; the registry keeps the session fields.
+      // Secure storage is best-effort; the in-memory session keeps working.
     }
   }
 
@@ -462,7 +528,10 @@ class ProfileManager {
     final username = prefs.getString('username') ?? '';
     final userId = prefs.getString('UserId') ?? '';
     final serverId = prefs.getString('ServerId') ?? '';
-    final accessToken = prefs.getString('accessToken') ?? '';
+    final legacyPrefToken = (prefs.getString('accessToken') ?? '').trim();
+    final accessToken = legacyPrefToken.isNotEmpty
+        ? legacyPrefToken
+        : SessionStore.accessToken;
     final id = profileIdFor(server, userId.isEmpty ? username : userId);
     final now = DateTime.now().toUtc();
     var profile = _profiles.where((p) => p.id == id).firstOrNull;
@@ -524,8 +593,10 @@ class ProfileManager {
     await _applyCredentialsToPreferences(prefs, profile);
     await prefs.setString(libraryPathPreference, profile.libraryPath);
     await prefs.setString('device', device);
+    await prefs.remove('accessToken');
+    await prefs.remove('password');
     await _saveRegistry(prefs);
-    await _saveProfileSecureSession(profile, prefs);
+    await _saveProfileSecureSession(profile, prefs, password: password);
 
     final isar = await openActiveDatabase(baseDataDir);
     await isar.writeTxn(() async {
@@ -533,10 +604,11 @@ class ProfileManager {
       if (previous.isNotEmpty) {
         await isar.logins.deleteAll(previous.map((e) => e.isarId).toList());
       }
+      // The password is stored only in the platform secure store (E10-T3).
       await isar.logins.put(Login(
         serverUrl: server,
         username: username,
-        password: password,
+        password: '',
       ));
     });
     localPath = await resolveLibraryDirectory();
@@ -579,13 +651,16 @@ class ProfileManager {
     await _saveRegistry(preferences);
 
     // Restore secure-storage session when available (keeps secure store and
-    // registry in sync across devices/restarts).
+    // in-memory session in sync across restarts). Never restore the token from
+    // SharedPreferences or the registry JSON.
     try {
       final session = await SecureStorageService.readProfileSession(target.id);
       if (session.isNotEmpty) {
         if ((session['accessToken'] ?? '').isNotEmpty) {
           target.accessToken = session['accessToken']!;
-          await preferences.setString('accessToken', target.accessToken);
+        }
+        if ((session['password'] ?? '').isNotEmpty) {
+          SessionStore.setPassword(session['password']!);
         }
         if ((session['username'] ?? '').isNotEmpty) {
           target.username = session['username']!;
@@ -593,6 +668,19 @@ class ProfileManager {
         }
       }
     } catch (_) {}
+    if (target.accessToken.isNotEmpty) {
+      SessionStore.setAccessToken(target.accessToken);
+    } else {
+      SessionStore.setAccessToken('');
+    }
+    await preferences.remove('accessToken');
+    await preferences.remove('password');
+    TlsPolicy.configure(
+      serverUrl: target.server,
+      allowSelfSigned: preferences.getBool(
+              allowSelfSignedServerCertificatePreference) ??
+          false,
+    );
 
     await openActiveDatabase(baseDataDir);
     localPath = await resolveLibraryDirectory();
@@ -638,13 +726,23 @@ class ProfileManager {
   }
 
   Future<void> signOutActive(SharedPreferences prefs) async {
-    await prefs.remove('accessToken');
-    await prefs.remove('UserId');
     final profile = activeProfile;
+    await SessionStore.clearSecureSession(profileId: profile?.id);
+    for (final key in const [
+      'accessToken',
+      'password',
+      'UserId',
+      'ServerId',
+      'server',
+      'username',
+    ]) {
+      await prefs.remove(key);
+    }
     if (profile != null) {
       profile.accessToken = '';
       await _saveRegistry(prefs);
     }
+    TlsPolicy.clear();
     final isar = Isar.getInstance();
     if (isar != null) {
       final logins = await isar.logins.where().findAll();

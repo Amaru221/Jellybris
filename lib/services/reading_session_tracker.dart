@@ -5,6 +5,7 @@
 import 'dart:async';
 
 import 'package:jellybris/services/annotation_api.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/reading_sync_api.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,7 +32,7 @@ class ReadingSessionTracker {
     try {
       final prefs = await SharedPreferences.getInstance();
       final userId = prefs.getString('UserId')?.trim() ?? '';
-      final token = prefs.getString('accessToken')?.trim() ?? '';
+      final token = SessionStore.tokenFromPreferences(prefs);
       if (userId.isEmpty || token.isEmpty) return null;
       return await ReadingSyncApi.fromPreferences(prefs: prefs);
     } on AnnotationApiException {

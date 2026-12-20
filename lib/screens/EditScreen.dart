@@ -11,6 +11,7 @@ import 'package:jellybris/providers/fixRichText.dart';
 import 'package:jellybris/widgets/ToggleEditPreviewButton.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:jellybris/services/image_picker_service.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:isar/isar.dart';
 import 'package:flutter_markdown_plus/flutter_markdown_plus.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -163,7 +164,7 @@ class _EditScreenState extends State<EditScreen> {
     final prefs = await SharedPreferences.getInstance();
     p_info.PackageInfo packageInfo = await p_info.PackageInfo.fromPlatform();
     final server = prefs.getString('server')!;
-    final token = prefs.getString('accessToken')!;
+    final token = SessionStore.tokenFromPreferences(prefs);
     final version = packageInfo.version;
     const _client = "Jellybris";
     const _device = "Unknown Device";

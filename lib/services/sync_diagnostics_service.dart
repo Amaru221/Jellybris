@@ -10,6 +10,7 @@ import 'package:jellybris/models/sync_error_record.dart';
 import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/book_annotation_repository.dart';
 import 'package:jellybris/services/annotation_conflict_repository.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -77,7 +78,7 @@ class SyncSessionDiagnostics {
   }) {
     final userId = prefs.getString('UserId')?.trim() ?? '';
     final server = prefs.getString('server')?.trim() ?? '';
-    final token = prefs.getString('accessToken')?.trim() ?? '';
+    final token = SessionStore.tokenFromPreferences(prefs);
     return SyncSessionDiagnostics(
       configured: userId.isNotEmpty && server.isNotEmpty,
       authenticated: userId.isNotEmpty && token.isNotEmpty,

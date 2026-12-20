@@ -16,10 +16,12 @@ import 'package:flutter/foundation.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/services/download_preparer.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 import 'package:path/path.dart' as p;
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _RangeRestartException implements Exception {
   const _RangeRestartException();
@@ -107,13 +109,30 @@ class DownloadTask {
     return state == DownloadTaskState.completed ? 1.0 : 0.0;
   }
 
+  /// Never persist authorization/cookie headers to disk (E10-T3). They are
+  /// rebuilt from the in-memory/secure session when a download resumes.
+  static Map<String, String> sanitizedPersistedHeaders(
+      Map<String, String> headers) {
+    const sensitive = {
+      'authorization',
+      'proxy-authorization',
+      'cookie',
+      'set-cookie',
+    };
+    return <String, String>{
+      for (final entry in headers.entries)
+        if (!sensitive.contains(entry.key.toLowerCase()))
+          entry.key: entry.value,
+    };
+  }
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'entryId': entryId,
         'profileId': profileId,
         'title': title,
         'url': url,
-        'headers': headers,
+        'headers': sanitizedPersistedHeaders(headers),
         'libraryDir': libraryDir,
         'folderName': folderName,
         'tempPath': tempPath,
@@ -153,13 +172,14 @@ class DownloadTask {
         headers[key.toString()] = value.toString();
       });
     }
+    final cleanHeaders = sanitizedPersistedHeaders(headers);
     return DownloadTask(
       id: json['id']?.toString() ?? '',
       entryId: json['entryId']?.toString() ?? '',
       profileId: json['profileId']?.toString() ?? '',
       title: json['title']?.toString() ?? '',
       url: json['url']?.toString() ?? '',
-      headers: headers,
+      headers: cleanHeaders,
       libraryDir: json['libraryDir']?.toString() ?? '',
       folderName: json['folderName']?.toString() ?? '',
       tempPath: json['tempPath']?.toString() ?? '',
@@ -221,6 +241,7 @@ class DownloadManager extends ChangeNotifier {
   bool _initialized = false;
   Future<void>? _initFuture;
   bool _disposed = false;
+  SharedPreferences? _prefs;
 
   List<DownloadTask> get tasks => _tasks.values.toList(growable: false);
 
@@ -257,6 +278,9 @@ class DownloadManager extends ChangeNotifier {
   Future<void> _initInternal() async {
     if (_initialized) return;
     _initialized = true;
+    try {
+      _prefs ??= await SharedPreferences.getInstance();
+    } catch (_) {}
     try {
       final file = await _queueFile();
       if (await file.exists()) {
@@ -704,6 +728,21 @@ class DownloadManager extends ChangeNotifier {
       ...task.headers,
       'Accept-Encoding': 'identity',
     };
+    if (!headers.keys.any((key) => key.toLowerCase() == 'authorization')) {
+      final prefs = _prefs;
+      final token = prefs != null
+          ? SessionStore.tokenFromPreferences(prefs)
+          : SessionStore.accessToken;
+      if (token.isNotEmpty) {
+        headers.addAll(downloadAuthHeaders(
+          token: token,
+          client: prefs?.getString('client') ?? 'Jellybris',
+          device: prefs?.getString('device') ?? 'Windows PC',
+          deviceId: prefs?.getString('deviceId') ?? 'Jellybris-Windows',
+          version: prefs?.getString('version') ?? '',
+        ));
+      }
+    }
     if (offset > 0) {
       headers['Range'] = 'bytes=$offset-';
       final validator = task.etag ?? task.lastModified;

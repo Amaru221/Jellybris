@@ -11,6 +11,7 @@ import 'package:jellybris/services/annotation_sync_controller.dart';
 import 'package:jellybris/services/profile_manager.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
+import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/variables.dart';
@@ -32,6 +33,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _password = TextEditingController();
   final _focusNodePassword = FocusNode();
   bool _passwordVisible = false;
+  bool _allowSelfSigned = false;
   bool _loading = false;
   String _error = '';
   SharedPreferences? prefs;
@@ -43,15 +45,20 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
     SharedPreferences.getInstance().then((value) {
-      if (mounted) setState(() => prefs = value);
+      if (!mounted) return;
+      setState(() {
+        prefs = value;
+        _allowSelfSigned =
+            value.getBool(allowSelfSignedServerCertificatePreference) ?? false;
+      });
+      if (_hasSavedCredentials) {
+        _url.text = widget.url!;
+        _username.text = widget.username!;
+        _password.text = widget.password ?? '';
+        setState(() => _loading = true);
+        WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
+      }
     });
-    if (_hasSavedCredentials) {
-      _url.text = widget.url!;
-      _username.text = widget.username!;
-      _password.text = widget.password ?? '';
-      _loading = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _connect());
-    }
   }
 
   @override
@@ -71,11 +78,15 @@ class _LoginScreenState extends State<LoginScreen> {
       });
     }
     FocusScope.of(context).unfocus();
+    final sharedPrefsForTls = await SharedPreferences.getInstance();
+    await sharedPrefsForTls.setBool(
+        allowSelfSignedServerCertificatePreference, _allowSelfSigned);
     final value = await LoginProvider.loginStatic(
       _url.text,
       _username.text,
       context,
-      _password.text,
+      password: _password.text,
+      allowSelfSigned: _allowSelfSigned,
     );
     if (!mounted) return;
     if (value == 'true') {
@@ -159,7 +170,26 @@ class _LoginScreenState extends State<LoginScreen> {
                   prefixIcon: const Icon(Icons.dns_outlined),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                key: const Key('allowSelfSignedSwitch'),
+                contentPadding: EdgeInsets.zero,
+                value: _allowSelfSigned,
+                onChanged: _loading
+                    ? null
+                    : (value) => setState(() => _allowSelfSigned = value),
+                title: Text(
+                  Localizations.localeOf(context).languageCode == 'es'
+                      ? 'Aceptar certificado autofirmado (HTTPS)'
+                      : 'Accept self-signed certificate (HTTPS)',
+                ),
+                subtitle: Text(
+                  Localizations.localeOf(context).languageCode == 'es'
+                      ? 'Solo para este servidor Jellyfin. Los servicios externos mantienen TLS estricto.'
+                      : 'Only for this Jellyfin server. External services keep strict TLS.',
+                ),
+              ),
+              const SizedBox(height: 10),
               TextField(
                 key: const Key('usernameField'),
                 controller: _username,

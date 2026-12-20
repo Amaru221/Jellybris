@@ -10,13 +10,14 @@ import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:isar/isar.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/variables.dart';
 
 // get comics
 Future<void> getComics(String comicsId) async {
   logger.d('getting comics');
   final prefs = await SharedPreferences.getInstance();
-  final token = prefs.getString('accessToken');
+  final token = SessionStore.tokenFromPreferences(prefs);
   final url = prefs.getString('server');
   final userId = prefs.getString('UserId');
   final client = prefs.getString('client');

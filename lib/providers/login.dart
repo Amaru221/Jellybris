@@ -11,6 +11,8 @@ import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/login.dart';
 import 'package:jellybris/services/device_info_service.dart';
 import 'package:jellybris/services/secure_storage_service.dart';
+import 'package:jellybris/services/session_store.dart';
+import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:tentacle/tentacle.dart';
 import 'package:jellybris/variables.dart';
@@ -42,9 +44,10 @@ class LoginProvider {
   static Future<String> loginStatic(
     String url,
     String username,
-    BuildContext context, [
+    BuildContext context, {
     String password = "",
-  ]) async {
+    bool allowSelfSigned = false,
+  }) async {
     logger.d("LoginStatic called");
     final BuildContext _context = context;
     const _client = "Jellybris";
@@ -85,6 +88,10 @@ class LoginProvider {
           "URL is not valid. Please check the URL and try again.";
     }
 
+    // Scope any self-signed certificate exception to this Jellyfin host only;
+    // external services keep strict TLS validation (D-11).
+    TlsPolicy.configure(serverUrl: _url, allowSelfSigned: allowSelfSigned);
+
     final api = Tentacle(
       basePathOverride: _url,
       dio: Dio(BaseOptions(
@@ -117,8 +124,12 @@ class LoginProvider {
 
     if (response.statusCode == 200 && response.data != null) {
       final SharedPreferences prefs = await SharedPreferences.getInstance();
+      final String accessToken = response.data?.accessToken ?? "";
       await prefs.setString("server", _url);
-      await prefs.setString("accessToken", response.data?.accessToken ?? "");
+      // Never persist the token in SharedPreferences; keep it in memory and
+      // the platform secure store (E10-T3).
+      await prefs.remove("accessToken");
+      await prefs.remove("password");
       await prefs.setString("UserId", response.data?.user?.id ?? "");
       await prefs.setString("ServerId", response.data?.serverId ?? "");
       await prefs.setString("username", username.trim());
@@ -127,6 +138,9 @@ class LoginProvider {
       await prefs.setString("deviceId", _deviceId);
       await prefs.setString("version", _version);
       await prefs.setString("comicsId", "");
+      await prefs.setBool(
+          allowSelfSignedServerCertificatePreference, allowSelfSigned);
+      SessionStore.setSession(accessToken: accessToken, password: password);
 
       // Store credentials securely (Windows Credential Manager on Windows).
       try {
@@ -134,7 +148,7 @@ class LoginProvider {
           server: _url,
           username: username.trim(),
           password: password,
-          accessToken: response.data?.accessToken ?? "",
+          accessToken: accessToken,
           serverId: response.data?.serverId ?? "",
           userId: response.data?.sessionInfo?.userId ?? "",
           client: _client,
@@ -143,7 +157,7 @@ class LoginProvider {
           version: _version,
         );
       } catch (e) {
-        logger.w("Secure storage unavailable, using preferences only: $e");
+        logger.w("Secure storage unavailable, using in-memory session only: $e");
       }
 
       // The Login entry is persisted by ProfileManager inside the profile's

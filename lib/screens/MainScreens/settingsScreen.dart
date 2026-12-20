@@ -26,6 +26,7 @@ import 'package:jellybris/screens/sync_diagnostics_screen.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_lookup_service.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -120,7 +121,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Future<void> _loadProfilePicture(SharedPreferences prefs) async {
     final server = prefs.getString('server') ?? '';
     final userId = prefs.getString('UserId') ?? '';
-    final token = prefs.getString('accessToken') ?? '';
+    final token = SessionStore.tokenFromPreferences(prefs);
     if (server.isEmpty || userId.isEmpty) return;
     try {
       final info = await p_info.PackageInfo.fromPlatform();

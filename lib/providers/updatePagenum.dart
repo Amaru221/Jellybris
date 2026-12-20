@@ -2,6 +2,7 @@
 import 'package:tentacle/tentacle.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 
@@ -12,7 +13,7 @@ Future<void> updatePagenum(String id, int pagenum) async {
   p_info.PackageInfo packageInfo = await p_info.PackageInfo.fromPlatform();
   final prefs = await SharedPreferences.getInstance();
   final server = prefs.getString('server')!;
-  final token = prefs.getString('accessToken')!;
+  final token = SessionStore.tokenFromPreferences(prefs);
   final version = packageInfo.version;
   const _client = "Jellybris";
   const _device = "Unknown Device";

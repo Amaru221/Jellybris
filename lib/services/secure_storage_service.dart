@@ -44,6 +44,25 @@ class SecureStorageService {
 
   static Future<void> deleteAll() => _storage.deleteAll();
 
+  /// Deletes the legacy non-profile session keys (used on sign out).
+  static Future<void> deleteSession() async {
+    const keys = <String>[
+      'server',
+      'username',
+      'password',
+      'accessToken',
+      'ServerId',
+      'UserId',
+      'client',
+      'device',
+      'deviceId',
+      'version',
+    ];
+    for (final key in keys) {
+      await _storage.delete(key: key);
+    }
+  }
+
   static String _profileKey(String profileId, String key) =>
       'profile:$profileId:$key';
 

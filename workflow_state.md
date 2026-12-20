@@ -1,7 +1,7 @@
 # Workflow State — Jellybris
 
 > Documento operativo para agentes (humanos o subagentes) que ejecutan la hoja de ruta de Jellybris.
-> Fuente: hoja de ruta acordada de **9 etapas** (base/plataformas → visor y anotaciones → UI/UX → plugin propio y sincronización → Linux → progreso de lectura, blobs de cliente y estadísticas → madurez de sincronización y anotaciones → descargas y lectura aumentada → estudio y perfiles multiusuario).
+> Fuente: hoja de ruta acordada de **10 etapas** (base/plataformas → visor y anotaciones → UI/UX → plugin propio y sincronización → Linux → progreso de lectura, blobs de cliente y estadísticas → madurez de sincronización y anotaciones → descargas y lectura aumentada → estudio y perfiles multiusuario → estabilización, seguridad y calidad).
 >
 > **Regla de oro:** las decisiones marcadas como `Pendiente` **no se asumen ni se implementan por adelantado**. Cuando una tarea llegue a una de ellas, se detiene esa parte, se elige una opción, se documenta en el Registro de decisiones y después se implementa.
 >
@@ -24,6 +24,10 @@
 > **Actualización 2026-12-17 (biblioteca y Continuar Leyendo v2.5.3):** cards tipo portada en biblioteca y colecciones con rejilla adaptativa y fallback tipográfico; filtro Todos/Favoritos con contador y sincronización local-first de favoritos mediante `/Jellybris/Favorites`; Continuar Leyendo sincronizado con `GET /Jellybris/Progress`, progreso remoto fusionado con entradas locales, aviso de descarga pendiente y botón Descargar que pasa a Continuar/Escuchar tras descargar. Plugin `0.2.4.0` (SQLite v5, favoritos y listado de progreso). `flutter test` 397/397; `flutter analyze lib` sin errores; builds release Windows/Android/Linux correctas; release `v2.5.3` (`2.5.3+15`) publicada con 10 assets.
 >
 > **Actualización 2026-12-17 (UX lectura v2.5.2):** TTS con pausas reales por coma/punto y coma/frase/párrafo (`TtsUtterance`, `pauseAfter`), resaltado de la frase en EPUB (span `jb-tts-highlight` en `reader.js`) y PDF (overlay ámbar con `findNormalizedTextMatch`/`buildHighlightRectsFromCharBoxes`), cambio automático de página al avanzar, barra de lectura usada como loader indeterminado mientras carga cada lector, progreso de lectura que puede bajar al volver al inicio (eliminado `math.max` en EPUB y `clampedProgress > entry.progress` en EPUB clásico), títulos de libro resueltos en conflictos de anotaciones compactando/expandiendo GUIDs canónicos (`resolveAnnotationConflictTitle`), traducciones ES completas en Continuar leyendo, ficha de libro y edición; `flutter test` 367/367; `flutter analyze lib` sin errores; builds release Windows/Android/Linux correctas; release `v2.5.2` (`2.5.2+14`) publicada con 10 assets.
+>
+> **Actualización 2026-12-20 (auditoría y Etapa 10):** auditoría estática del repositorio (`flutter analyze lib`: 0 errores, 454 avisos/infos; `flutter test`: 429/429). Se añade la **Etapa 10 — Estabilización, seguridad y calidad** con la hoja de ruta priorizada (P0 seguridad, P1 fallos funcionales, P2 calidad/mantenibilidad y descartables). Decisión D-11: el TLS estricto es obligatorio para servicios externos (GitHub/actualizador, Sentry, diccionario/traducción/Wikipedia); los servidores Jellyfin autoalojados pueden seguir usando `http://` o certificados autofirmados con una excepción limitada al servidor configurado por el usuario.
+>
+> **Actualización 2026-12-20 (E10 P0 completado):** E10-T1 (TLS estricto global con excepción acotada al Jellyfin configurado y opt-in en login), E10-T2 (SHA-256 obligatorio fail-closed, URLs https externas, validación zip-slip en ZIP/TAR y rollback en instaladores) y E10-T3 (tokens/contraseñas fuera de SharedPreferences/registro/Isar/cola de descargas, sesión segura, logout completo y migración) implementados. `flutter test` 436/436; `flutter analyze lib` sin errores. Siguiente: P1 (E10-T4).
 
 ---
 
@@ -40,7 +44,7 @@
 
 ### Reglas para el agente
 
-1. **Trabajar en orden de etapa** (1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9). No empezar la siguiente sin cumplir el criterio de cierre de la anterior, salvo instrucción expresa. La Etapa 5 (Linux) puede adelantarse en paralelo a partir de la Etapa 1 si hay entorno Linux/WSL/CI, pero no se cierra hasta que las Funcionalidades de las Etapas 2–4 funcionen también en Linux. Las Etapas 7–9 son posteriores a la Etapa 6 y no se inician hasta finalizarla.
+1. **Trabajar en orden de etapa** (1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10). No empezar la siguiente sin cumplir el criterio de cierre de la anterior, salvo instrucción expresa. La Etapa 5 (Linux) puede adelantarse en paralelo a partir de la Etapa 1 si hay entorno Linux/WSL/CI, pero no se cierra hasta que las Funcionalidades de las Etapas 2–4 funcionen también en Linux. Las Etapas 7–9 son posteriores a la Etapa 6 y no se inician hasta finalizarla. La Etapa 10 (estabilización, seguridad y calidad) es posterior a la 9 y sus tareas P0 tienen prioridad sobre cualquier funcionalidad nueva.
 2. **Antes de tocar una tarea:** leerla completa, revisar sus referencias y comprobar si tiene una decisión pendiente asociada.
 3. **Al terminar una tarea:** marcar la casilla, añadir una línea en `Registro de progreso` (fecha, agente, tarea, commit, evidencia) y actualizar el estado de la etapa si aplica.
 4. **Al tomar una decisión:** rellenar la fila correspondiente en `Registro de decisiones` con fecha, opción elegida, motivo e impacto. Cambiar el estado de la decisión de `Pendiente` a `Tomada`.
@@ -118,6 +122,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 7. Madurez de sincronización y anotaciones | ✅ Completada (100 %) | E7-T1..E7-T7 completadas: centro de conflictos, búsqueda global offline, exportar/importar y backup/restore con integridad, diagnóstico avanzado de sincronización, ajustes del lector por Client Data Blobs y panel de administración del plugin (`0.2.2.0`); prueba de integración Etapa 7 sobre Isar real, `flutter test` 293/293, `flutter analyze lib` sin errores, plugin 142/142 y release app `v2.4.4` (`2.4.4+10`) con Windows/Android/Linux y 10 assets con SHA-256. |
 | 8. Descargas y lectura aumentada | ✅ Completada (100 %) | E8-T1..E8-T4 completadas: `DownloadManager` con cola persistente por prioridad/concurrencia, pausa/reanudación/cancelación, `Range`/`If-Range`, reintentos con backoff, integridad (tamaño/firma ZIP-RAR/SHA-256) y UI en descarga/Descargas; TTS con `TtsController`/`flutter_tts` (EPUB capítulos, PDF páginas, selección, voz/idioma/velocidad y degradación clara en Linux); diccionario/traducción/Wikipedia con caché, privacidad, modo offline e interruptor de servicios externos; 49 pruebas nuevas (`flutter test` 342/342), `flutter analyze lib` sin errores, builds Windows/Android/Linux (Docker) y release `v2.5.0` (`2.5.0+12`) con 10 assets. |
 | 9. Estudio y perfiles multiusuario | ✅ Completada (100 %) | E9-T1 (modo estudio/flashcards con SM-2, generación desde anotaciones, sesiones de repaso, estadísticas y export/import JSON), E9-T2 (perfiles multiusuario con Isar/descargas/credenciales/preferencias aisladas, migración sin pérdida y cambio rápido) y E9-T3 (tests 414/414, docs `study-mode.md`/`profiles.md`, builds Windows/Android/Linux y release `v2.6.0`) completadas. |
+| 10. Estabilización, seguridad y calidad | 🟡 Parcial (~30 %) | **P0 completado (E10-T1..E10-T3, 2026-12-20):** TLS estricto para servicios externos y excepción acotada al Jellyfin configurado (opt-in en login, D-11); actualizador con SHA-256 obligatorio, URLs https, validación zip-slip y rollback; credenciales fuera de texto plano con sesión segura, logout completo y migración. `flutter test` 436/436; `flutter analyze lib` sin errores. Pendientes P1 (E10-T4..E10-T8) y P2 (E10-T9..E10-T13). |
 
 ### Decisiones ya fijadas (no reabrir sin petición del usuario)
 
@@ -148,6 +153,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | **D-07** | Extracción RAR en Linux y macOS | **Linux: empaquetar 7-Zip 26.06 (`7zz`)**; macOS se decidirá en E3-T5 | `7zz` oficial x64 + licencia en `linux/tools/`, instalado en `data/tools/7zz`; `ArchiveExtractor` lo busca junto al ejecutable y luego en PATH. Motivo: el `7zip` 23.01 de Ubuntu 24.04 no soporta RAR5 de WinRAR 7.x. | 2026-12-15 |
 | **D-10** | Motor WebView para Epub.js en Linux | **C: mantener `jellybook_epub_view` como lector EPUB temporal en Linux** | `flutter_inappwebview` 6.1.5 no soporta Linux; `flutter_inappwebview_linux` es beta y depende de WPE WebKit (ausente en Ubuntu 24.04); `webview_cef` queda como candidato futuro para paridad Epub.js. | 2026-12-15 |
 | **D-09** | Formato de distribución Linux | **D: combinación `tar.gz` portable + `.deb`** | El `tar.gz` mantiene el actualizador in-app y funciona en cualquier distro x64; el `.deb` integra escritorio/iconos/dependencias en Ubuntu/Debian (referencia Ubuntu 24.04). AppImage queda como formato futuro opcional. | 2026-12-16 |
+| **D-11** | Política TLS/HTTP de la app | **TLS estricto para servicios externos; excepción limitada para el Jellyfin autoalojado** | GitHub (actualizador), Sentry, diccionario/traducción/Wikipedia y cualquier servicio externo validan certificados sin excepciones y no admiten `http://`. El servidor Jellyfin configurado por el usuario puede usar `http://` (LAN/autoalojado sin TLS) o `https://` con certificado autofirmado, pero la excepción se limita a ese host/servidor y nunca se aplica globalmente al proceso. | 2026-12-20 |
 
 ### 3.2 Decisiones pendientes (puertas)
 
@@ -176,6 +182,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 | 2026-12-16 | — | Almacenamiento del plugin en SQLite (`Microsoft.Data.Sqlite` 10.0.16) en `<DataPath>/Jellybris/annotations.db`, con `PRAGMA user_version`, WAL, clave `(UserId, Id)`, índices por `(UserId, ItemId)` y `UpdatedAt`, backups online e integrity check | Opción recomendada en E4-T4 por concurrencia, índices, migraciones y copias; `Microsoft.Data.Sqlite` 10.0.16 evita la vulnerabilidad conocida de SQLitePCLRaw 2.1.11 y fija 2.1.14 | E4-T4, E4-T5, E4-T11, E4-T12, docs del repo del plugin | Asistente |
 | 2026-12-17 | — | TTS con `flutter_tts` 4.2.5 vendorizado en `third_party/flutter_tts` (parche AGP 9 con Kotlin integrado); motor abstracto `TtsEngine` con degradación a no soportado en Linux/fallos | Es la opción multiplataforma madura (Windows/Android/iOS/macOS/Web); el vendorizado replica el patrón de `flutter_inappwebview_android` y evita el fallo de Gradle con `android.builtInKotlin=true`; Linux clásico (D-10) muestra aviso claro sin bloquear el lector | E8-T2, E8-T4, `pubspec.yaml`, `third_party/README.md` | Asistente |
 | 2026-12-17 | — | Diccionario/traducción/Wikipedia con servicios externos desactivables, caché opcional (memoria + `SharedPreferences`, máx. 80 entradas) y aviso de privacidad en diálogo y Configuración | Permite usar las ayudas al seleccionar texto sin acoplar el lector a la red; el usuario controla las peticiones externas y el modo offline siempre es explícito | E8-T3, E8-T4, `docs/reading-aids.md` | Asistente |
+| 2026-12-20 | D-11 | TLS estricto para GitHub/actualizador, Sentry y servicios externos; `http://` y certificados autofirmados permitidos solo para el Jellyfin autoalojado configurado por el usuario, mediante excepción acotada a ese servidor | Los servidores autoalojados pueden no tener TLS o usar certificados propios; pero una excepción global de certificados (`badCertificateCallback => true`) expone también el actualizador y servicios externos a MITM | E10-T1, E10-T2, `main.dart`, `update_service.dart`, `reading_lookup_service.dart`, `sentry_flutter` | Usuario |
 
 ---
 
@@ -808,7 +815,119 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 13. Backlog futuro (fuera del alcance de estas etapas)
+## 13. Etapa 10 — Estabilización, seguridad y calidad (auditoría 2026-12-20)
+
+**Objetivo:** cerrar los hallazgos de seguridad, los fallos funcionales de descargas/perfiles/offline y la deuda técnica detectada en la auditoría de `v2.7.0`, sin añadir funcionalidades nuevas. Orden de ejecución obligatorio: **P0 → P1 → P2**; los descartables se dejan para limpieza oportunista.
+
+**Estado:** 🟡 Parcial (~30 %) — P0 completado (E10-T1..E10-T3) el 2026-12-20; pendientes P1/P2.
+
+**Prerrequisitos:** Etapas 1–9 completadas (`v2.7.0+17`). Contexto de auditoría: `flutter analyze lib` = 0 errores y 454 avisos/infos; `flutter test` = 429/429; CI con `--no-fatal-warnings --no-fatal-infos`.
+
+**Restricción fijada (D-11):** los servidores Jellyfin autoalojados pueden ser `http://` o usar certificados autofirmados y deben seguir funcionando; la excepción TLS se acota al servidor configurado por el usuario. GitHub/actualizador, Sentry, diccionario/traducción/Wikipedia y cualquier servicio externo usan **TLS estricto sin excepciones**.
+
+### P0 — Crítico (seguridad; hacer primero)
+
+- [x] **E10-T1 — TLS estricto para servicios externos y excepción acotada para Jellyfin autoalojado.**
+  - Eliminar `HttpOverrides.global = MyHttpOverrides()` y el `badCertificateCallback => true` global de `lib/main.dart:132-133`, `320-328`.
+  - Clientes externos (actualizador GitHub, Sentry, `reading_lookup_service.dart`, cualquier otro servicio no-Jellyfin) deben usar TLS estricto y rechazar `http://`/certificados inválidos; revisar que ningún `Dio`/`HttpClient` herede excepciones.
+  - Para Jellyfin: permitir `http://` (ya normalizado en `app_paths.dart`) y, si el usuario lo acepta explícitamente para su servidor, certificados autofirmados **solo** contra el host/puerto configurado (adaptador/`SecurityContext` por cliente, no override global). Mostrar aviso claro en login/ajustes cuando se use HTTP o certificado no verificado.
+  - Tests: conexión externa con certificado inválido falla; Jellyfin autofirmado aceptado solo si está configurado/aceptado; Jellyfin `http://` sigue funcionando; Sentry/actualizador no pasan por la excepción.
+  - Verificación: `flutter analyze lib` sin errores, `flutter test` verde y prueba manual con mock local y servidor autofirmado.
+  - **Hecho (2026-12-20):** `lib/services/tls_policy.dart` (`TlsPolicy` + `ScopedServerHttpOverrides`); `main.dart` instala el override acotado y configura desde preferencias; `LoginScreen` añade interruptor opt-in `allowSelfSignedSwitch` (clave global `allowSelfSignedServerCertificate`) y `LoginProvider` configura el host/puerto normalizado antes de autenticar; `ProfileManager` reconfigura al cambiar/cargar/cerrar sesión; `UpdateService` rechaza URLs externas no https (solo loopback de desarrollo); tests en `test/tls_policy_test.dart` y `test/update_security_test.dart`. Pendiente de prueba manual con servidor autofirmado real.
+
+- [x] **E10-T2 — Integridad obligatoria y segura en el actualizador.**
+  - `lib/services/update_installer.dart:102-113`: el `.sha256` debe ser obligatorio; si falta, no coincide o no se puede descargar, cancelar la instalación (fail-closed). Considerar fijar/verificar también el origen HTTPS y el nombre de asset esperado.
+  - Revisar extracción Windows (`Expand-Archive`, `188-206`) contra *zip-slip* y validar rutas antes de copiar; añadir respaldo/rollback o restauración si falla la copia (`robocopy`, `218-241`), y comportamiento equivalente en Linux/macOS (`300-381`, `452-470`).
+  - Tests: release sin `.sha256` se rechaza; hash incorrecto borra el archivo y no ejecuta helper; ZIP con rutas `..`/absolutas se rechaza; fallo de copia no deja la instalación rota.
+  - Verificación: tests de servicio/instalador y prueba con servidor mock (`JELLYBRIS_UPDATE_API_BASE`).
+  - **Hecho (2026-12-20):** `update_installer.dart` exige `.sha256` (fail-closed, borra el paquete si falta o no coincide); `update_service.dart` valida URLs https (loopback permitido para mock) en API, assets y checksums; `lib/services/update_archive_validator.dart` valida rutas zip-slip en ZIP y listado TAR; scripts de Windows/Linux/macOS con backup y rollback; `docs/updates.md` actualizado; tests en `test/update_security_test.dart`.
+
+- [x] **E10-T3 — Credenciales fuera de texto plano y cierre de sesión completo.**
+  - Dejar de guardar `accessToken` en `SharedPreferences` (`lib/providers/login.dart:120-129`), en el registro JSON de perfiles (`profile_manager.dart:108-121`, `224-227`) y en `download_queue.json` (`download_manager.dart:110-135`, `297-311`, `900-911`). Migrar a `SecureStorageService` (o cifrado equivalente) y limpiar valores antiguos en migración.
+  - Evitar persistir la contraseña en la colección Isar `Login` (`profile_manager.dart:536-540`, `lib/models/login.dart:12`); usar la sesión segura o, si se mantiene el auto-login, guardar solo un token/credencial renovable en almacén seguro. Migrar/borrar contraseñas existentes.
+  - Completar `signOutActive` (`profile_manager.dart:640-655`): borrar sesión de `SecureStorageService`, token, `server`/`ServerId`/`UserId` y cabeceras de la cola; impedir que `switchToProfile` restaure un token tras un cierre de sesión explícito.
+  - Tests: tras login no hay token/contraseña en preferencias/JSON/Isar; tras logout no queda sesión recuperable; cambio de perfil sigue funcionando; migración desde datos existentes.
+  - Verificación: inspección de archivos generados en test de integración + `flutter test`.
+  - **Hecho (2026-12-20):** `lib/services/session_store.dart` (token/contraseña en memoria + `SecureStorageService` por perfil y legado); `SecureStorageService.deleteSession`; `LoginProvider` ya no escribe token en prefs y guarda sesión segura; `ProfileManager` omite `accessToken` del JSON del registro, restaura desde almacén seguro, guarda `Login.password` vacío, migra tokens/contraseñas legados (en `main.dart` se mueve la contraseña de Isar al almacén seguro y se limpia) y `signOutActive` borra sesión segura, token, server/ServerId/UserId/username y `TlsPolicy`; `DownloadManager` sanea `Authorization`/`Cookie` al persistir y reconstruye auth desde la sesión al reanudar; todos los consumidores usan `SessionStore`; se eliminó el log del token en `fetchCategories.dart`; tests en `test/update_security_test.dart` y `test/profiles_test.dart` actualizados (436/436).
+
+### P1 — Alta (fallos funcionales claros)
+
+- [ ] **E10-T4 — Aislamiento de descargas por perfil.**
+  - Clave de tarea = `profileId + entryId` (no solo `entryId`) en `DownloadManager` (`download_manager.dart:237-242`, `374-376`); `taskForEntry`/`DownloadScreen` deben filtrar por perfil activo.
+  - Al completar/preparar, escribir en la base Isar del perfil dueño de la tarea, no en `Isar.getInstance()` genérico (`848-886`); actualizar referencias de `SharedDownloadCache` con el `profileId` correcto y no mezclar tareas entre perfiles.
+  - Tests: dos perfiles descargan el mismo `itemId` (simultáneo y secuencial); cada uno recibe su entrada/referencia; cambio de perfil a mitad de descarga no contamina el perfil nuevo.
+
+- [ ] **E10-T5 — Estado y cancelación de la cola de descargas.**
+  - Persistir `paused` y no convertirla en `queued` al reiniciar (`download_manager.dart:269-284`); conservar tareas fallidas con su error para reintento manual; limpiar tareas terminales de forma coherente.
+  - Resolver la carrera de cancelar durante extracción (`432-444` vs `558-576`): comprobar cancelación antes/después de `_prepare`, no marcar `completed` si se canceló, borrar temporales/parciales y no añadir referencia si no se completó.
+  - Tests: pausa sobrevive reinicio; fallo sobrevive reinicio; cancelar en `extracting` deja estado `cancelled` y sin archivos huérfanos.
+
+- [ ] **E10-T6 — Caché compartida de descargas: concurrencia y ciclo de vida.**
+  - Serializar/bloquear lectura-modificación-escritura de `.refs.json` (`shared_download_cache.dart:157-167`, `322-382`) y hacer `release` seguro si el archivo falta/está corrupto (no borrar carpeta compartida con otras referencias).
+  - `findCachedDownload` (`197-221`) debe verificar que el archivo existe y es válido antes de devolverlo; `DownloadScreen` no debe marcar `downloaded` si el archivo no existe (`downloaderScreen.dart:68-95`).
+  - `removeProfile` (`profile_manager.dart:602-625`) debe liberar las referencias de descargas del perfil antes de borrar su base Isar, sin tocar archivos usados por otros perfiles.
+  - Tests: referencias concurrentes no se pierden; perfil eliminado libera solo lo suyo; caché corrupta no borra archivos ajenos; archivo inexistente no marca descarga completada.
+
+- [ ] **E10-T7 — Ciclo de vida del lector offline.**
+  - Guardar y cancelar la suscripción de `Connectivity().onConnectivityChanged` en `dispose` (`offlineBookReader.dart:80-122`).
+  - Eliminar la navegación a un nuevo `MyApp`/`MaterialApp` anidado (`96-111`, `142-150`): usar una ruta/estado que actualice el árbol existente o vuelva al gate de arranque, pasando `prefs`/`url`/`username` correctamente; el botón refrescar no debe recrear la app entera.
+  - Tests de widget: transición offline→online sin excepciones ni listeners colgados; refresco conserva estado; sin contenido muestra el mensaje correcto.
+
+- [ ] **E10-T8 — Coordinación al cambiar de perfil.**
+  - `profiles_screen.dart:60-84`: esperar/coordinar `AnnotationSyncController`, `ReadingSyncController` y `ReaderSettingsController` antes de activar el perfil nuevo; detener o pausar tareas de descarga del perfil anterior y evitar operaciones en vuelo que escriban en la base nueva.
+  - Revisar estado en memoria de controladores singleton al cambiar de perfil (cursores, colas, errores) y reinicializarlos limpiamente.
+  - Tests: cambio de perfil durante sync/descarga no escribe datos cruzados; estado visible corresponde al perfil activo.
+
+### P2 — Media (calidad, i18n y mantenibilidad)
+
+- [ ] **E10-T9 — Internacionalización completa.**
+  - Completar las 31 claves que faltan en los 36 locales distintos de `es`/`en`/`es_US` (o decidir formalmente el fallback si no se van a traducir) y actualizar ARB + `gen-l10n`.
+  - Sustituir los ~160 textos hardcodeados (`annotation_backup_screen.dart`, `pdfReader.dart`, `epubReader.dart`, `annotations_search_screen.dart`, `sync_diagnostics_screen.dart`, `study_screen.dart`, etc.) por claves de localización.
+  - Eliminar helpers binarios `_isSpanish`/`_pText` (`profiles_screen.dart:19-22`, `mainMenu.dart`, `continueReadingScreen.dart`, `loginScreen.dart`) y localizar mensajes de error de servicios (`reading_sync_api.dart`, `annotation_api.dart`, `download_manager.dart`).
+  - Tests: cobertura de claves por locale y widget tests en al menos es/en/otro idioma sin textos hardcodeados nuevos.
+
+- [ ] **E10-T10 — Manejo de errores y diagnóstico.**
+  - Revisar los ~230 `catch` y más de 30 bloques vacíos (`profile_manager.dart`, `shared_download_cache.dart`, `tts_service.dart`, `download_manager.dart`, etc.): registrar con `logger`/Sentry según corresponda y mostrar feedback accionable al usuario cuando el fallo afecte a una operación visible.
+  - Revisar la decisión online/offline de `main.dart` con `Connectivity` para no bloquear el acceso a un servidor local alcanzable; documentar el comportamiento esperado.
+  - Tests de fallos simulados (disco lleno/permisos, credenciales inválidas, sync caída) que verifiquen log/estado de UI.
+
+- [ ] **E10-T11 — Mantenibilidad de lectores y lógica duplicada.**
+  - Extraer a servicios/controladores compartidos la lógica repetida de anotaciones, sync y sesiones de los cuatro lectores (`epubReader.dart`, `legacyEpubReader.dart`, `pdfReader.dart`, `cbrCbzReader.dart`) de forma incremental y con tests de regresión.
+  - Dividir progresivamente los archivos monolíticos (`pdfReader.dart` 2.041 líneas, `epubReader.dart` 1.921, `settingsScreen.dart` 1.746, `cbrCbzReader.dart` 1.571, `legacyEpubReader.dart` 1.017).
+  - Documentar/valorar la limitación conocida del EPUB clásico/Linux (subrayados no inline) sin prometer paridad hasta evaluar `webview_cef` (D-10).
+
+- [ ] **E10-T12 — Deuda del analizador y endurecimiento del CI.**
+  - Limpiar imports sin usar/duplicados, código muerto y avisos reales (`unused_*`, `must_be_immutable`, `unnecessary_*`, etc.).
+  - Migrar en bloque APIs deprecadas: `withOpacity` (95 usos) y `package:flutter/material.dart` → `material_ui` cuando aplique, junto con la actualización de Flutter; no hacerlo suelto.
+  - Hacer que el CI deje de ignorar warnings de forma permanente: al menos `--fatal-warnings` tras limpiar, excluyendo `.g.dart`/generados si procede; documentar el umbral.
+
+- [ ] **E10-T13 — Validación y pruebas de cierre.**
+  - Completar la validación E2E pendiente contra Jellyfin 12.4 real (E4-T12/E5-T9) y el runtime gráfico Windows/Linux (WebView2, GTK, keyring, audio).
+  - Añadir pruebas de integración para carreras multipérfil/descargas, instalador/actualizador por plataforma, cobertura de localización y lector offline.
+  - Mantener como pendientes externos (no bloquean la Etapa 10 en código): compilación macOS/iOS con Xcode (E3-T5) y validación Docker de Jellyfin 12.4 si no hay imagen disponible.
+
+### Descartables (no influyen apenas; limpieza oportunista, no bloquean)
+
+- Avisos de estilo del linter: `file_names`, `prefer_const_constructors`, `use_key_in_widget_constructors`, `library_private_types_in_public_api`, `use_super_parameters`, `dangling_library_doc_comments`, `prefer_trailing_comma`.
+- Imports sin usar/duplicados y código muerto menor (`_kindLabel`, `_kindIcon`, `_annotationIcon`, `_buttonStyle`, `_releaseDateController`, variable local `theme` sin usar).
+- Avisos triviales: `!` innecesarios, comparaciones nulas redundantes, `prefer_conditional_assignment`, `unawaited_return_in_try_block` (falsos positivos/inocuos).
+- `withOpacity` y `package:flutter/material.dart` deprecados mientras no se actualice Flutter (se abordan en E10-T12 en bloque, no uno a uno).
+- Warnings `experimental_member_use` en `.g.dart` generados por Isar (no tocar a mano).
+- Comentario con `curl`/`http://` de ejemplo en `loginScreen.dart`/`updateLike.dart`.
+- Validaciones externas ya documentadas (Jellyfin 12.4 Docker, Xcode macOS/iOS) como bloqueos de entorno, no defectos de código.
+
+### Criterio de cierre de Etapa 10
+
+- Ningún cliente externo acepta certificados inválidos ni `http://`; el Jellyfin autoalojado sigue funcionando con `http://`/autofirmado mediante excepción explícita y acotada (D-11).
+- El actualizador falla cerrado si falta o no coincide el SHA-256, valida la extracción y no deja instalaciones rotas.
+- No hay tokens/contraseñas en texto plano en preferencias, registro de perfiles, cola de descargas ni Isar; cerrar sesión elimina la sesión segura.
+- Descargas y caché compartida quedan aisladas por perfil, con pausa/fallo/cancelación persistentes y sin referencias huérfanas; el lector offline no tiene fugas ni navegación anidada.
+- i18n sin claves faltantes ni textos nuevos hardcodeados; errores relevantes registrados y visibles.
+- `flutter test` verde con los nuevos tests, `flutter analyze lib` sin warnings críticos y builds Windows/Android/Linux correctas.
+
+---
+
+## 14. Backlog futuro (fuera del alcance de estas etapas)
 
 - Exportar/importar anotaciones y compartirlas entre usuarios (diferido por D-04).
 - Etiquetas avanzadas y carpetas de notas.
@@ -820,7 +939,7 @@ docker run --rm -v "${PWD}:/workspace" -w /workspace jellybris-linux-dev:3.50.3 
 
 ---
 
-## 14. Registro de progreso
+## 15. Registro de progreso
 
 Añadir una fila por tarea completada. Formato sugerido:
 
@@ -901,14 +1020,17 @@ Añadir una fila por tarea completada. Formato sugerido:
 | 2026-12-17 | Asistente | 8 | UX lectura v2.5.2 — `TtsUtterance` con pausas de coma/punto y coma/frase/párrafo y espera en `TtsController`; resaltado de la frase actual y avance automático de páginas en EPUB (`jb-tts-highlight`, `ttsHighlightSentence`, `makeTtsHighlightVisible`) y PDF (`tts_text_highlight.dart`, overlay ámbar, `onActivate`); barra de progreso como loader indeterminado en los 5 lectores; eliminado el bloqueo del progreso al 99 % (`math.max` en EPUB y `clampedProgress >`) permitiendo bajar al volver al inicio; títulos reales en conflictos de anotaciones resolviendo GUID compacto/canónico; traducciones ES en Continuar leyendo, ficha y edición (ARB en/es/es_US + gen-l10n); `download_manager` sin carrera de borrado en Windows; versión `2.5.2+14` y release `v2.5.2` con 10 assets | `544863c` | `lib/services/tts_service.dart`, `lib/utils/tts_text_highlight.dart`, `assets/epub_reader/reader.js`, lectores, `reader_progress_bar.dart`, `annotation_conflicts_screen.dart`, `continueReadingScreen.dart`, `infoScreen.dart`, `EditScreen.dart`, ARB, `docs/reading-aids.md`, README, tests; `flutter test` 367/367; `flutter analyze lib` sin errores; builds release Windows/Android/Linux (Docker) correctas; release https://github.com/Amaru221/Jellybris/releases/tag/v2.5.2 |
 
 | 2026-12-18 | Asistente | — | Transiciones de página Nivel 1 (v2.7.0): preferencia `pageTransitionMode` (`disabled`/`slide`/`turn`), `PageTurnHost` con captura única, `PageTurnTransition` deslizante y `_PageCurlPainter` con hoja curvada en 48 tiras, sombra desplazada, precarga, commit diferido de progreso, reducción de movimiento, integración con rueda/flechas/rueda de ratón, PDF sin animación con zoom, TTS corto/directo, EPUB con deslizamiento en doble página y RTL; base actualizada a `origin/main` (v2.6.0+16 + `0e59d3a`) | `f371b76` | `lib/utils/page_transition.dart`, `lib/widgets/page_turn_transition.dart`, `assets/epub_reader/reader.js`, lectores, `settingsScreen.dart`, ARBs, `docs/page-transitions.md`, `README.md`, `test/page_transition_test.dart`, `test/page_transition_integration_test.dart`; `flutter test` 429/429; `flutter analyze lib` sin errores; builds release Windows/Android/Linux (Docker) correctas; release `v2.7.0` con 10 assets y SHA-256 |
+| 2026-12-20 | Asistente | 10 | E10-T1 — TLS estricto para servicios externos (GitHub/actualizador, Sentry, lookup) y excepción de certificado autofirmado acotada al host/puerto del Jellyfin configurado con opt-in explícito en login (D-11); override global eliminado; validación https externa en el actualizador | — | `lib/services/tls_policy.dart`, `lib/main.dart`, `lib/providers/login.dart`, `lib/screens/loginScreen.dart`, `lib/services/profile_manager.dart`, `lib/services/update_service.dart`, `test/tls_policy_test.dart`, `test/update_security_test.dart` |
+| 2026-12-20 | Asistente | 10 | E10-T2 — Actualizador fail-closed: SHA-256 obligatorio (borra el paquete si falta/no coincide), URLs https externas (loopback solo para mock), validación zip-slip de ZIP/TAR antes de extraer y backup/rollback en scripts Windows/Linux/macOS; docs `updates.md` | — | `lib/services/update_installer.dart`, `lib/services/update_archive_validator.dart`, `lib/services/update_service.dart`, `docs/updates.md`, `test/update_security_test.dart` |
+| 2026-12-20 | Asistente | 10 | E10-T3 — Credenciales fuera de texto plano: `SessionStore` + almacén seguro, token fuera de SharedPreferences/registro de perfiles/cola de descargas, contraseña fuera de Isar con migración, logout completo (sesión segura, token, server/ServerId/UserId/username), auth de descargas reconstruida al reanudar y log de token eliminado | — | `lib/services/session_store.dart`, `lib/services/secure_storage_service.dart`, `lib/services/profile_manager.dart`, `lib/providers/login.dart`, `lib/main.dart`, `lib/services/download_manager.dart`, consumidores de token, `test/profiles_test.dart`, `test/update_security_test.dart`; `flutter test` 436/436; `flutter analyze lib` sin errores |
 
 ### Próxima tarea recomendada al retomar
 
-✅ Etapa 8 y Etapa 9 completadas (app `v2.7.0` / `2.7.0+17` y plugin `0.2.4.0`). Pendientes externos: E4-T12/E5-T9 (validación E2E contra Jellyfin 12.4 real; la imagen Docker `12.4.0` no está disponible) y E3-T5 (compilación macOS/iOS con Xcode). Release actual: `v2.7.0` (transiciones de página Nivel 1 + mejoras v2.6.0/v2.6.0+16).
+🟡 **Etapa 10 — Estabilización, seguridad y calidad** (auditoría 2026-12-20). **P0 completado:** E10-T1 (TLS), E10-T2 (actualizador) y E10-T3 (credenciales/logout). Continuar en orden por **E10-T4** (aislamiento de descargas por perfil), **E10-T5** (estado/cancelación de cola), **E10-T6** (caché compartida), **E10-T7** (lector offline) y **E10-T8** (cambio de perfil); después P2 (E10-T9..E10-T13). Los descartables de la sección 13 no bloquean. Pendientes externos previos: E4-T12/E5-T9 (validación E2E contra Jellyfin 12.4 real; la imagen Docker `12.4.0` no está disponible) y E3-T5 (compilación macOS/iOS con Xcode). Release actual: `v2.7.0` (`2.7.0+17`).
 
 ---
 
-## 15. Plantilla de actualización para el agente
+## 16. Plantilla de actualización para el agente
 
 Al completar una tarea:
 

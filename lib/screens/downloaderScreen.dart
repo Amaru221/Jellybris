@@ -12,6 +12,7 @@ import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/services/download_manager.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -96,7 +97,7 @@ class _DownloadScreenState extends State<DownloadScreen> {
     await _manager.init();
     final prefs = await SharedPreferences.getInstance();
     final server = prefs.getString('server') ?? entry.url;
-    final token = prefs.getString('accessToken') ?? '';
+    final token = SessionStore.tokenFromPreferences(prefs);
     final existing = _manager.taskForEntry(entry.id);
     if (existing != null &&
         existing.state != DownloadTaskState.completed &&

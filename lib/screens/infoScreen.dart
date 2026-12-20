@@ -15,6 +15,7 @@ import 'package:jellybris/screens/EditScreen.dart';
 import 'package:jellybris/screens/downloaderScreen.dart';
 import 'package:jellybris/screens/readingScreen.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:markdown/markdown.dart' as md;
@@ -99,7 +100,7 @@ class _InfoScreenState extends State<InfoScreen> {
   Future<String> _getAuthorImage(String author) async {
     final prefs = await SharedPreferences.getInstance();
     final server = prefs.getString('server') ?? '';
-    final token = prefs.getString('accessToken') ?? '';
+    final token = SessionStore.tokenFromPreferences(prefs);
     if (server.isEmpty) return 'asset';
     final info = await p_info.PackageInfo.fromPlatform();
     final headers = {

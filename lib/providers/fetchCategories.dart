@@ -7,6 +7,7 @@ import 'package:jellybris/providers/folderProvider.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:isar/isar.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:package_info_plus/package_info_plus.dart' as p_info;
 import 'package:jellybris/variables.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
@@ -19,7 +20,7 @@ Future<(List<Entry>, List<Folder>)> getServerCategories({
   final p_info.PackageInfo packageInfo =
       await p_info.PackageInfo.fromPlatform();
   final prefs = await SharedPreferences.getInstance();
-  final token = prefs.getString('accessToken') ?? "";
+  final token = SessionStore.tokenFromPreferences(prefs);
   final url = prefs.getString('server') ?? "";
   final userId = prefs.getString('UserId') ?? "";
   final client = prefs.getString('client') ?? "Jellybris";
@@ -45,7 +46,7 @@ Future<(List<Entry>, List<Folder>)> getServerCategories({
 
   // turn all the previous logger.d's into a single logger.d with multiple lines
   logger.i(
-      "accessToken: $token\nserver: $url\nUserId: $userId\nclient: $client\ndevice: $device\ndeviceId: $deviceId\nversion: $version");
+      "server: $url\nUserId: $userId\nclient: $client\ndevice: $device\ndeviceId: $deviceId\nversion: $version");
 
   logger.d("got prefs");
   Map<String, String> headers =

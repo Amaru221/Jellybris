@@ -18,6 +18,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/folder.dart';
 import 'package:jellybris/models/login.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:jellybris/main.dart';
 
 import 'package:jellybris/l10n/app_localizations.dart';
@@ -92,7 +93,9 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
             login.username.isNotEmpty) {
           final url = login.serverUrl;
           final username = login.username;
-          final password = login.password;
+          // Passwords are no longer stored in Isar; use the in-memory/secure
+          // session if available (E10-T3).
+          final password = SessionStore.password;
           Navigator.of(context).pushReplacement(
             MaterialPageRoute(
               builder: (context) => MyApp(

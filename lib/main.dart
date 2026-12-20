@@ -25,6 +25,9 @@ import 'package:jellybris/providers/themeProvider.dart';
 import 'package:jellybris/providers/updateProvider.dart';
 import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/profile_manager.dart';
+import 'package:jellybris/services/secure_storage_service.dart';
+import 'package:jellybris/services/session_store.dart';
+import 'package:jellybris/services/tls_policy.dart';
 import 'package:jellybris/services/update_installer.dart';
 import 'package:jellybris/services/update_service.dart';
 import 'package:jellybris/utils/app_paths.dart';
@@ -129,8 +132,9 @@ Future<void> main() async {
   final SharedPreferences prefs = await SharedPreferences.getInstance();
   final bool useSentry = prefs.getBool("useSentry") ?? false;
 
-  // Allow self-signed certificates (common for home Jellyfin servers).
-  HttpOverrides.global = MyHttpOverrides();
+  // Strict TLS by default (GitHub, Sentry and external services). Only the
+  // explicitly configured Jellyfin server can opt into self-signed certs (D-11).
+  HttpOverrides.global = ScopedServerHttpOverrides();
 
   // Keep the database and logs in the application data folder on desktop so
   // the user's Documents folder only contains the library they chose.
@@ -140,8 +144,65 @@ Future<void> main() async {
     baseDataDir: dataDir.path,
     prefs: prefs,
   );
+  final activeProfile = ProfileManager.instance.activeProfile;
+  if (activeProfile != null) {
+    await SessionStore.loadProfileSession(activeProfile.id);
+  }
+  await SessionStore.loadLegacySecureKeys();
+  TlsPolicy.configureFromPreferences(prefs);
   final isar = await ProfileManager.instance.openActiveDatabase(dataDir.path);
   logger.d('App data directory: ${dataDir.path}');
+
+  // Migrate legacy credentials: the password used to live in Isar (Login) and
+  // the token in SharedPreferences. Move them to the secure store and remove
+  // the plaintext copies (E10-T3).
+  final logins = await isar.logins.where().findAll();
+  if (logins.isNotEmpty) {
+    final legacyPassword = logins[0].password;
+    if (SessionStore.password.isEmpty && legacyPassword.isNotEmpty) {
+      SessionStore.setPassword(legacyPassword);
+      var stored = false;
+      try {
+        await SecureStorageService.write('password', legacyPassword);
+        stored = true;
+      } catch (_) {}
+      if (activeProfile != null) {
+        try {
+          await SessionStore.saveProfileSession(
+            profileId: activeProfile.id,
+            server: activeProfile.server,
+            username: activeProfile.username,
+            password: legacyPassword,
+            accessToken: activeProfile.accessToken,
+            serverId: activeProfile.serverId,
+            userId: activeProfile.userId,
+            client: prefs.getString('client') ?? 'Jellybris',
+            device: prefs.getString('device') ?? 'Jellybris',
+            deviceId: activeProfile.deviceId,
+            version: prefs.getString('version') ?? '',
+          );
+          stored = true;
+        } catch (_) {}
+      }
+      if (stored) {
+        await isar.writeTxn(() async {
+          logins[0].password = '';
+          await isar.logins.put(logins[0]);
+        });
+      }
+    } else if (legacyPassword.isNotEmpty) {
+      await isar.writeTxn(() async {
+        logins[0].password = '';
+        await isar.logins.put(logins[0]);
+      });
+    }
+  }
+  if (prefs.getString('accessToken') != null) {
+    await prefs.remove('accessToken');
+  }
+  if (prefs.getString('password') != null) {
+    await prefs.remove('password');
+  }
 
   // Resume queued/incomplete downloads from the previous session.
   unawaited(DownloadManager.instance.init());
@@ -156,15 +217,13 @@ Future<void> main() async {
   debugPrint("localPath: $localPath");
   logger.i('Library directory: $localPath');
 
-  final logins = await isar.logins.where().findAll();
-
   Future<void> run() async {
     if (logins.isNotEmpty) {
-      prefs.setString("username", logins[0].username);
+      await prefs.setString("username", logins[0].username);
       runApp(MyApp(
         url: logins[0].serverUrl,
         username: logins[0].username,
-        password: logins[0].password,
+        password: SessionStore.password,
         prefs: prefs,
       ));
     } else {
@@ -314,15 +373,5 @@ class _StartupGateState extends State<_StartupGate> {
       username: widget.username,
       password: widget.password,
     );
-  }
-}
-
-class MyHttpOverrides extends HttpOverrides {
-  @override
-  HttpClient createHttpClient(SecurityContext? context) {
-    HttpClient client = super.createHttpClient(context);
-    client.badCertificateCallback =
-        (X509Certificate cert, String host, int port) => true;
-    return client;
   }
 }

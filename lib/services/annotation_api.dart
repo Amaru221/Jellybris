@@ -10,6 +10,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 import 'package:jellybris/models/annotation_dto.dart';
 import 'package:jellybris/models/book_annotation.dart';
+import 'package:jellybris/services/session_store.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 const String annotationApiBasePath = '/Jellybris/Annotations';
@@ -70,7 +71,7 @@ class AnnotationApiSession {
 
   factory AnnotationApiSession.fromPreferences(SharedPreferences prefs) {
     final server = prefs.getString('server')?.trim() ?? '';
-    final token = prefs.getString('accessToken')?.trim() ?? '';
+    final token = SessionStore.tokenFromPreferences(prefs);
     if (server.isEmpty || token.isEmpty) {
       throw const AnnotationApiException(
         'No active Jellyfin session. Sign in first.',
