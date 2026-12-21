@@ -28,7 +28,15 @@ class InfoScreen extends StatefulWidget {
   final bool offline;
   final Entry entry;
 
-  const InfoScreen({super.key, required this.entry, this.offline = false});
+  /// Optional controller override for tests.
+  final ReadingSyncController? syncController;
+
+  const InfoScreen({
+    super.key,
+    required this.entry,
+    this.offline = false,
+    this.syncController,
+  });
 
   @override
   State<InfoScreen> createState() => _InfoScreenState();
@@ -185,12 +193,21 @@ class _InfoScreenState extends State<InfoScreen> {
     });
     await _saveEntry();
     try {
-      await AchievementService.instance.onManualProgressChanged(
+      // Manual mark-as-read/unread must go through the same synced progress
+      // pipeline as reader updates; otherwise only the local Entry changes
+      // and other devices keep the previous percentage.
+      await (widget.syncController ?? ReadingSyncController.instance)
+          .onProgressChanged(
         itemId: entry.id,
-        previousProgress: previous,
-        nextProgress: next,
+        percentage: next,
+        position: entry.epubCfi,
+        isFinished: next >= 100,
+        currentPage: entry.pageNum,
+        preserveMetadata: true,
       );
-    } catch (_) {}
+    } catch (e) {
+      logger.w('Could not queue manual progress change: $e');
+    }
   }
 
   Future<void> _edit() async {

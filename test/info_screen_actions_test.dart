@@ -3,8 +3,87 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/screens/infoScreen.dart';
+import 'package:jellybris/services/reading_sync_controller.dart';
+
+class _RecordingSyncController extends ReadingSyncController {
+  _RecordingSyncController()
+      : super(
+          runtimeFactory: () async => null,
+          onlineStreamFactory: () => const Stream<bool>.empty(),
+        );
+
+  double? percentage;
+  bool? isFinished;
+  String? position;
+  bool? preserveMetadata;
+
+  @override
+  Future<void> onProgressChanged({
+    required String itemId,
+    required double percentage,
+    String position = '',
+    bool isFinished = false,
+    int currentPage = 0,
+    int totalPages = 0,
+    int chapterIndex = 0,
+    String chapterTitle = '',
+    int pageInChapter = 0,
+    int totalPagesInChapter = 0,
+    bool preserveMetadata = false,
+  }) async {
+    this.percentage = percentage;
+    this.isFinished = isFinished;
+    this.position = position;
+    this.preserveMetadata = preserveMetadata;
+  }
+}
 
 void main() {
+  testWidgets('mark as read queues synced progress and preserves position',
+      (tester) async {
+    final syncController = _RecordingSyncController();
+    addTearDown(syncController.dispose);
+    final entry = Entry(
+      id: 'book-1',
+      title: '1984',
+      description: '',
+      imagePath: '',
+      releaseDate: '',
+      downloaded: true,
+      path: 'book.epub',
+      url: 'http://127.0.0.1:8096',
+      tags: const [],
+      rating: -1,
+      progress: 16.6,
+      pageNum: 5,
+      epubCfi: 'epubcfi(/6/20!/4/2/1:0)',
+      type: EntryType.book,
+    );
+    await tester.pumpWidget(MaterialApp(
+      home: InfoScreen(
+        entry: entry,
+        offline: true,
+        syncController: syncController,
+      ),
+    ));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('infoReadAction')));
+    await tester.pump();
+    expect(entry.progress, 100);
+    expect(syncController.percentage, 100);
+    expect(syncController.isFinished, isTrue);
+    expect(syncController.position, 'epubcfi(/6/20!/4/2/1:0)');
+    expect(syncController.preserveMetadata, isTrue);
+
+    await tester.tap(find.byKey(const Key('infoReadAction')));
+    await tester.pump();
+    expect(entry.progress, 0);
+    expect(syncController.percentage, 0);
+    expect(syncController.isFinished, isFalse);
+    expect(syncController.position, 'epubcfi(/6/20!/4/2/1:0)');
+  });
+
   for (final width in [360.0, 1280.0]) {
     testWidgets('InfoScreen audiobook actions lay out at ${width.toInt()} px',
         (tester) async {

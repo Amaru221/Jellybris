@@ -232,6 +232,8 @@ class ReadingSyncController extends ChangeNotifier {
   }
 
   /// Persists a local reading progress change in Isar and schedules an upload.
+  /// With [preserveMetadata] existing chapter/page details are kept when the
+  /// caller does not provide them (e.g. manual mark-as-read from book details).
   Future<void> onProgressChanged({
     required String itemId,
     required double percentage,
@@ -243,6 +245,7 @@ class ReadingSyncController extends ChangeNotifier {
     String chapterTitle = '',
     int pageInChapter = 0,
     int totalPagesInChapter = 0,
+    bool preserveMetadata = false,
   }) async {
     try {
       unawaited(AchievementService.instance.onProgressChanged(
@@ -267,14 +270,28 @@ class ReadingSyncController extends ChangeNotifier {
         userId: runtime.userId,
         itemId: canonicalId,
         percentage: percentage.clamp(0.0, 100.0).toDouble(),
-        position: position,
+        position: preserveMetadata && position.isEmpty
+            ? (existing?.position ?? '')
+            : position,
         isFinished: isFinished || percentage >= 100,
-        currentPage: currentPage,
-        totalPages: totalPages,
-        chapterIndex: chapterIndex,
-        chapterTitle: chapterTitle,
-        pageInChapter: pageInChapter,
-        totalPagesInChapter: totalPagesInChapter,
+        currentPage: preserveMetadata && currentPage == 0
+            ? (existing?.currentPage ?? 0)
+            : currentPage,
+        totalPages: preserveMetadata && totalPages == 0
+            ? (existing?.totalPages ?? 0)
+            : totalPages,
+        chapterIndex: preserveMetadata && chapterIndex == 0
+            ? (existing?.chapterIndex ?? 0)
+            : chapterIndex,
+        chapterTitle: preserveMetadata && chapterTitle.isEmpty
+            ? (existing?.chapterTitle ?? '')
+            : chapterTitle,
+        pageInChapter: preserveMetadata && pageInChapter == 0
+            ? (existing?.pageInChapter ?? 0)
+            : pageInChapter,
+        totalPagesInChapter: preserveMetadata && totalPagesInChapter == 0
+            ? (existing?.totalPagesInChapter ?? 0)
+            : totalPagesInChapter,
         deviceId: runtime.deviceId,
         lastReadAt: now,
         updatedAt: existing?.updatedAt ?? now,

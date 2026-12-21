@@ -343,6 +343,43 @@ void main() {
     expect(await repository.pendingCount(_user), 0);
   });
 
+  test('manual progress preserves metadata and syncs completion', () async {
+    await repository.saveLocalProgress(
+      userId: _user,
+      dirty: false,
+      progress: ReadingProgressDto(
+        itemId: _item,
+        percentage: 16.625,
+        position: 'epubcfi(/6/20!/4/2/1:0)',
+        chapterTitle: 'Capítulo V',
+        lastReadAt: DateTime.utc(2026, 12, 16, 16, 36),
+        updatedAt: DateTime.utc(2026, 12, 16, 17, 36),
+        revision: 40,
+      ),
+    );
+    final controller = createController();
+    addTearDown(controller.dispose);
+
+    await controller.onProgressChanged(
+      itemId: _item,
+      percentage: 100,
+      position: 'epubcfi(/6/20!/4/2/1:0)',
+      isFinished: true,
+      preserveMetadata: true,
+    );
+    await waitUntil(() async =>
+        api.progress[_item]?.percentage == 100 &&
+        await repository.pendingCount(_user) == 0);
+
+    final localProgress = await repository.getProgress(_user, _item);
+    expect(localProgress!.percentage, 100);
+    expect(localProgress.isFinished, isTrue);
+    expect(localProgress.position, 'epubcfi(/6/20!/4/2/1:0)');
+    expect(localProgress.chapterTitle, 'Capítulo V');
+    expect(api.progress[_item]!.percentage, 100);
+    expect(api.progress[_item]!.isFinished, isTrue);
+  });
+
   test('onProgressChanged and onBlobChanged persist locally and sync',
       () async {
     final controller = createController();

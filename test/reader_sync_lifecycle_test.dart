@@ -64,6 +64,7 @@ class _FakeReadingController extends ReadingSyncController {
     String chapterTitle = '',
     int pageInChapter = 0,
     int totalPagesInChapter = 0,
+    bool preserveMetadata = false,
   }) async {
     progressCalls.add({
       'itemId': itemId,
