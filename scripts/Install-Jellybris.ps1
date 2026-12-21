@@ -40,6 +40,39 @@ New-Item -ItemType Directory -Force -Path $startMenu | Out-Null
 New-JellybrisShortcut (Join-Path $desktop 'Jellybris.lnk')
 New-JellybrisShortcut (Join-Path $startMenu 'Jellybris.lnk')
 Write-Host 'Shortcuts created on the Desktop and in the Start Menu.'
+
+# Register the per-user installation in Windows Settings -> Apps (ARP).
+$uninstaller = Join-Path $installDir 'Uninstall-Jellybris.exe'
+$version = '1.0.0'
+if (Test-Path (Join-Path $installDir 'VERSION')) {
+    $version = (Get-Content (Join-Path $installDir 'VERSION') -Raw).Trim()
+}
+$estimatedSize = 0L
+try {
+    $estimatedSize = [int64]([math]::Ceiling(((Get-ChildItem -LiteralPath $installDir -Recurse -File -ErrorAction SilentlyContinue |
+        Measure-Object -Property Length -Sum).Sum) / 1024.0))
+} catch { $estimatedSize = 1L }
+if ($estimatedSize -lt 1) { $estimatedSize = 1L }
+if ($estimatedSize -gt [int]::MaxValue) { $estimatedSize = [int]::MaxValue }
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Jellybris'
+New-Item -Path $uninstallKey -Force | Out-Null
+$existingDate = (Get-ItemProperty -Path $uninstallKey -Name InstallDate -ErrorAction SilentlyContinue).InstallDate
+Set-ItemProperty -Path $uninstallKey -Name DisplayName -Value 'Jellybris'
+Set-ItemProperty -Path $uninstallKey -Name DisplayVersion -Value $version
+Set-ItemProperty -Path $uninstallKey -Name Publisher -Value 'Amaru221'
+Set-ItemProperty -Path $uninstallKey -Name DisplayIcon -Value "`"$exe`",0"
+Set-ItemProperty -Path $uninstallKey -Name InstallLocation -Value $installDir
+Set-ItemProperty -Path $uninstallKey -Name UninstallString -Value "`"$uninstaller`""
+Set-ItemProperty -Path $uninstallKey -Name QuietUninstallString -Value "`"$uninstaller`" /silent"
+if (-not $existingDate) {
+    Set-ItemProperty -Path $uninstallKey -Name InstallDate -Value (Get-Date -Format 'yyyyMMdd')
+}
+Set-ItemProperty -Path $uninstallKey -Name EstimatedSize -Value ([int]$estimatedSize) -Type DWord
+Set-ItemProperty -Path $uninstallKey -Name NoModify -Value 1 -Type DWord
+Set-ItemProperty -Path $uninstallKey -Name NoRepair -Value 1 -Type DWord
+Set-ItemProperty -Path $uninstallKey -Name URLInfoAbout -Value 'https://github.com/Amaru221/Jellybris'
+Set-ItemProperty -Path $uninstallKey -Name URLUpdateInfo -Value 'https://github.com/Amaru221/Jellybris/releases/latest'
+Write-Host 'Registered Jellybris in Settings -> Apps -> Installed apps.'
 Write-Host ''
 Write-Host 'Jellybris is installed. Your library will be stored in Documents\Jellybris by default.'
 

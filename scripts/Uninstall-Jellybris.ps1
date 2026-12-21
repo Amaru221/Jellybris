@@ -5,9 +5,15 @@ $ErrorActionPreference = 'Stop'
 $installDir = Join-Path $env:LOCALAPPDATA 'Programs\Jellybris'
 $desktopLink = Join-Path ([Environment]::GetFolderPath('Desktop')) 'Jellybris.lnk'
 $startLink = Join-Path $env:APPDATA 'Microsoft\Windows\Start Menu\Programs\Jellybris.lnk'
+$uninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Jellybris'
 
 Get-Process jellybris -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
 Start-Sleep -Milliseconds 500
+
+if (Test-Path $uninstallKey) {
+    Remove-Item $uninstallKey -Recurse -Force
+    Write-Host 'Removed Add/Remove Programs entry.'
+}
 
 foreach ($link in @($desktopLink, $startLink)) {
     if (Test-Path $link) {

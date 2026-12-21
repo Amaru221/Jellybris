@@ -42,7 +42,7 @@ selección no distingue mayúsculas/minúsculas):
 | Plataforma | Asset | Instalación |
 | --- | --- | --- |
 | Windows | `Jellybris-Windows-x64.zip` | Automática: se extrae y un script de PowerShell espera a que salga la app, copia los archivos sobre la carpeta de instalación con `robocopy` y la reinicia. |
-| Windows (instalador manual) | `Jellybris-Setup-Windows-x64.exe` | Manual: instalador autónomo con la app integrada; instala en `%LOCALAPPDATA%\Programs\Jellybris` y crea accesos directos. El actualizador automático sigue usando el ZIP. |
+| Windows (instalador manual) | `Jellybris-Setup-Windows-x64.exe` | Manual: instalador autónomo con la app integrada; instala en `%LOCALAPPDATA%\Programs\Jellybris`, crea accesos directos, incluye `Uninstall-Jellybris.exe` y registra Jellybris en Configuración → Aplicaciones (Add/Remove Programs). El actualizador automático sigue usando el ZIP. |
 | Android | `Jellybris-Android.apk` | Automática: se descarga el APK y se abre el instalador del sistema (`REQUEST_INSTALL_PACKAGES` + `FileProvider`). |
 | Linux (AppImage) | `Jellybris-Linux-x64.AppImage` | Automática: sustituye el AppImage en ejecución (`$APPIMAGE`) y lo reinicia. |
 | Linux (portable) | `Jellybris-Linux-x64.tar.gz` | Automática: extrae el bundle, intercambia la carpeta de instalación y reinicia el ejecutable. |

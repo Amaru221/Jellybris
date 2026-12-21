@@ -17,6 +17,7 @@ using System.IO.Compression;
 using System.Reflection;
 using System.Threading.Tasks;
 using System.Windows.Forms;
+using Microsoft.Win32;
 
 namespace JellybrisSetup
 {
@@ -24,7 +25,10 @@ namespace JellybrisSetup
     {
         private const string PayloadResource = "JellybrisPayload.zip";
         private const string AppExeName = "jellybris.exe";
+        private const string UninstallerExeName = "Uninstall-Jellybris.exe";
         private const string AppDisplayName = "Jellybris";
+        private const string UninstallRegistryKey =
+            @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Jellybris";
 
         [STAThread]
         private static int Main(string[] args)
@@ -176,6 +180,12 @@ namespace JellybrisSetup
                 throw new InvalidOperationException(
                     "La instalación no contiene " + AppExeName + ".");
             }
+            string uninstallerPath = Path.Combine(installFull, UninstallerExeName);
+            if (!File.Exists(uninstallerPath))
+            {
+                throw new InvalidOperationException(
+                    "La instalación no contiene " + UninstallerExeName + ".");
+            }
 
             if (createShortcuts)
             {
@@ -192,9 +202,88 @@ namespace JellybrisSetup
                     exePath, installFull);
             }
 
+            RegisterUninstallEntry(installFull, exePath, uninstallerPath);
+
             if (report != null)
             {
                 report(100, "Instalación completada.");
+            }
+        }
+
+        private static string ReadInstalledVersion(string installDir)
+        {
+            try
+            {
+                string versionFile = Path.Combine(installDir, "VERSION");
+                if (File.Exists(versionFile))
+                {
+                    string version = File.ReadAllText(versionFile).Trim();
+                    if (version.Length > 0) return version;
+                }
+            }
+            catch
+            {
+                // Fall back to a neutral version below.
+            }
+            return "1.0.0";
+        }
+
+        private static long GetDirectorySize(string directory)
+        {
+            long total = 0;
+            try
+            {
+                foreach (string file in Directory.GetFiles(directory, "*", SearchOption.AllDirectories))
+                {
+                    try { total += new FileInfo(file).Length; }
+                    catch { }
+                }
+            }
+            catch
+            {
+                // EstimatedSize is informational only.
+            }
+            return total;
+        }
+
+        private static void RegisterUninstallEntry(
+            string installDir,
+            string exePath,
+            string uninstallerPath)
+        {
+            using (RegistryKey key = Registry.CurrentUser.CreateSubKey(UninstallRegistryKey))
+            {
+                if (key == null) return;
+                key.SetValue("DisplayName", AppDisplayName, RegistryValueKind.String);
+                key.SetValue("DisplayVersion", ReadInstalledVersion(installDir),
+                    RegistryValueKind.String);
+                key.SetValue("Publisher", "Amaru221", RegistryValueKind.String);
+                key.SetValue("DisplayIcon", "\"" + exePath + "\",0",
+                    RegistryValueKind.String);
+                key.SetValue("InstallLocation", installDir, RegistryValueKind.String);
+                string uninstallCommand = "\"" + uninstallerPath + "\"";
+                key.SetValue("UninstallString", uninstallCommand, RegistryValueKind.String);
+                key.SetValue("QuietUninstallString", uninstallCommand + " /silent",
+                    RegistryValueKind.String);
+                object existingDate = key.GetValue("InstallDate");
+                if (existingDate == null ||
+                    string.IsNullOrEmpty(existingDate.ToString()))
+                {
+                    key.SetValue("InstallDate", DateTime.Now.ToString("yyyyMMdd"),
+                        RegistryValueKind.String);
+                }
+                long sizeKb = Math.Max(1L, (GetDirectorySize(installDir) + 1023L) / 1024L);
+                if (sizeKb <= int.MaxValue)
+                {
+                    key.SetValue("EstimatedSize", (int)sizeKb, RegistryValueKind.DWord);
+                }
+                key.SetValue("NoModify", 1, RegistryValueKind.DWord);
+                key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
+                key.SetValue("URLInfoAbout", "https://github.com/Amaru221/Jellybris",
+                    RegistryValueKind.String);
+                key.SetValue("URLUpdateInfo",
+                    "https://github.com/Amaru221/Jellybris/releases/latest",
+                    RegistryValueKind.String);
             }
         }
 
@@ -281,10 +370,11 @@ namespace JellybrisSetup
             Label description = new Label();
             description.Text =
                 "Instala Jellybris para tu usuario y crea accesos directos en el Escritorio y el menú Inicio. " +
+                "Podrás desinstalarlo desde Configuración → Aplicaciones o con el desinstalador incluido. " +
                 "No requiere permisos de administrador.";
             description.AutoSize = false;
             description.Location = new Point(28, 96);
-            description.Size = new Size(484, 40);
+            description.Size = new Size(484, 52);
             Controls.Add(description);
 
             _pathLabel = new Label();

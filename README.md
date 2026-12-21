@@ -73,7 +73,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 ### Option A: standalone installer (recommended)
 
 1. Download `Jellybris-Setup-Windows-x64.exe` from the [Releases](https://github.com/Amaru221/Jellybris/releases/latest) page.
-2. Run it and click **Install**. It installs the app for your user in `%LOCALAPPDATA%\Programs\Jellybris`, creates shortcuts on the Desktop and in the Start menu, and optionally launches Jellybris when done. It does not need administrator permissions or additional files.
+2. Run it and click **Install**. It installs the app for your user in `%LOCALAPPDATA%\Programs\Jellybris`, creates shortcuts on the Desktop and in the Start menu, registers Jellybris in **Settings → Apps → Installed apps** (Add/Remove Programs) and includes `Uninstall-Jellybris.exe`. It optionally launches Jellybris when done and does not need administrator permissions or additional files.
 
 ### Option B: portable package (ZIP)
 
@@ -106,7 +106,11 @@ The computed SHA-256 hash must match the one shown in the `.sha256` file and on 
 
 ### Uninstall
 
-Run `Uninstall-Jellybris.ps1` from the installation folder (or from the extracted package). It removes the app and the shortcuts; your downloaded books in `Documents\Jellybris` are not deleted.
+- **From Windows Settings:** open **Settings → Apps → Installed apps** (or **Control Panel → Programs and Features**), find **Jellybris** and choose **Uninstall**.
+- **From the installation folder:** run `Uninstall-Jellybris.exe`.
+- **Portable/ZIP fallback:** run `Uninstall-Jellybris.ps1`.
+
+The uninstaller closes Jellybris, removes the app folder, shortcuts and the installed-apps registration. You can optionally delete local app data and the saved session; your downloaded books in `Documents\Jellybris` are not deleted.
 
 ### Android
 

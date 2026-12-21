@@ -47,6 +47,46 @@ try {
         throw "Bundled 7-Zip extractor is missing from $tools."
     }
 
+    Write-Host '==> Writing version file'
+    $pubspec = Join-Path $root 'pubspec.yaml'
+    $versionMatch = Select-String -LiteralPath $pubspec -Pattern '^version:\s*(\S+)' | Select-Object -First 1
+    if (-not $versionMatch) { throw 'Could not read version from pubspec.yaml.' }
+    $version = $versionMatch.Matches[0].Groups[1].Value.Trim()
+    $version | Set-Content -LiteralPath (Join-Path $packageDir 'VERSION') -Encoding ascii
+
+    $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
+    if (-not (Test-Path $csc)) {
+        $cscX86 = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
+        if (Test-Path $cscX86) { $csc = $cscX86 }
+    }
+    if (-not (Test-Path $csc)) {
+        throw 'csc.exe from .NET Framework 4.x was not found. Install .NET Framework 4.x to build the installer.'
+    }
+    $iconPath = Join-Path $root 'windows\runner\resources\app_icon.ico'
+
+    Write-Host '==> Compiling uninstaller'
+    $uninstallerSource = Join-Path $root 'scripts\JellybrisUninstaller.cs'
+    $uninstallerPath = Join-Path $packageDir 'Uninstall-Jellybris.exe'
+    if (Test-Path $uninstallerPath) { Remove-Item $uninstallerPath -Force }
+    $uninstallerArgs = @(
+        '/nologo',
+        '/target:winexe',
+        '/optimize+',
+        "/out:$uninstallerPath",
+        '/r:System.dll',
+        '/r:System.Core.dll',
+        '/r:System.Drawing.dll',
+        '/r:System.Windows.Forms.dll',
+        $uninstallerSource
+    )
+    if (Test-Path $iconPath) {
+        $uninstallerArgs = @("/win32icon:$iconPath") + $uninstallerArgs
+    }
+    & $csc @uninstallerArgs
+    if ($LASTEXITCODE -ne 0 -or -not (Test-Path $uninstallerPath)) {
+        throw 'Could not compile the Windows uninstaller.'
+    }
+
     Write-Host '==> Creating ZIP'
     Compress-Archive -Path (Join-Path $packageDir '*') -DestinationPath $zipPath -CompressionLevel Optimal
     # The in-app updater verifies <asset>.sha256 when it is published alongside the asset.
@@ -57,16 +97,7 @@ try {
     Write-Host "Portable folder: $packageDir"
 
     Write-Host '==> Compiling autonomous Windows installer'
-    $csc = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319\csc.exe'
-    if (-not (Test-Path $csc)) {
-        $cscX86 = Join-Path $env:WINDIR 'Microsoft.NET\Framework\v4.0.30319\csc.exe'
-        if (Test-Path $cscX86) { $csc = $cscX86 }
-    }
-    if (-not (Test-Path $csc)) {
-        throw 'csc.exe from .NET Framework 4.x was not found. Install .NET Framework 4.x to build the installer.'
-    }
     $installerSource = Join-Path $root 'scripts\JellybrisInstaller.cs'
-    $iconPath = Join-Path $root 'windows\runner\resources\app_icon.ico'
     $setupPath = Join-Path $distRoot 'Jellybris-Setup-Windows-x64.exe'
     if (Test-Path $setupPath) { Remove-Item $setupPath -Force }
     $cscArgs = @(
