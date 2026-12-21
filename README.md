@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.13.0+23](https://img.shields.io/badge/Version-2.13.0%2B23-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.13.0)
+[![Version: 2.14.0+24](https://img.shields.io/badge/Version-2.14.0%2B24-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.14.0)
 
 Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
-| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.13.0+23_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.14.0+24_amd64.deb` (Debian/Ubuntu) |
 | **macOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 | **iOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 
@@ -122,7 +122,7 @@ The uninstaller closes Jellybris, removes the app folder, shortcuts and the inst
 ### Linux (x64)
 
 - **Portable package (`Jellybris-Linux-x64.tar.gz`)**: download it from [Releases](https://github.com/Amaru221/Jellybris/releases/latest), extract it, and run `./Jellybris-Linux-x64/jellybris` or `./install.sh` to install it for your user (`~/.local/opt/jellybris`, launcher, and shortcut). It includes `7zz` for CBR/RAR comics.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.13.0+23_amd64.deb` or `sudo dpkg -i jellybris_2.13.0+23_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.14.0+24_amd64.deb` or `sudo dpkg -i jellybris_2.14.0+24_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
 > To sync annotations, progress, sessions, reader settings, and statistics across Windows, Android, and Linux, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).
