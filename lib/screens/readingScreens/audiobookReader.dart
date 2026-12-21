@@ -467,11 +467,27 @@ class _AudioBookReaderState extends State<AudioBookReader> {
 
   String _formatBytes(int bytes) {
     if (bytes < 1024) return '$bytes B';
-    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
-    if (bytes < 1024 * 1024 * 1024) {
-      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    double value;
+    String unit;
+    if (bytes < 1024 * 1024) {
+      value = bytes / 1024;
+      unit = 'KB';
+    } else if (bytes < 1024 * 1024 * 1024) {
+      value = bytes / (1024 * 1024);
+      unit = 'MB';
+    } else {
+      value = bytes / (1024 * 1024 * 1024);
+      unit = 'GB';
     }
-    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+    final fixed = value >= 100
+        ? value.toStringAsFixed(0)
+        : value >= 10
+            ? value.toStringAsFixed(1)
+            : value.toStringAsFixed(2);
+    final trimmed = fixed.contains('.')
+        ? fixed.replaceFirst(RegExp(r'\.?0+$'), '')
+        : fixed;
+    return '$trimmed $unit';
   }
 
   String _label(
@@ -654,18 +670,18 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                                         ? (_streamTotalBytes > 0
                                             ? '${_label(
                                                 context,
-                                                es: 'Streaming ? cach? local',
-                                                en: 'Streaming ? local cache',
-                                              )} ? ${_formatBytes(_streamTotalBytes)}'
+                                                es: 'Streaming · caché local',
+                                                en: 'Streaming · local cache',
+                                              )} · ${_formatBytes(_streamTotalBytes)}'
                                             : _label(
                                                 context,
-                                                es: 'Streaming ? cach? local',
-                                                en: 'Streaming ? local cache',
+                                                es: 'Streaming · caché local',
+                                                en: 'Streaming · local cache',
                                               ))
                                         : _label(
                                             context,
-                                            es: 'Descargado ? sin conexi?n',
-                                            en: 'Downloaded ? offline',
+                                            es: 'Descargado · sin conexión',
+                                            en: 'Downloaded · offline',
                                           ),
                                   ),
                                 ),
