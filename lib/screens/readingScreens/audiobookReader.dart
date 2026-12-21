@@ -4,13 +4,13 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reader_settings.dart';
+import 'package:jellybris/services/audiobook_player.dart';
 import 'package:jellybris/services/audiobook_streaming_service.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
@@ -43,7 +43,7 @@ class AudioBookReader extends StatefulWidget {
 }
 
 class _AudioBookReaderState extends State<AudioBookReader> {
-  final AudioPlayer _player = AudioPlayer();
+  final AppAudioPlayer _player = AppAudioPlayer();
   final List<StreamSubscription> _subscriptions = [];
   Timer? _saveTimer;
   Timer? _tickTimer;
@@ -87,9 +87,8 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   }
 
   void _listen() {
-    _subscriptions.add(_player.onPlayerStateChanged.listen((state) {
+    _subscriptions.add(_player.onPlayingChanged.listen((playing) {
       if (!mounted) return;
-      final playing = state == PlayerState.playing;
       if (_isPlaying && !playing) unawaited(_savePosition());
       setState(() => _isPlaying = playing);
     }));
@@ -104,7 +103,13 @@ class _AudioBookReaderState extends State<AudioBookReader> {
           max > 0 && position.inMilliseconds > max ? _duration : position;
       setState(() => _position = clamped);
     }));
-    _subscriptions.add(_player.onPlayerComplete.listen((_) async {
+    _subscriptions.add(_player.onComplete.listen((_) async {
+      if (!mounted) return;
+      try {
+        await _player.pause();
+      } catch (_) {
+        // The source may already be finished.
+      }
       if (!mounted) return;
       setState(() {
         _isPlaying = false;
@@ -126,7 +131,7 @@ class _AudioBookReaderState extends State<AudioBookReader> {
       if (duration != null && duration > Duration.zero) {
         setState(() => _duration = duration!);
       }
-      if (position != null && (_isPlaying || position > _position)) {
+      if (_isPlaying || position > _position) {
         final max = _duration.inMilliseconds;
         final clamped =
             max > 0 && position.inMilliseconds > max ? _duration : position;
@@ -152,17 +157,14 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   }
 
   Future<void> _setStreamingSource(Entry entry) async {
-    final session =
-        await AudiobookStreamingService.instance.openSession(entry);
+    final session = await AudiobookStreamingService.instance.openSession(entry);
     _streamSession = session;
     _audioPath = session.localUri.toString();
     _usingStreaming = true;
     _streamTotalBytes = session.totalBytes;
-    await _player.setSource(
-      UrlSource(
-        session.localUri.toString(),
-        mimeType: session.contentType,
-      ),
+    await _player.setUrl(
+      session.localUri.toString(),
+      mimeType: session.contentType,
     );
   }
 
@@ -223,7 +225,7 @@ class _AudioBookReaderState extends State<AudioBookReader> {
       if (streaming) {
         await _setStreamingSource(entry);
       } else {
-        await _player.setSource(DeviceFileSource(path));
+        await _player.setFilePath(path);
         _audioPath = path;
         _usingStreaming = false;
         _streamTotalBytes = 0;
@@ -244,7 +246,9 @@ class _AudioBookReaderState extends State<AudioBookReader> {
         // Keep the default playback speed/volume if settings cannot be read.
       }
       var duration = await _player.getDuration() ?? Duration.zero;
-      for (var attempt = 0; duration == Duration.zero && attempt < 3; attempt++) {
+      for (var attempt = 0;
+          duration == Duration.zero && attempt < 3;
+          attempt++) {
         await Future<void>.delayed(const Duration(milliseconds: 200));
         duration = await _player.getDuration() ?? Duration.zero;
       }
@@ -484,9 +488,8 @@ class _AudioBookReaderState extends State<AudioBookReader> {
         : value >= 10
             ? value.toStringAsFixed(1)
             : value.toStringAsFixed(2);
-    final trimmed = fixed.contains('.')
-        ? fixed.replaceFirst(RegExp(r'\.?0+$'), '')
-        : fixed;
+    final trimmed =
+        fixed.contains('.') ? fixed.replaceFirst(RegExp(r'\.?0+$'), '') : fixed;
     return '$trimmed $unit';
   }
 

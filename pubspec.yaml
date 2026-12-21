@@ -98,6 +98,7 @@ dependencies:
   # (see third_party/README.md).
   flutter_tts:
     path: ./third_party/flutter_tts
+  just_audio: ^0.10.6
 dev_dependencies:
   flutter_test:
     sdk: flutter

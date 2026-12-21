@@ -2,11 +2,11 @@
 
 import 'dart:async';
 
-import 'package:audioplayers/audioplayers.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:isar/isar.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reader_settings.dart';
+import 'package:jellybris/services/audiobook_player.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/variables.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -30,7 +30,7 @@ class AudioPlayerWidget extends StatefulWidget {
 }
 
 class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
-  final AudioPlayer _player = AudioPlayer();
+  final AppAudioPlayer _player = AppAudioPlayer();
   final List<StreamSubscription> _subscriptions = [];
   Timer? _timer;
   String _audioId = '';
@@ -43,9 +43,9 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
   @override
   void initState() {
     super.initState();
-    _subscriptions.add(_player.onPlayerStateChanged.listen((state) {
+    _subscriptions.add(_player.onPlayingChanged.listen((playing) {
       if (!mounted) return;
-      setState(() => _isPlaying = state == PlayerState.playing);
+      setState(() => _isPlaying = playing);
     }));
     _subscriptions.add(_player.onDurationChanged.listen((duration) {
       if (!mounted) return;
@@ -84,7 +84,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
       }
       _audioId = entry?.id ?? '';
       final savedSeconds = entry?.pageNum ?? 0;
-      await _player.setSource(DeviceFileSource(path));
+      await _player.setFilePath(path);
       try {
         final prefs = await SharedPreferences.getInstance();
         final settings = _audioId.isEmpty

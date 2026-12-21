@@ -41,7 +41,7 @@ android {
     }
 
     android {
-        compileSdkVersion 34
+        compileSdkVersion 36
     }
 
     packaging {

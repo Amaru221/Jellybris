@@ -128,5 +128,9 @@
 	<string>Allow user to upload images to their server or local device to change ebook covers</string>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
+	<key>UIBackgroundModes</key>
+	<array>
+		<string>audio</string>
+	</array>
 </dict>
 </plist>
