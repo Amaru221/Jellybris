@@ -1,5 +1,34 @@
 # Third-party patched packages
 
+## `connectivity_plus` 7.3.2
+
+Vendored copy of `connectivity_plus` 7.3.2 (BSD-3-Clause, see
+`third_party/connectivity_plus/LICENSE`), patched so it can be compiled with
+Xcode 16.4 (the last Intel-compatible Xcode):
+
+- `ios/connectivity_plus/Sources/connectivity_plus/PathMonitorConnectivityProvider.swift`
+  and `macos/connectivity_plus/Sources/connectivity_plus/PathMonitorConnectivityProvider.swift`:
+  the `NWPath.isUltraConstrained` / `ConnectivityType.satellite` check is wrapped
+  in `#if compiler(>=6.2)` because that API only exists in the Apple SDK 26
+  headers.
+
+`pubspec.yaml` overrides `connectivity_plus` to this path. Remove the override
+and this directory once the project builds with Xcode 26 or newer only.
+
+## `device_info_plus` 13.3.0
+
+Vendored copy of `device_info_plus` 13.3.0 (BSD-3-Clause, see
+`third_party/device_info_plus/LICENSE`), patched so it can be compiled with
+Xcode 16.4:
+
+- `ios/device_info_plus/Sources/device_info_plus/FPPDeviceInfoPlusPlugin.m`:
+  the `NSProcessInfo.isiOSAppOnVision` call is guarded with
+  `#if defined(__IPHONE_26_1)` because that property only exists in the iOS
+  26.1 SDK headers.
+
+`pubspec.yaml` overrides `device_info_plus` to this path. Remove the override
+and this directory once the project builds with Xcode 26 or newer only.
+
 ## `audioplayers_android` 5.3.0
 
 Vendored copy of the Android implementation of `audioplayers` 6.8.1

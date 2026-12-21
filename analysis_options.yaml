@@ -38,6 +38,7 @@ analyzer:
     - windows/**
     - lib/**/*.g.dart
     - lib/l10n/app_localizations*.dart
+    - macos/**
   plugins:
     - dart_code_linter
 

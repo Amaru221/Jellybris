@@ -275,10 +275,9 @@ packages:
   connectivity_plus:
     dependency: "direct main"
     description:
-      name: connectivity_plus
-      sha256: d7749fd36d8b404a4935612b94eca7c3ce3705377ab678e24ff2a4301436f741
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/connectivity_plus"
+      relative: true
+    source: path
     version: "7.3.2"
   connectivity_plus_platform_interface:
     dependency: transitive
@@ -355,10 +354,9 @@ packages:
   device_info_plus:
     dependency: "direct main"
     description:
-      name: device_info_plus
-      sha256: ade1c36f8355d6284c98e4a47992ea263887ed3d1acb281e37635dd45f04c4aa
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/device_info_plus"
+      relative: true
+    source: path
     version: "13.3.0"
   device_info_plus_platform_interface:
     dependency: transitive

@@ -7,7 +7,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
 [![Version: 2.14.0+24](https://img.shields.io/badge/Version-2.14.0%2B24-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.14.0)
 
-Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
+Native reader for Windows, macOS, Linux, Android, and iOS for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
 > **Author of Jellybris:** Amaru221  
 > **Based on:** JellyBook (MIT). The original copyright notice and the full text of the MIT license are preserved in [`LICENSE.md`](LICENSE.md) and [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
@@ -19,8 +19,8 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
 | **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.14.0+24_amd64.deb` (Debian/Ubuntu) |
-| **macOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
-| **iOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
+| **macOS (x64/Universal)** | ✅ Available | `Jellybris-macOS-x64.zip` (ad-hoc signed app; see the macOS notes below) |
+| **iOS** | ✅ Available | `Jellybris-iOS-unsigned.ipa` (unsigned build; requires signing to install on device) |
 
 ---
 
@@ -125,7 +125,18 @@ The uninstaller closes Jellybris, removes the app folder, shortcuts and the inst
 - **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.14.0+24_amd64.deb` or `sudo dpkg -i jellybris_2.14.0+24_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
-> To sync annotations, progress, sessions, reader settings, and statistics across Windows, Android, and Linux, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).
+### macOS (x64/Universal)
+
+1. Download `Jellybris-macOS-x64.zip` from [Releases](https://github.com/Amaru221/Jellybris/releases/latest) and extract it.
+2. Open `jellybris.app` (you can move it to **Applications** first).
+3. The build is ad-hoc signed and not notarized. If Gatekeeper blocks the first launch, right-click the app → **Open** (or go to **System Settings → Privacy & Security → Open Anyway**). If you extracted it from a download, you can also run `xattr -dr com.apple.quarantine jellybris.app`.
+4. The asset includes its `.sha256` checksum.
+
+### iOS (unsigned)
+
+- `Jellybris-iOS-unsigned.ipa` is the 2.14.0+24 release build for iOS 15.0 or later, **without code signing**. It cannot be installed as-is on a physical device: sign it with your own Apple Developer certificate and provisioning profile (Xcode, Apple Configurator, AltStore/Sideloadly, or your MDM) before installing. The asset includes its `.sha256` checksum.
+
+> To sync annotations, progress, sessions, reader settings, and statistics across Windows, macOS, Linux, Android, and iOS, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).
 
 ---
 
@@ -291,6 +302,26 @@ To generate the distributable package (folder + ZIP in `dist/`):
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\scripts\package_windows.ps1
 ```
+
+### macOS and iOS
+
+Requirements:
+
+- macOS with Xcode (on Intel Macs, Xcode 16.4 is the latest supported version; Xcode 26 requires Apple Silicon) and CocoaPods.
+- Flutter 3.50 or higher (Dart 3.14+).
+
+```sh
+git clone --recurse-submodules <this-repository> Jellybris
+cd Jellybris
+flutter pub get
+flutter build macos --release
+flutter build ios --release --no-codesign
+```
+
+- macOS app: `build/macos/Build/Products/Release/jellybris.app` (ad-hoc signed, universal x86_64/arm64). Generate the release ZIP with `ditto -c -k --keepParent --sequesterRsrc build/macos/Build/Products/Release/jellybris.app Jellybris-macOS-x64.zip`.
+- iOS app: `build/ios/iphoneos/Runner.app`; package it as an unsigned IPA under `Payload/Runner.app` or build a signed IPA with your Apple Developer certificate/provisioning profile for device installation.
+
+The macOS target includes the network client/server entitlements and App Transport Security exceptions needed for Jellyfin (including HTTP on the local network) and the loopback streaming proxy; iOS uses `just_audio`/AVPlayer and `UIBackgroundModes: audio`.
 
 ### Relevant structure
 

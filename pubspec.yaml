@@ -126,6 +126,13 @@ dev_dependencies:
   # objectbox_generator: ^1.6.2
 
 dependency_overrides:
+  # Patched copies of connectivity_plus 7.3.2 and device_info_plus 13.3.0:
+  # guard Apple SDK 26-only APIs so the app can be built with Xcode 16.4
+  # (the last Intel-compatible Xcode). See third_party/README.md.
+  connectivity_plus:
+    path: third_party/connectivity_plus
+  device_info_plus:
+    path: third_party/device_info_plus
   html: 0.15.6
   # pdfrx 3.x requires archive 4.x and image 4.x while epubx 4.0.0 pins older majors.
   archive: ^4.7.1

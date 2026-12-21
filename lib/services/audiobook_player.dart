@@ -6,14 +6,14 @@ import 'package:just_audio/just_audio.dart' as just;
 
 /// Audio player facade used by the app.
 ///
-/// On Android and iOS playback goes through just_audio, which uses
-/// ExoPlayer/Media3 on Android and AVPlayer on iOS. Desktop platforms keep
-/// using audioplayers.
+/// On Android, iOS and macOS playback goes through just_audio, which uses
+/// ExoPlayer/Media3 on Android and AVPlayer on Apple platforms. Windows and
+/// Linux keep using audioplayers.
 class AppAudioPlayer {
   AppAudioPlayer._(this._legacy, this._just);
 
   factory AppAudioPlayer() {
-    if (Platform.isAndroid || Platform.isIOS) {
+    if (Platform.isAndroid || Platform.isIOS || Platform.isMacOS) {
       return AppAudioPlayer._(null, just.AudioPlayer());
     }
     return AppAudioPlayer._(legacy.AudioPlayer(), null);
