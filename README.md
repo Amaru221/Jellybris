@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.11.0+21](https://img.shields.io/badge/Version-2.11.0%2B21-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.11.0)
+[![Version: 2.12.0+22](https://img.shields.io/badge/Version-2.12.0%2B22-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.12.0)
 
 Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
-| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.11.0+21_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.12.0+22_amd64.deb` (Debian/Ubuntu) |
 | **macOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 | **iOS** | ⏳ Pending build | Requires a macOS environment with Xcode |
 
@@ -61,6 +61,7 @@ Native Windows reader for books, comics, PDFs, and audiobooks from your **Jellyf
 - **Mouse**: drag pages, scroll wheel, click on the sides to turn pages, zoom in comics.
 - **Fullscreen (F11)**, minimum window size, and window centered on launch.
 - **Windows paths**: database and logs in `%APPDATA%`, configurable downloads library (default `Documents\Jellybris`).
+- **Installer and uninstaller**: per-user setup with `Uninstall-Jellybris.exe` and registration in **Settings → Apps → Installed apps** (Add/Remove Programs); optional local-data purge keeps downloaded books.
 - **Streaming downloads** to disk (without loading the whole file into memory), with progress, cancellation, and retry.
 - **Built-in CBR/RAR extraction**: 7-Zip (`7z.exe` + `7z.dll`) is bundled inside the app; no need to install WinRAR or 7-Zip.
 - **Compatibility fixes**: Android/iOS calls guarded, zip-slip-safe extraction, valid Windows filenames (Unicode, reserved names, length), extension detection, complete removal of downloads, and several bugs from the original version.
@@ -121,7 +122,7 @@ The uninstaller closes Jellybris, removes the app folder, shortcuts and the inst
 ### Linux (x64)
 
 - **Portable package (`Jellybris-Linux-x64.tar.gz`)**: download it from [Releases](https://github.com/Amaru221/Jellybris/releases/latest), extract it, and run `./Jellybris-Linux-x64/jellybris` or `./install.sh` to install it for your user (`~/.local/opt/jellybris`, launcher, and shortcut). It includes `7zz` for CBR/RAR comics.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.11.0+21_amd64.deb` or `sudo dpkg -i jellybris_2.11.0+21_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.12.0+22_amd64.deb` or `sudo dpkg -i jellybris_2.12.0+22_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
 > To sync annotations, progress, sessions, reader settings, and statistics across Windows, Android, and Linux, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).
