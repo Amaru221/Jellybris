@@ -1100,8 +1100,8 @@ class DownloadManager extends ChangeNotifier {
               await isar.entrys.where().idEqualTo(task.entryId).findFirst();
           if (current == null) return;
           current.downloaded = true;
-          current.progress = 0.0;
-          current.pageNum = 0;
+          // Keep any progress already made (for example while streaming or
+          // reading from another device) when the local copy finishes.
           current.folderPath = preparedDownload.folderPath;
           current.filePath = preparedDownload.filePath;
           await isar.writeTxn(() async {

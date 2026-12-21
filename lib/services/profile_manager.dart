@@ -626,8 +626,7 @@ class ProfileManager {
           await isar.entrys.where().idEqualTo(entryId).findFirst();
       if (entry == null) return;
       entry.downloaded = true;
-      entry.progress = 0.0;
-      entry.pageNum = 0;
+      // Preserve progress/pageNum acquired before or while downloading.
       entry.folderPath = folderPath;
       entry.filePath = filePath;
       await isar.writeTxn(() async {

@@ -96,8 +96,6 @@ class _DownloadScreenState extends State<DownloadScreen> {
     if (!valid || !mounted || _disposed) return;
     setState(() {
       entry.downloaded = true;
-      entry.progress = 0.0;
-      entry.pageNum = 0;
     });
   }
 

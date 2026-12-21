@@ -124,12 +124,15 @@ class _InfoScreenState extends State<InfoScreen> {
     return '$server/Items/${person.data!.id}/Images/Primary?fillHeight=160&fillWidth=160&quality=90&tag=${tags['Primary']}';
   }
 
-  Future<void> _read() async {
+  Future<void> _read({bool streaming = false}) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (context) =>
-            ReadingScreen(title: entry.title, comicId: entry.id),
+        builder: (context) => ReadingScreen(
+          title: entry.title,
+          comicId: entry.id,
+          preferStreaming: streaming,
+        ),
       ),
     );
     if (!mounted) return;
@@ -234,6 +237,15 @@ class _InfoScreenState extends State<InfoScreen> {
       });
     }
   }
+
+  String _streamingLabel(
+    BuildContext context, {
+    required String es,
+    required String en,
+  }) =>
+      Localizations.localeOf(context).languageCode.toLowerCase() == 'es'
+          ? es
+          : en;
 
   @override
   Widget build(BuildContext context) {
@@ -347,20 +359,34 @@ class _InfoScreenState extends State<InfoScreen> {
           runSpacing: 10,
           crossAxisAlignment: WrapCrossAlignment.center,
           children: [
-            if (entry.downloaded)
+            if (entry.downloaded || (isAudio && !widget.offline))
               FilledButton.icon(
                 key: const Key('infoPrimaryAction'),
-                onPressed: _read,
+                onPressed: entry.downloaded
+                    ? () => _read()
+                    : () => _read(streaming: true),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 22),
                 ),
-                icon: Icon(isAudio
-                    ? Icons.headphones_rounded
-                    : Icons.menu_book_rounded),
-                label: Text(isAudio
-                    ? (loc?.listen ?? 'Listen')
-                    : (loc?.read ?? 'Read')),
+                icon: Icon(
+                  entry.downloaded
+                      ? (isAudio
+                          ? Icons.headphones_rounded
+                          : Icons.menu_book_rounded)
+                      : Icons.cloud_outlined,
+                ),
+                label: Text(
+                  entry.downloaded
+                      ? (isAudio
+                          ? (loc?.listen ?? 'Listen')
+                          : (loc?.read ?? 'Read'))
+                      : _streamingLabel(
+                          context,
+                          es: 'Escuchar en streaming',
+                          en: 'Listen via streaming',
+                        ),
+                ),
               )
             else
               FilledButton.icon(
@@ -370,8 +396,36 @@ class _InfoScreenState extends State<InfoScreen> {
                   minimumSize: const Size(0, 48),
                   padding: const EdgeInsets.symmetric(horizontal: 22),
                 ),
+                icon: Icon(isAudio
+                    ? Icons.cloud_outlined
+                    : Icons.download_rounded),
+                label: Text(isAudio
+                    ? _streamingLabel(
+                        context,
+                        es: 'Escuchar en streaming',
+                        en: 'Listen via streaming',
+                      )
+                    : (loc?.download ?? 'Download')),
+              ),
+            if (isAudio && !entry.downloaded)
+              OutlinedButton.icon(
+                key: const Key('infoDownloadAudiobookButton'),
+                onPressed: _busy || widget.offline ? null : _download,
                 icon: const Icon(Icons.download_rounded),
                 label: Text(loc?.download ?? 'Download'),
+              ),
+            if (isAudio && entry.downloaded)
+              OutlinedButton.icon(
+                key: const Key('infoStreamButton'),
+                onPressed: widget.offline
+                    ? null
+                    : () => _read(streaming: true),
+                icon: const Icon(Icons.cloud_outlined),
+                label: Text(_streamingLabel(
+                  context,
+                  es: 'Reproducir en streaming',
+                  en: 'Play via streaming',
+                )),
               ),
             if (!entry.downloaded && widget.offline)
               OutlinedButton.icon(

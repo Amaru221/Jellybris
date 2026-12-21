@@ -21,12 +21,17 @@ class ReadingScreen extends StatefulWidget {
   final int? initialPage;
   final String? initialCfi;
 
+  /// Opens audiobooks using Jellyfin streaming instead of a local file when
+  /// possible. Non-downloaded audiobooks always stream.
+  final bool preferStreaming;
+
   const ReadingScreen({
     super.key,
     required this.title,
     required this.comicId,
     this.initialPage,
     this.initialCfi,
+    this.preferStreaming = false,
   });
 
   @override
@@ -102,13 +107,6 @@ class _ReadingScreenState extends State<ReadingScreen> {
       );
       return;
     }
-    if (!entry.downloaded) {
-      _showError(
-        AppLocalizations.of(context)?.downloadExplanation ??
-            'Jellybris needs to download the comic before you can read it',
-      );
-      return;
-    }
 
     // Pull synced progress before opening the reader so another device's
     // position can be resumed. Network/plugin errors keep local progress.
@@ -142,6 +140,16 @@ class _ReadingScreenState extends State<ReadingScreen> {
     if (!mounted) return;
 
     final ext = _detectExtension(entry);
+    final isAudio =
+        entry.type == EntryType.audiobook || _audioExtensions.contains(ext);
+    if (!entry.downloaded && !isAudio) {
+      _showError(
+        AppLocalizations.of(context)?.downloadExplanation ??
+            'Jellybris needs to download the comic before you can read it',
+      );
+      return;
+    }
+
     logger.i('Opening "${entry.title}" with extension "$ext"');
     Widget? reader;
     if (ext == 'pdf') {
@@ -162,9 +170,12 @@ class _ReadingScreenState extends State<ReadingScreen> {
         title: widget.title,
         initialCfi: widget.initialCfi,
       );
-    } else if (_audioExtensions.contains(ext)) {
-      reader =
-          AudioBookReader(audioBookId: widget.comicId, title: widget.title);
+    } else if (isAudio) {
+      reader = AudioBookReader(
+        audioBookId: widget.comicId,
+        title: widget.title,
+        preferStreaming: widget.preferStreaming || !entry.downloaded,
+      );
     }
 
     if (reader == null) {

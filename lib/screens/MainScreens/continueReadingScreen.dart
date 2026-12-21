@@ -100,7 +100,10 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
     );
   }
 
-  Future<void> _openReader(ContinueReadingItem item) async {
+  Future<void> _openReader(
+    ContinueReadingItem item, {
+    bool streaming = false,
+  }) async {
     item.applyToEntryInMemory();
     await Navigator.push(
       context,
@@ -108,6 +111,8 @@ class _ContinueReadingScreenState extends State<ContinueReadingScreen> {
         builder: (context) => ReadingScreen(
           title: item.entry.title,
           comicId: item.entry.id,
+          preferStreaming:
+              streaming || (item.isAudio && !item.isDownloaded),
         ),
       ),
     );
@@ -310,14 +315,23 @@ class _ContinueReadingCard extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.cloud_download_outlined,
+                      isAudio
+                          ? Icons.cloud_outlined
+                          : Icons.cloud_download_outlined,
                       size: 12,
                       color: theme.colorScheme.primary,
                     ),
                     const SizedBox(width: 4),
                     Flexible(
                       child: Text(
-                        loc?.downloadRequired ?? 'Download required',
+                        isAudio
+                            ? (Localizations.localeOf(context)
+                                        .languageCode
+                                        .toLowerCase() ==
+                                    'es'
+                                ? 'En streaming'
+                                : 'Streaming')
+                            : (loc?.downloadRequired ?? 'Download required'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -363,23 +377,50 @@ class _ContinueReadingCard extends StatelessWidget {
       ],
     );
 
-    final actionButton = item.isDownloaded
-        ? FilledButton.tonalIcon(
-            onPressed: onRead,
-            icon: Icon(
-              isAudio ? Icons.headphones_rounded : Icons.play_arrow_rounded,
-            ),
-            label: Text(
-              isAudio
-                  ? (loc?.listen ?? 'Listen')
-                  : (loc?.continueAction ?? 'Continue'),
-            ),
-          )
-        : FilledButton.icon(
+    final Widget actionButton;
+    if (item.isDownloaded) {
+      actionButton = FilledButton.tonalIcon(
+        onPressed: onRead,
+        icon: Icon(
+          isAudio ? Icons.headphones_rounded : Icons.play_arrow_rounded,
+        ),
+        label: Text(
+          isAudio
+              ? (loc?.listen ?? 'Listen')
+              : (loc?.continueAction ?? 'Continue'),
+        ),
+      );
+    } else if (isAudio) {
+      final isSpanish =
+          Localizations.localeOf(context).languageCode.toLowerCase() == 'es';
+      actionButton = Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        alignment: WrapAlignment.end,
+        children: [
+          OutlinedButton.icon(
+            key: ValueKey('continueDownload-${entry.id}'),
             onPressed: onDownload,
             icon: const Icon(Icons.download_rounded),
             label: Text(loc?.download ?? 'Download'),
-          );
+          ),
+          FilledButton.icon(
+            key: ValueKey('continueStream-${entry.id}'),
+            onPressed: onRead,
+            icon: const Icon(Icons.cloud_outlined),
+            label: Text(
+              isSpanish ? 'Escuchar en streaming' : 'Listen via streaming',
+            ),
+          ),
+        ],
+      );
+    } else {
+      actionButton = FilledButton.icon(
+        onPressed: onDownload,
+        icon: const Icon(Icons.download_rounded),
+        label: Text(loc?.download ?? 'Download'),
+      );
+    }
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -420,7 +461,7 @@ class _ContinueReadingCard extends StatelessWidget {
                         ],
                       ),
                       const SizedBox(height: 12),
-                      SizedBox(width: double.infinity, child: actionButton),
+                      Align(alignment: Alignment.centerRight, child: actionButton),
                     ],
                   );
                 }

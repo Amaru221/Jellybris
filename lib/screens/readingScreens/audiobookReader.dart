@@ -11,12 +11,14 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/models/reader_settings.dart';
+import 'package:jellybris/services/audiobook_streaming_service.dart';
 import 'package:jellybris/services/reader_settings_controller.dart';
 import 'package:jellybris/services/reading_session_tracker.dart';
 import 'package:jellybris/services/reading_sync_controller.dart';
 import 'package:jellybris/services/shared_download_cache.dart';
 import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/widgets/reader_progress_bar.dart';
+import 'package:jellybris/variables.dart';
 import 'package:jellybris/widgets/roundedImageWithShadow.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:window_manager/legacy.dart';
@@ -25,10 +27,15 @@ class AudioBookReader extends StatefulWidget {
   final String title;
   final String audioBookId;
 
+  /// When true, playback uses the Jellyfin streaming cache even if the
+  /// audiobook is already downloaded locally.
+  final bool preferStreaming;
+
   const AudioBookReader({
     super.key,
     required this.title,
     required this.audioBookId,
+    this.preferStreaming = false,
   });
 
   @override
@@ -54,6 +61,9 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   double _playbackSpeed = 1.0;
   double _volume = 1.0;
   double _volumeBeforeMute = 1.0;
+  bool _usingStreaming = false;
+  int _streamTotalBytes = 0;
+  AudiobookStreamSession? _streamSession;
 
   @override
   void initState() {
@@ -129,8 +139,52 @@ class _AudioBookReaderState extends State<AudioBookReader> {
     }
   }
 
+  Future<void> _releaseStreamSession() async {
+    final session = _streamSession;
+    _streamSession = null;
+    if (session != null) {
+      try {
+        await session.dispose();
+      } catch (e) {
+        logger.w('Could not close audiobook stream session: $e');
+      }
+    }
+  }
+
+  Future<void> _setStreamingSource(Entry entry) async {
+    final session =
+        await AudiobookStreamingService.instance.openSession(entry);
+    _streamSession = session;
+    _audioPath = session.localUri.toString();
+    _usingStreaming = true;
+    _streamTotalBytes = session.totalBytes;
+    await _player.setSource(
+      UrlSource(
+        session.localUri.toString(),
+        mimeType: session.contentType,
+      ),
+    );
+  }
+
+  Future<void> _retry() async {
+    if (_loading) return;
+    await _load();
+  }
+
   Future<void> _load() async {
+    if (mounted) {
+      setState(() {
+        _loading = true;
+        _error = null;
+      });
+    }
     try {
+      await _releaseStreamSession();
+      try {
+        await _player.stop();
+      } catch (_) {
+        // The player may not have a source yet.
+      }
       final isar = Isar.getInstance();
       final entry = await isar?.entrys
           .where()
@@ -138,31 +192,42 @@ class _AudioBookReaderState extends State<AudioBookReader> {
           .idEqualTo(widget.audioBookId)
           .findFirst();
       if (entry == null) throw 'This audiobook is not in the local database.';
+      var streaming = widget.preferStreaming || !entry.downloaded;
       var path = entry.filePath;
-      if (path.isEmpty || !await File(path).exists()) {
-        // Repair old entries whose path was lost while the file still lives
-        // in the shared download cache (fixes "The audio file path is
-        // missing" when resuming a downloaded audiobook).
-        final resolved =
-            await SharedDownloadCache.instance.resolveEntryDownload(entry);
-        if (resolved != null) {
-          entry.folderPath = resolved.folderPath;
-          entry.filePath = resolved.filePath;
-          path = resolved.filePath;
-          await isar?.writeTxn(() async {
-            await isar.entrys.put(entry);
-          });
-          try {
-            await SharedDownloadCache.instance
-                .addReference(resolved.folderPath);
-          } catch (_) {}
+      if (!streaming) {
+        if (path.isEmpty || !await File(path).exists()) {
+          // Repair old entries whose path was lost while the file still lives
+          // in the shared download cache (fixes "The audio file path is
+          // missing" when resuming a downloaded audiobook).
+          final resolved =
+              await SharedDownloadCache.instance.resolveEntryDownload(entry);
+          if (resolved != null) {
+            entry.folderPath = resolved.folderPath;
+            entry.filePath = resolved.filePath;
+            path = resolved.filePath;
+            await isar?.writeTxn(() async {
+              await isar.entrys.put(entry);
+            });
+            try {
+              await SharedDownloadCache.instance
+                  .addReference(resolved.folderPath);
+            } catch (_) {}
+          }
+        }
+        if (path.isEmpty || !await File(path).exists()) {
+          // A missing local copy should not block playback when Jellyfin can
+          // stream the audiobook instead.
+          streaming = true;
         }
       }
-      if (path.isEmpty) throw 'The audio file path is missing.';
-      if (!await File(path).exists()) {
-        throw 'The audio file could not be found on this device.';
+      if (streaming) {
+        await _setStreamingSource(entry);
+      } else {
+        await _player.setSource(DeviceFileSource(path));
+        _audioPath = path;
+        _usingStreaming = false;
+        _streamTotalBytes = 0;
       }
-      await _player.setSource(DeviceFileSource(path));
       try {
         final prefs = await SharedPreferences.getInstance();
         final settings = await ReaderSettingsController.instance
@@ -179,17 +244,22 @@ class _AudioBookReaderState extends State<AudioBookReader> {
         // Keep the default playback speed/volume if settings cannot be read.
       }
       var duration = await _player.getDuration() ?? Duration.zero;
-      if (duration == Duration.zero) {
-        await Future<void>.delayed(const Duration(milliseconds: 150));
+      for (var attempt = 0; duration == Duration.zero && attempt < 3; attempt++) {
+        await Future<void>.delayed(const Duration(milliseconds: 200));
         duration = await _player.getDuration() ?? Duration.zero;
       }
       Duration saved = Duration(milliseconds: entry.pageNum);
       if (saved < Duration.zero) saved = Duration.zero;
       if (saved > duration && duration > Duration.zero) saved = duration;
-      if (saved > Duration.zero) await _player.seek(saved);
+      if (saved > Duration.zero) {
+        try {
+          await _player.seek(saved);
+        } catch (e) {
+          logger.w('Could not seek to saved audiobook position: $e');
+        }
+      }
       if (!mounted) return;
       setState(() {
-        _audioPath = path;
         _imageUrl = entry.imagePath;
         _duration = duration;
         _position = saved;
@@ -197,10 +267,15 @@ class _AudioBookReaderState extends State<AudioBookReader> {
         _loading = false;
       });
     } catch (e) {
+      await _releaseStreamSession();
       if (!mounted) return;
       setState(() {
         _error = '$e';
         _loading = false;
+        _audioPath = '';
+        _usingStreaming = false;
+        _streamTotalBytes = 0;
+        _isPlaying = false;
       });
     }
   }
@@ -374,15 +449,39 @@ class _AudioBookReaderState extends State<AudioBookReader> {
   void dispose() {
     _saveTimer?.cancel();
     _tickTimer?.cancel();
-    unawaited(ReadingSessionTracker.instance.endSession());
     for (final sub in _subscriptions) {
       sub.cancel();
     }
-    unawaited(_savePosition(force: true));
+    unawaited(() async {
+      await _savePosition(force: true);
+      while (_saveInFlight) {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      }
+      await ReadingSessionTracker.instance.endSession();
+    }());
     unawaited(_player.stop());
     unawaited(_player.dispose());
+    unawaited(_releaseStreamSession());
     super.dispose();
   }
+
+  String _formatBytes(int bytes) {
+    if (bytes < 1024) return '$bytes B';
+    if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    if (bytes < 1024 * 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
+    }
+    return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+  }
+
+  String _label(
+    BuildContext context, {
+    required String es,
+    required String en,
+  }) =>
+      Localizations.localeOf(context).languageCode.toLowerCase() == 'es'
+          ? es
+          : en;
 
   String _format(Duration d) {
     String two(int n) => n.toString().padLeft(2, '0');
@@ -432,10 +531,23 @@ class _AudioBookReaderState extends State<AudioBookReader> {
           ? Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  loc?.loadingComic ?? 'Cargando tu libro...',
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 16),
+                    Text(
+                      widget.preferStreaming
+                          ? _label(
+                              context,
+                              es: 'Preparando el streaming...',
+                              en: 'Preparing stream...',
+                            )
+                          : (loc?.loadingComic ?? 'Cargando tu libro...'),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                  ],
                 ),
               ),
             )
@@ -449,11 +561,39 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                         const Icon(Icons.error_outline,
                             color: Colors.redAccent, size: 56),
                         const SizedBox(height: 12),
+                        Text(
+                          _label(
+                            context,
+                            es: 'No se pudo reproducir el audiolibro',
+                            en: 'Could not play this audiobook',
+                          ),
+                          textAlign: TextAlign.center,
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 8),
                         Text(_error!, textAlign: TextAlign.center),
                         const SizedBox(height: 18),
-                        FilledButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          child: Text(loc?.ok ?? 'OK'),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 8,
+                          alignment: WrapAlignment.center,
+                          children: [
+                            OutlinedButton(
+                              onPressed: () => Navigator.of(context).pop(),
+                              child: Text(loc?.cancel ?? 'Cancel'),
+                            ),
+                            FilledButton.icon(
+                              key: const Key('audiobookRetryButton'),
+                              onPressed: _retry,
+                              icon: const Icon(Icons.refresh_rounded),
+                              label: Text(_label(
+                                context,
+                                es: 'Reintentar',
+                                en: 'Retry',
+                              )),
+                            ),
+                          ],
                         ),
                       ],
                     ),
@@ -486,13 +626,52 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                               style: theme.textTheme.titleLarge
                                   ?.copyWith(fontWeight: FontWeight.bold),
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Audiobook',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              alignment: WrapAlignment.center,
+                              children: [
+                                Chip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: const Icon(Icons.headphones_rounded,
+                                      size: 17),
+                                  label: const Text('Audiobook'),
+                                ),
+                                Chip(
+                                  visualDensity: VisualDensity.compact,
+                                  avatar: Icon(
+                                    _usingStreaming
+                                        ? Icons.cloud_outlined
+                                        : Icons.offline_pin_rounded,
+                                    size: 17,
+                                    color: _usingStreaming
+                                        ? theme.colorScheme.primary
+                                        : Colors.green,
+                                  ),
+                                  label: Text(
+                                    _usingStreaming
+                                        ? (_streamTotalBytes > 0
+                                            ? '${_label(
+                                                context,
+                                                es: 'Streaming ? cach? local',
+                                                en: 'Streaming ? local cache',
+                                              )} ? ${_formatBytes(_streamTotalBytes)}'
+                                            : _label(
+                                                context,
+                                                es: 'Streaming ? cach? local',
+                                                en: 'Streaming ? local cache',
+                                              ))
+                                        : _label(
+                                            context,
+                                            es: 'Descargado ? sin conexi?n',
+                                            en: 'Downloaded ? offline',
+                                          ),
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: 20),
+                            const SizedBox(height: 18),
                             Slider(
                               key: const ValueKey('audiobookProgressSlider'),
                               value: _duration.inMilliseconds > 0
