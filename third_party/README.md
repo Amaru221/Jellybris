@@ -1,5 +1,21 @@
 # Third-party patched packages
 
+## `audioplayers_android` 5.3.0
+
+Vendored copy of the Android implementation of `audioplayers` 6.8.1
+(see `third_party/audioplayers_android/LICENSE`), patched for local playback on
+Android:
+
+- `android/src/main/kotlin/xyz/luan/audioplayers/source/UrlSource.kt`:
+  local files are opened with a `FileInputStream` and passed to
+  `MediaPlayer.setDataSource(FileDescriptor)` instead of a path string. This
+  keeps playback working for files in the app-private shared download cache
+  (fixes `MEDIA_ERROR_UNKNOWN {what:1} / MEDIA_ERROR_SYSTEM` on Android).
+
+`pubspec.yaml` overrides `audioplayers_android` to this path. Remove the
+override and directory once upstream supports file descriptors for local
+sources.
+
 ## `flutter_inappwebview_android` 1.1.3
 
 Vendored copy of the Android implementation of `flutter_inappwebview` 6.1.5

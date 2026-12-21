@@ -8,6 +8,7 @@ import 'package:isar/isar.dart';
 import 'package:jellybris/l10n/l10n.dart';
 import 'package:jellybris/models/entry.dart';
 import 'package:jellybris/providers/deleteComic.dart';
+import 'package:jellybris/screens/download_folder_screen.dart';
 import 'package:jellybris/screens/infoScreen.dart';
 import 'package:jellybris/services/download_manager.dart';
 import 'package:jellybris/services/profile_manager.dart';
@@ -53,6 +54,17 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         ? _libraryPath
         : await SharedDownloadCache.instance.rootDirectory();
     await Directory(path).create(recursive: true);
+    // Android/iOS keep downloads in the app sandbox and have no xdg-open or
+    // desktop file manager access to it; browse the same folder in-app.
+    if (Platform.isAndroid || Platform.isIOS) {
+      if (!mounted) return;
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => DownloadFolderScreen(rootPath: path),
+        ),
+      );
+      return;
+    }
     try {
       if (Platform.isWindows) {
         await Process.start('explorer.exe', [path]);
@@ -93,7 +105,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
         actions: [
           if (compactAppBar)
             IconButton(
-              tooltip: 'Open library folder',
+              tooltip: context.l10n.openLibraryFolder,
               icon: Icon(Icons.folder_open_rounded),
               onPressed: _openLibraryFolder,
             )

@@ -136,6 +136,11 @@ dependency_overrides:
   # 'proguard-android-optimize.txt'. See third_party/flutter_inappwebview_android.
   flutter_inappwebview_android:
     path: third_party/flutter_inappwebview_android
+  # Patched copy of audioplayers_android 5.3.0: plays app-private local files
+  # through FileInputStream descriptors instead of path-only MediaPlayer calls.
+  # See third_party/audioplayers_android.
+  audioplayers_android:
+    path: third_party/audioplayers_android
   # force isar_generator community fork to accept baseline isar.
   # generated files are identical, so there should be no incompatibilities
   # fork also allows custom build of linux arm binaries
