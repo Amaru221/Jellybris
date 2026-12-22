@@ -22,7 +22,7 @@ const String readingStatisticsBasePath = '/Jellybris/Statistics';
 const String favoritesBasePath = '/Jellybris/Favorites';
 
 const String readingPluginUnavailableMessage =
-    'El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.';
+    'El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.5.0 o superior en Jellyfin y reinicia el servidor.';
 
 String localizedReadingPluginUnavailableMessage() =>
     ServiceLocalizations.current?.readingPluginUnavailableMessage ??

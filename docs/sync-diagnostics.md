@@ -43,7 +43,7 @@
   caso → sin comprobar.
 - `buildSyncIssues` traduce:
   - Sin sesión / sesión caducada → acciones de inicio de sesión.
-  - Plugin no disponible / desactualizado → instalar o actualizar a `0.2.2.0`.
+  - Plugin no disponible / desactualizado → instalar o actualizar a `0.2.5.0`.
   - `networkError` → sin conexión, reintento y subida al reconectar.
   - `forbidden`, `serverError`, `validationError`, `unexpected` → causa y
     acción específicas.

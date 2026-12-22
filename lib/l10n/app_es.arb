@@ -490,7 +490,7 @@
   "@openOnGitHub": {},
   "profilesTitle": "Perfiles",
   "@profilesTitle": {},
-  "profilesIntro": "Cambia de cuenta al instante. Cada perfil tiene su propia biblioteca, descargas, progreso, anotaciones, tarjetas de estudio y ajustes.",
+  "profilesIntro": "Cambia de cuenta al instante. Cada perfil tiene su propia biblioteca, progreso, anotaciones, tarjetas de estudio y ajustes; los archivos descargados se comparten en el dispositivo.",
   "@profilesIntro": {},
   "addAnotherProfile": "Añadir otro perfil",
   "@addAnotherProfile": {},
@@ -510,7 +510,7 @@
   "@switchToThisProfile": {},
   "renameAction": "Renombrar",
   "@renameAction": {},
-  "loginTagline": "Tu biblioteca de Jellyfin, nativa en Windows.\\nLee ebooks, cómics y PDFs, y escucha audiolibros.",
+  "loginTagline": "Tu biblioteca de Jellyfin, nativa en Windows.\nLee ebooks, cómics y PDFs, y escucha audiolibros.",
   "@loginTagline": {},
   "allowSelfSignedTitle": "Aceptar certificado autofirmado (HTTPS)",
   "@allowSelfSignedTitle": {},
@@ -556,7 +556,7 @@
       }
     }
   },
-  "annotationsLoadError": "No se pudieron cargar las anotaciones.\\n{error}",
+  "annotationsLoadError": "No se pudieron cargar las anotaciones.\n{error}",
   "@annotationsLoadError": {
     "placeholders": {
       "error": {
@@ -564,7 +564,7 @@
       }
     }
   },
-  "conflictsLoadError": "No se pudieron cargar los conflictos.\\n{error}",
+  "conflictsLoadError": "No se pudieron cargar los conflictos.\n{error}",
   "@conflictsLoadError": {
     "placeholders": {
       "error": {
@@ -676,9 +676,9 @@
       }
     }
   },
-  "annotationPluginUnavailableMessage": "El plugin Jellybris no está instalado o está desactualizado en este servidor. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.",
+  "annotationPluginUnavailableMessage": "El plugin Jellybris no está instalado o está desactualizado en este servidor. Instala la versión 0.2.5.0 o superior en Jellyfin y reinicia el servidor.",
   "@annotationPluginUnavailableMessage": {},
-  "readingPluginUnavailableMessage": "El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.",
+  "readingPluginUnavailableMessage": "El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.5.0 o superior en Jellyfin y reinicia el servidor.",
   "@readingPluginUnavailableMessage": {},
   "noActiveJellyfinSession": "No hay una sesión de Jellyfin activa. Inicia sesión primero.",
   "@noActiveJellyfinSession": {},
@@ -694,9 +694,9 @@
   "@syncAnnotationServerError": {},
   "syncAnnotationNetworkError": "Sin conexión con Jellyfin. Las anotaciones se guardarán en local y se subirán al reconectar.",
   "@syncAnnotationNetworkError": {},
-  "syncAnnotationInvalidResponse": "El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.",
+  "syncAnnotationInvalidResponse": "El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.5.0 o superior en Jellyfin.",
   "@syncAnnotationInvalidResponse": {},
-  "syncReadingPluginUnavailable": "Sincronización de lectura no disponible: instala o actualiza el plugin Jellybris a la versión 0.2.0.0 en Jellyfin. El progreso y tus datos siguen guardándose en local.",
+  "syncReadingPluginUnavailable": "Sincronización de lectura no disponible: instala o actualiza el plugin Jellybris a la versión 0.2.5.0 en Jellyfin. El progreso y tus datos siguen guardándose en local.",
   "@syncReadingPluginUnavailable": {},
   "syncReadingNotConfigured": "Inicia sesión en Jellyfin para sincronizar el progreso de lectura.",
   "@syncReadingNotConfigured": {},
@@ -708,7 +708,7 @@
   "@syncReadingServerError": {},
   "syncReadingNetworkError": "Sin conexión con Jellyfin. El progreso se guardará en local y se subirá al reconectar.",
   "@syncReadingNetworkError": {},
-  "syncReadingInvalidResponse": "El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.",
+  "syncReadingInvalidResponse": "El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.5.0 o superior en Jellyfin.",
   "@syncReadingInvalidResponse": {},
   "syncUnexpectedError": "No se pudo sincronizar. Tus cambios siguen guardados en local.",
   "@syncUnexpectedError": {},
@@ -741,5 +741,17 @@
     }
   },
   "downloadRangeRestartError": "El servidor no pudo reanudar la descarga. Inténtalo de nuevo.",
-  "@downloadRangeRestartError": {}
+  "@downloadRangeRestartError": {},
+
+  "markAsUnread": "Marcar como no le?do",
+  "@markAsUnread": {},
+  "markAsListened": "Marcar como escuchado",
+  "@markAsListened": {},
+  "markAsUnlistened": "Marcar como no escuchado",
+  "@markAsUnlistened": {},
+  "percentListened": "{percent}% escuchado",
+  "@percentListened": {"placeholders": {"percent": {"type": "int"}}},
+
+  "systemDefault": "Predeterminado del sistema",
+  "@systemDefault": {}
 }

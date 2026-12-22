@@ -490,7 +490,7 @@
   "@openOnGitHub": {},
   "profilesTitle": "Profiles",
   "@profilesTitle": {},
-  "profilesIntro": "Switch accounts instantly. Each profile keeps its own library, downloads, progress, annotations, study cards and settings.",
+  "profilesIntro": "Switch accounts instantly. Each profile keeps its own library, progress, annotations, study cards and settings; downloaded files are shared on this device.",
   "@profilesIntro": {},
   "addAnotherProfile": "Add another profile",
   "@addAnotherProfile": {},
@@ -510,7 +510,7 @@
   "@switchToThisProfile": {},
   "renameAction": "Rename",
   "@renameAction": {},
-  "loginTagline": "Your Jellyfin library, native on Windows.\\nRead ebooks, comics and PDFs, and listen to audiobooks.",
+  "loginTagline": "Your Jellyfin library, native on Windows.\nRead ebooks, comics and PDFs, and listen to audiobooks.",
   "@loginTagline": {},
   "allowSelfSignedTitle": "Accept self-signed certificate (HTTPS)",
   "@allowSelfSignedTitle": {},
@@ -556,7 +556,7 @@
       }
     }
   },
-  "annotationsLoadError": "Could not load annotations.\\n{error}",
+  "annotationsLoadError": "Could not load annotations.\n{error}",
   "@annotationsLoadError": {
     "placeholders": {
       "error": {
@@ -564,7 +564,7 @@
       }
     }
   },
-  "conflictsLoadError": "Could not load conflicts.\\n{error}",
+  "conflictsLoadError": "Could not load conflicts.\n{error}",
   "@conflictsLoadError": {
     "placeholders": {
       "error": {
@@ -676,9 +676,9 @@
       }
     }
   },
-  "annotationPluginUnavailableMessage": "The Jellybris plugin is not installed or is outdated on this server. Install version 0.2.0.0 or later in Jellyfin and restart the server.",
+  "annotationPluginUnavailableMessage": "The Jellybris plugin is not installed or is outdated on this server. Install version 0.2.5.0 or later in Jellyfin and restart the server.",
   "@annotationPluginUnavailableMessage": {},
-  "readingPluginUnavailableMessage": "The Jellybris plugin is not up to date or returned an unexpected response. Install version 0.2.0.0 or later in Jellyfin and restart the server.",
+  "readingPluginUnavailableMessage": "The Jellybris plugin is not up to date or returned an unexpected response. Install version 0.2.5.0 or later in Jellyfin and restart the server.",
   "@readingPluginUnavailableMessage": {},
   "noActiveJellyfinSession": "No active Jellyfin session. Sign in first.",
   "@noActiveJellyfinSession": {},
@@ -694,9 +694,9 @@
   "@syncAnnotationServerError": {},
   "syncAnnotationNetworkError": "No connection to Jellyfin. Annotations will be saved locally and uploaded when reconnecting.",
   "@syncAnnotationNetworkError": {},
-  "syncAnnotationInvalidResponse": "The Jellybris plugin is not up to date or returned an unexpected response. Install version 0.2.0.0 or later in Jellyfin.",
+  "syncAnnotationInvalidResponse": "The Jellybris plugin is not up to date or returned an unexpected response. Install version 0.2.5.0 or later in Jellyfin.",
   "@syncAnnotationInvalidResponse": {},
-  "syncReadingPluginUnavailable": "Reading sync unavailable: install or update the Jellybris plugin to 0.2.0.0 or later in Jellyfin. Progress and your data keep saving locally.",
+  "syncReadingPluginUnavailable": "Reading sync unavailable: install or update the Jellybris plugin to 0.2.5.0 or later in Jellyfin. Progress and your data keep saving locally.",
   "@syncReadingPluginUnavailable": {},
   "syncReadingNotConfigured": "Sign in to Jellyfin to sync reading progress.",
   "@syncReadingNotConfigured": {},
@@ -708,7 +708,7 @@
   "@syncReadingServerError": {},
   "syncReadingNetworkError": "No connection to Jellyfin. Progress will be saved locally and uploaded when reconnecting.",
   "@syncReadingNetworkError": {},
-  "syncReadingInvalidResponse": "The Jellybris plugin is not up to date or returned an unexpected response. Install version 0.2.0.0 or later in Jellyfin.",
+  "syncReadingInvalidResponse": "The Jellybris plugin is not up to date or returned an unexpected response. Install version 0.2.5.0 or later in Jellyfin.",
   "@syncReadingInvalidResponse": {},
   "syncUnexpectedError": "Sync failed. Your changes are still saved locally.",
   "@syncUnexpectedError": {},
@@ -741,5 +741,17 @@
     }
   },
   "downloadRangeRestartError": "The server could not resume the download. Try again.",
-  "@downloadRangeRestartError": {}
+  "@downloadRangeRestartError": {},
+
+  "markAsUnread": "Mark as unread",
+  "@markAsUnread": {},
+  "markAsListened": "Mark as listened",
+  "@markAsListened": {},
+  "markAsUnlistened": "Mark as unlistened",
+  "@markAsUnlistened": {},
+  "percentListened": "{percent}% listened",
+  "@percentListened": {"placeholders": {"percent": {"type": "int"}}},
+
+  "systemDefault": "System default",
+  "@systemDefault": {}
 }

@@ -96,7 +96,7 @@ void main() {
       await tester.tap(find.text('ACEPTAR'));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('editReleaseDateDialog')), findsNothing);
-      expect(find.text('10 05 2024'), findsOneWidget);
+      expect(find.text('2024-05-10'), findsOneWidget);
     });
   });
 

@@ -24,6 +24,9 @@ const String achievementAuthorCountriesKey = 'achievementAuthorCountries:v1';
 const String achievementLastActivityKey = 'achievementLastActivityAt';
 
 const int maxPinnedAchievements = 6;
+const int minQualifiedSessionSeconds = 60;
+const Duration sessionIdleTimeout = Duration(minutes: 5);
+const double maxPagesPerProgressUpdate = 20;
 
 class AchievementService {
   AchievementService({
@@ -53,6 +56,8 @@ class AchievementService {
   ReadingSessionLocal? _activeSession;
   int _continuousSeconds = 0;
   bool _activeSessionOffline = false;
+  DateTime? _lastActivityAt;
+  DateTime? _previousActivityAt;
 
   bool get isAttached => _isar != null;
   bool get isReadingActive => _activeSession != null;
@@ -69,6 +74,8 @@ class AchievementService {
     _activeSession = null;
     _continuousSeconds = 0;
     _activeSessionOffline = false;
+    _lastActivityAt = null;
+    _previousActivityAt = null;
     _repository = AchievementRepository(isar, clock: _clock);
     if (!prefs.containsKey(achievementFirstLaunchKey)) {
       unawaited(prefs.setString(
@@ -76,11 +83,19 @@ class AchievementService {
         _nowUtc().toIso8601String(),
       ));
     }
-    try {
-      final language = PlatformDispatcher.instance.locale.languageCode;
-      if (language.isNotEmpty) currentLanguage = language;
-    } catch (_) {
-      // Keep default language in headless/test environments.
+    final savedLocale = prefs.getString('localeString');
+    if (savedLocale != null &&
+        savedLocale.isNotEmpty &&
+        savedLocale != 'system') {
+      final base = _baseLanguage(savedLocale);
+      if (base.isNotEmpty) currentLanguage = base;
+    } else {
+      try {
+        final language = PlatformDispatcher.instance.locale.languageCode;
+        if (language.isNotEmpty) currentLanguage = language;
+      } catch (_) {
+        // Keep default language in headless/test environments.
+      }
     }
   }
 
@@ -90,6 +105,8 @@ class AchievementService {
     _activeSession = null;
     _continuousSeconds = 0;
     _activeSessionOffline = false;
+    _lastActivityAt = null;
+    _previousActivityAt = null;
   }
 
   // ---------------------------------------------------------------------------
@@ -108,40 +125,12 @@ class AchievementService {
     if (_activeSession != null) return;
     final now = _nowUtc();
     final entry = await isar.entrys.where().idEqualTo(itemId).findFirst();
-    final history = await _historyFor(isar, itemId);
     final resolvedFormat = format.isNotEmpty
         ? format
         : (entry == null ? '' : formatOfEntry(entry));
 
-    // Resurrection: >= 30 days since the previous reading activity.
     final lastRaw = prefs.getString(achievementLastActivityKey);
-    final lastActivity = lastRaw == null ? null : DateTime.tryParse(lastRaw);
-    if (lastActivity != null &&
-        now.difference(lastActivity.toUtc()).inDays >= 30) {
-      await _repository.raiseCounter('resurrection', 1);
-    }
-    await prefs.setString(achievementLastActivityKey, now.toIso8601String());
-
-    if (history.firstStartedAt == null) {
-      history
-        ..firstStartedAt = now
-        ..title = entry?.title ?? title
-        ..authors = List<String>.of(history.authors.isEmpty
-            ? (entry?.authors ?? const [])
-            : history.authors)
-        ..seriesName = history.seriesName.isEmpty
-            ? (entry?.seriesName ?? '')
-            : history.seriesName
-        ..publicationYear = history.publicationYear > 0
-            ? history.publicationYear
-            : _yearOf(entry)
-        ..favoriteAtStart = entry?.isFavorited ?? false;
-      await _captureEntryMetadata(history, entry);
-      await _repository.putHistory(history);
-      await _updateDaily(now, (daily) {
-        daily.startedBooks += 1;
-      });
-    }
+    _previousActivityAt = lastRaw == null ? null : DateTime.tryParse(lastRaw);
 
     final session = ReadingSessionLocal(
       id: 'sess-${now.microsecondsSinceEpoch}-${itemId.hashCode}',
@@ -154,19 +143,22 @@ class AchievementService {
     _activeSession = session;
     _continuousSeconds = 0;
     _activeSessionOffline = offline;
+    _lastActivityAt = now;
     await _repository.putSession(session);
-    await evaluate();
   }
 
   Future<void> onReadingSessionHeartbeat() async {
     final session = _activeSession;
     if (session == null || _isar == null) return;
     final now = _nowUtc();
+    final lastActivity = _lastActivityAt;
+    final idle = lastActivity == null ||
+        now.difference(lastActivity) > sessionIdleTimeout;
     var delta = now.difference(session.lastHeartbeatAt).inSeconds;
     if (delta < 0) delta = 0;
-    if (delta > 300) {
-      // A long gap counts as an idle pause: cap the active delta and restart
-      // the continuous streak.
+    if (idle || delta > 300) {
+      // A long gap or no real progress counts as an idle pause: cap the
+      // active delta and restart the continuous streak.
       _continuousSeconds = 0;
       delta = 0;
     } else {
@@ -189,7 +181,12 @@ class AchievementService {
     final wasEntirelyOffline =
         _activeSessionOffline && (offline ?? true);
     final now = _nowUtc();
-    var delta = now.difference(session.lastHeartbeatAt).inSeconds;
+    final lastActivity = _lastActivityAt;
+    final effectiveEnd = lastActivity != null &&
+            now.difference(lastActivity) > sessionIdleTimeout
+        ? lastActivity.add(sessionIdleTimeout)
+        : now;
+    var delta = effectiveEnd.difference(session.lastHeartbeatAt).inSeconds;
     if (delta < 0) delta = 0;
     if (delta > 300) {
       _continuousSeconds = 0;
@@ -207,8 +204,20 @@ class AchievementService {
               : _continuousSeconds;
     await _repository.putSession(session);
 
+    final previousActivity = _previousActivityAt;
+    _activeSession = null;
+    _continuousSeconds = 0;
+    _activeSessionOffline = false;
+    _lastActivityAt = null;
+    _previousActivityAt = null;
+
+    if (session.activeSeconds < minQualifiedSessionSeconds) {
+      onReadingSessionClosed?.call();
+      return;
+    }
+
     final startLocal = session.startedAt.toLocal();
-    final endLocal = now.toLocal();
+    final endLocal = effectiveEnd.toLocal();
     final activeEntries = await _activeBooksCount(isar);
     await _updateDaily(endLocal, (daily) {
       daily.readingSeconds += session.activeSeconds;
@@ -244,9 +253,17 @@ class AchievementService {
     if (wasEntirelyOffline) {
       await _repository.incrementCounter('offlineSessions', 1);
     }
-    _activeSession = null;
-    _continuousSeconds = 0;
-    _activeSessionOffline = false;
+    if (previousActivity != null &&
+        now.difference(previousActivity.toUtc()).inDays >= 30) {
+      await _repository.raiseCounter('resurrection', 1);
+    }
+    final prefs = _prefs;
+    if (prefs != null) {
+      await prefs.setString(
+        achievementLastActivityKey,
+        now.toIso8601String(),
+      );
+    }
     await evaluate();
     onReadingSessionClosed?.call();
   }
@@ -266,6 +283,7 @@ class AchievementService {
     final isar = _isar;
     if (isar == null) return;
     final now = _nowUtc();
+    if (_activeSession != null) _lastActivityAt = now;
     final entry = await isar.entrys.where().idEqualTo(itemId).findFirst();
     final history = await _historyFor(isar, itemId);
     final clamped = percentage.clamp(0.0, 100.0).toDouble();
@@ -310,15 +328,14 @@ class AchievementService {
       final effectiveTotal = history.totalPages > 0 ? history.totalPages : 300.0;
       deltaPages = (clamped - history.lastProgress) / 100.0 * effectiveTotal;
     }
-    if (deltaPages > 0) {
+    final session = _activeSession;
+    if (deltaPages > 0 && session != null) {
+      deltaPages = deltaPages.clamp(0.0, maxPagesPerProgressUpdate).toDouble();
       await _updateDaily(now, (daily) {
         daily.pagesRead += deltaPages;
       });
-      final session = _activeSession;
-      if (session != null) {
-        session.pagesRead += deltaPages;
-        await _repository.putSession(session);
-      }
+      session.pagesRead += deltaPages;
+      await _repository.putSession(session);
     }
 
     // Completion detection: crossing from < 100 to >= 100 (a reset to 0 and a
@@ -918,10 +935,11 @@ class AchievementService {
     if (entry.language.trim().isNotEmpty) {
       history.language = entry.language.trim();
     }
-    final genres = <String>[
-      ...entry.genres,
-      ...entry.tags,
-    ].map((g) => g.trim()).where((g) => g.isNotEmpty).toSet().toList();
+    final genres = entry.genres
+        .map((g) => g.trim())
+        .where((g) => g.isNotEmpty)
+        .toSet()
+        .toList();
     if (genres.isNotEmpty) {
       final merged = {...history.genresAtRead, ...genres}.toList();
       history.genresAtRead = merged;
@@ -941,10 +959,6 @@ class AchievementService {
     }
     if (countries.isNotEmpty) {
       history.authorCountries = countries.toList();
-    }
-    final fmt = formatOfEntry(entry);
-    if (fmt.isNotEmpty && !history.formatsSeen.contains(fmt)) {
-      history.formatsSeen = [...history.formatsSeen, fmt];
     }
   }
 
@@ -994,17 +1008,8 @@ class AchievementService {
     final todayDaily = daily.where((d) => d.dateKey == todayKey).firstOrNull;
     if (todayDaily != null) {
       todayDaily.activeBooksAtEnd = activeBooks;
-    } else {
-      daily.add(ReadingDailyStats(
-        dateKey: todayKey,
-        weekday: todayLocal.weekday,
-        activeBooksAtEnd: activeBooks,
-      ));
+      await _repository.putDaily(todayDaily);
     }
-    final savedToday =
-        await _repository.dailyFor(todayKey) ?? daily.last;
-    savedToday.activeBooksAtEnd = activeBooks;
-    await _repository.putDaily(savedToday);
 
     final historyById = {for (final h in histories) h.itemId: h};
     final finishedIds = <String>{
@@ -1161,7 +1166,9 @@ class AchievementService {
         final localFinish = finish.toLocal();
         if (first != null) {
           final diff = finish.difference(first.toUtc());
-          if (!diff.isNegative && diff.inHours <= 24) booksFinishedIn24h = 1;
+          if (!diff.isNegative && diff < const Duration(hours: 24)) {
+            booksFinishedIn24h = 1;
+          }
           if (diff.inDays >= 180) booksFinishedAfter6Months = 1;
         }
         if (localFinish.month == 12 && localFinish.day == 31) {
@@ -1194,9 +1201,12 @@ class AchievementService {
       final genres = <String>{
         ...(hist?.genresAtRead ?? const <String>[]),
         if (entry != null) ...entry.genres,
-        if (entry != null) ...entry.tags,
       }.map((g) => g.toLowerCase()).toList();
-      if (genres.any(_isNonfictionGenre)) nonfictionFinished += 1;
+      final nonfictionGenres = <String>{
+        ...genres,
+        if (entry != null) ...entry.tags.map((g) => g.toLowerCase()),
+      };
+      if (nonfictionGenres.any(_isNonfictionGenre)) nonfictionFinished += 1;
       final series = (hist?.seriesName.isNotEmpty ?? false)
           ? hist!.seriesName
           : (entry?.seriesName ?? '');
@@ -1212,35 +1222,17 @@ class AchievementService {
           foreignLanguage = 1;
         }
       }
-      if ((hist?.favoriteAtStart ?? false) || (entry?.isFavorited ?? false)) {
+      if (hist?.favoriteAtStart ?? false) {
         favoriteStarted = 1;
       }
     }
 
-    // Read genres / countries also from started-but-unfinished histories.
+    // Countries and favorites also from started-but-unfinished histories.
     for (final hist in histories) {
       if (hist.lastReadAt == null && hist.finishedCount == 0) continue;
-      readGenres.addAll(hist.genresAtRead.map((g) => g.toLowerCase()));
       authorCountries.addAll(hist.authorCountries);
-      if ((hist.favoriteAtStart) ||
-          (entryById[hist.itemId]?.isFavorited ?? false)) {
+      if (hist.favoriteAtStart) {
         favoriteStarted = 1;
-      }
-    }
-
-    // Double format can also be detected across entries with the same title.
-    if (doubleFormat == 0) {
-      final formatsByTitle = <String, Set<String>>{};
-      for (final e in entries) {
-        if (e.type == EntryType.folder) continue;
-        final key = _normalizeTitle(e.title);
-        if (key.isEmpty) continue;
-        final fmt = formatOfEntry(e);
-        if (fmt.isEmpty) continue;
-        formatsByTitle.putIfAbsent(key, () => <String>{}).add(fmt);
-      }
-      if (formatsByTitle.values.any((formats) => formats.length >= 2)) {
-        doubleFormat = 1;
       }
     }
 
@@ -1351,8 +1343,7 @@ class AchievementService {
       'maxBooksFinishedInMonth': bestMonth.toDouble(),
       'consecutiveDays60Pages': consecutive60.toDouble(),
       'booksFinishedAfter6Months': booksFinishedAfter6Months.toDouble(),
-      'newGenreRead': (readGenres.length > 1 ? readGenres.length - 1 : 0)
-          .toDouble(),
+      'newGenreRead': (readGenres.length >= 2 ? 1 : 0).toDouble(),
       'authorCountriesCount': authorCountries.length.toDouble(),
       'readInForeignLanguage': foreignLanguage.toDouble(),
       'doubleFormatRead': doubleFormat.toDouble(),
@@ -1483,12 +1474,6 @@ class AchievementService {
     }
     return _dateKey(DateTime(local.year, local.month, local.day));
   }
-
-  static String _normalizeTitle(String value) => value
-      .toLowerCase()
-      .replaceAll(RegExp(r'[^a-z0-9áéíóúüñ]+', caseSensitive: false), ' ')
-      .trim()
-      .replaceAll(RegExp(r'\s+'), ' ');
 
   static String _baseLanguage(String value) {
     final normalized = value.trim().toLowerCase();

@@ -908,9 +908,8 @@ class _EpubReaderState extends State<EpubReader> {
       title: 'Atajos de teclado · EPUB',
       entries: [
         ShortcutHelpEntry(keys: '← / →', action: 'Página anterior / siguiente'),
-        ShortcutHelpEntry(
-            keys: 'RePág / AvPág / Espacio',
-            action: 'Página siguiente / anterior'),
+        ShortcutHelpEntry(keys: 'AvPág / Espacio', action: 'Página siguiente'),
+        ShortcutHelpEntry(keys: 'RePág', action: 'Página anterior'),
         ShortcutHelpEntry(keys: 'Inicio', action: 'Ir al principio del libro'),
         ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
         ShortcutHelpEntry(

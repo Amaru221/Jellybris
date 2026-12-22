@@ -167,6 +167,7 @@ class _EditScreenState extends State<EditScreen> {
     await saveToDevice();
 
     final prefs = await SharedPreferences.getInstance();
+    final useSentry = prefs.getBool('useSentry') ?? false;
     p_info.PackageInfo packageInfo = await p_info.PackageInfo.fromPlatform();
     final server = prefs.getString('server')!;
     final token = SessionStore.tokenFromPreferences(prefs);
@@ -188,27 +189,15 @@ class _EditScreenState extends State<EditScreen> {
       'Host': server.substring(server.indexOf("//") + 2, server.length),
     };
     final api = Tentacle(basePathOverride: server).getItemUpdateApi();
-    DateTime? dateTime;
-    bool useSentry = prefs.getBool('useSentry') ?? false;
-    try {
-      dateTime = DateTime.parse(entry.releaseDate);
-    } catch (e, s) {
-      if (useSentry) await Sentry.captureException(e, stackTrace: s);
-      try {
-        dateTime = DateTime.parse(
-          entry.releaseDate.replaceAll(' ', '-'),
-        );
-      } catch (e, s) {
-        if (useSentry) await Sentry.captureException(e, stackTrace: s);
-        logger.e(e.toString());
-      }
-    }
+    final dateTime = _tryParseReleaseDate(entry.releaseDate);
+    final rating = entry.rating;
     // body of the request
     try {
       BaseItemDtoBuilder builder = BaseItemDtoBuilder();
       builder.name = entry.title;
       builder.overview = entry.description;
       if (dateTime != null) builder.premiereDate = dateTime;
+      if (rating > 0) builder.communityRating = rating;
       builder.tags = ListBuilder<String>(tags);
       BaseItemDto baseItemDto = builder.build();
       //(b) => {
@@ -376,18 +365,25 @@ class _EditScreenState extends State<EditScreen> {
     );
   }
 
-  DateTime _initialReleaseDate() {
-    try {
-      return DateTime.parse(entry.releaseDate);
-    } catch (e, s) {
-      Sentry.captureException(e, stackTrace: s);
+  DateTime? _tryParseReleaseDate(String raw) {
+    final value = raw.trim();
+    if (value.isEmpty || value == 'null') return null;
+    for (final candidate in [value, value.replaceAll(' ', '-')]) {
+      final parsed = DateTime.tryParse(candidate);
+      if (parsed != null) return parsed;
+    }
+    for (final pattern in ['dd MM yyyy', 'dd-MM-yyyy', 'dd/MM/yyyy']) {
       try {
-        return DateTime.parse(entry.releaseDate.replaceAll(' ', '-'));
-      } catch (e, s) {
-        Sentry.captureException(e, stackTrace: s);
-        return DateTime.now();
+        return DateFormat(pattern).parseStrict(value);
+      } catch (_) {
+        // Try the next legacy format.
       }
     }
+    return null;
+  }
+
+  DateTime _initialReleaseDate() {
+    return _tryParseReleaseDate(entry.releaseDate) ?? DateTime.now();
   }
 
   Future<void> _showDatePicker(BuildContext context) async {
@@ -412,7 +408,7 @@ class _EditScreenState extends State<EditScreen> {
     );
     if (result == null || !mounted) return;
     setState(() {
-      entry.releaseDate = DateFormat('dd MM yyyy').format(result);
+      entry.releaseDate = DateFormat('yyyy-MM-dd').format(result);
       changed = true;
     });
   }

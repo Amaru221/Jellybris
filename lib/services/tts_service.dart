@@ -873,14 +873,19 @@ class TtsController extends ChangeNotifier {
   Future<void> setLanguage(String code) async {
     language = code;
     error = null;
+    selectedVoice = null;
     await initialize();
     if (supported) {
       await _engine.setLanguage(code);
-      if (selectedVoice != null) {
-        await _engine.setVoice(selectedVoice);
-      }
+      await _engine.setVoice(null);
     }
     await _savePreference(ttsLanguagePreference, code);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(ttsVoicePreference);
+    } catch (e) {
+      logger.w('Swallowed error in tts_service.dart: $e');
+    }
     _notify();
   }
 

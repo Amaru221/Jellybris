@@ -72,7 +72,9 @@ class _AchievementsScreenState extends State<AchievementsScreen> {
         case _StatusFilter.unlocked:
           return progress.unlocked;
         case _StatusFilter.locked:
-          return !progress.unlocked && progress.completedPhases == 0;
+          return !progress.unlocked &&
+              progress.completedPhases == 0 &&
+              progress.currentValue <= 0;
         case _StatusFilter.inProgress:
           return !progress.unlocked &&
               (progress.completedPhases > 0 || progress.currentValue > 0);
@@ -329,20 +331,22 @@ class _SyncChip extends StatelessWidget {
     final theme = Theme.of(context);
     final label = sync.isSyncing
         ? 'Sincronizando...'
-        : sync.phase == AchievementSyncPhase.synced
-            ? 'Sincronizado'
-            : sync.isDegraded
-                ? (sync.phase == AchievementSyncPhase.pluginUnavailable
-                    ? 'Solo local'
-                    : 'Sin sincronizar')
-                : sync.pending
-                    ? 'Pendiente'
-                    : 'Local';
-    final icon = sync.phase == AchievementSyncPhase.synced
-        ? Icons.cloud_done_outlined
         : sync.isDegraded
-            ? Icons.cloud_off_outlined
-            : Icons.cloud_outlined;
+            ? (sync.phase == AchievementSyncPhase.pluginUnavailable
+                ? 'Solo local'
+                : 'Sin sincronizar')
+            : sync.pending
+                ? 'Pendiente'
+                : sync.phase == AchievementSyncPhase.synced
+                    ? 'Sincronizado'
+                    : 'Local';
+    final icon = sync.isDegraded
+        ? Icons.cloud_off_outlined
+        : sync.pending
+            ? Icons.cloud_upload_outlined
+            : sync.phase == AchievementSyncPhase.synced
+                ? Icons.cloud_done_outlined
+                : Icons.cloud_outlined;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(

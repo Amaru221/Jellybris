@@ -113,7 +113,7 @@ String annotationSyncErrorMessage(AnnotationApiException error) {
           'Sin conexión con Jellyfin. Las anotaciones se guardarán en local y se subirán al reconectar.';
     case AnnotationApiErrorKind.invalidResponse:
       return l?.syncAnnotationInvalidResponse ??
-          'El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.';
+          'El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.5.0 o superior en Jellyfin.';
   }
 }
 

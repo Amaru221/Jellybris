@@ -3,11 +3,19 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+Locale _parseLocale(String value) {
+  final parts = value.replaceAll('-', '_').split('_');
+  if (parts.length >= 2 && parts[1].isNotEmpty) {
+    return Locale(parts[0], parts[1]);
+  }
+  return Locale(parts[0]);
+}
+
 class LocaleChangeNotifier extends ChangeNotifier {
-  LocaleChangeNotifier(BuildContext context, SharedPreferences prefs) {
+  LocaleChangeNotifier(BuildContext? context, SharedPreferences prefs) {
     final saved = prefs.getString('localeString');
     if (saved != null && saved.isNotEmpty && saved != 'system') {
-      _locale = Locale(saved);
+      _locale = _parseLocale(saved);
     } else {
       _locale = null;
     }
@@ -22,7 +30,7 @@ class LocaleChangeNotifier extends ChangeNotifier {
     if (localeString.isEmpty || localeString == 'system') {
       _locale = null;
     } else {
-      _locale = Locale(localeString);
+      _locale = _parseLocale(localeString);
     }
     SharedPreferences.getInstance().then((prefs) {
       prefs.setString('localeString', localeString);

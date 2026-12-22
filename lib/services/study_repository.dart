@@ -293,11 +293,21 @@ class StudyRepository {
     return updated;
   }
 
-  Future<StudyStats> stats(String userId, {DateTime? now}) async {
+  Future<StudyStats> stats(String userId,
+      {String? deckName, DateTime? now}) async {
     final reference = (now ?? _clock()).toUtc();
-    final cards = await listCards(userId, includeSuspended: true);
-    final logs =
-        await _isar!.studyReviewLogs.filter().userIdEqualTo(userId).findAll();
+    final cards = await listCards(
+      userId,
+      deckName: deckName,
+      includeSuspended: true,
+    );
+    final cardIds = cards.map((c) => c.id).toSet();
+    final logs = (await _isar!.studyReviewLogs
+            .filter()
+            .userIdEqualTo(userId)
+            .findAll())
+        .where((log) => cardIds.contains(log.cardId))
+        .toList();
     final startOfDay = DateTime.utc(
       reference.year,
       reference.month,

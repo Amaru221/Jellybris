@@ -94,11 +94,11 @@ final List<AchievementDefinition> achievementsCatalog = <AchievementDefinition>[
   _one(id: 'racha-3-dias', title: 'Calentando motores', description: 'Mantén una racha de 3 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 3, rarity: _c),
   _one(id: 'racha-5-dias', title: 'Hábito en marcha', description: 'Mantén una racha de 5 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 5, rarity: _c),
   _one(id: 'racha-7-dias', title: 'Semana de tinta', description: 'Mantén una racha de 7 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 7, rarity: _u),
-  _one(id: 'racha-10-dias', title: 'Dos semanas sin soltarlo', description: 'Mantén una racha de 10 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 10, rarity: _u),
-  _one(id: 'racha-14-dias', title: 'Quincena lectora', description: 'Mantén una racha de 14 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 14, rarity: _u),
+  _one(id: 'racha-10-dias', title: 'Diez días sin soltarlo', description: 'Mantén una racha de 10 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 10, rarity: _u),
+  _one(id: 'racha-14-dias', title: 'Dos semanas lectoras', description: 'Mantén una racha de 14 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 14, rarity: _u),
   _one(id: 'racha-20-dias', title: 'Veinte días de vértigo', description: 'Mantén una racha de 20 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 20, rarity: _r),
   _one(id: 'racha-30-dias', title: 'Mes de páginas', description: 'Mantén una racha de 30 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 30, rarity: _r),
-  _one(id: 'racha-45-dias', title: 'Cuarentena literaria', description: 'Mantén una racha de 45 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 45, rarity: _r),
+  _one(id: 'racha-45-dias', title: 'Mes y medio literario', description: 'Mantén una racha de 45 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 45, rarity: _r),
   _one(id: 'racha-60-dias', title: 'Dos meses de inercia', description: 'Mantén una racha de 60 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 60, rarity: _e),
   _one(id: 'racha-90-dias', title: 'Trimestre de papel', description: 'Mantén una racha de 90 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 90, rarity: _e),
   _one(id: 'racha-100-dias', title: 'Cien días de adicción', description: 'Mantén una racha de 100 días leyendo.', category: AchievementCategory.streaks, icon: badgeStreak, metric: 'bestStreakDays', target: 100, rarity: _e),
@@ -173,7 +173,7 @@ final List<AchievementDefinition> achievementsCatalog = <AchievementDefinition>[
   _phased(id: 'vineta-vineta', title: 'Viñeta a viñeta', description: 'Completa cómics, mangas o novelas gráficas.', category: AchievementCategory.exploration, icon: badgeComic, metric: 'comicsFinished', targets: [1, 5, 10, 50], rarities: [_c, _u, _r, _l]),
   _one(id: 'clasico-desempolvado', title: 'Clásico desempolvado', description: 'Termina un libro publicado hace más de 50 años.', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'classicBookFinished', target: 1, rarity: _r),
   _one(id: 'novedad-fresca', title: 'Novedad fresca', description: 'Termina un libro publicado en el año en curso.', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'currentYearBookFinished', target: 1, rarity: _c),
-  _one(id: 'no-ficcion-poder', title: 'No ficción al poder', description: 'Termina 3 libros de ensayo, ciencia o biografía.', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'nonfictionFinished', target: 3, rarity: _r),
+  _one(id: 'no-ficcion-poder', title: 'No ficción al poder', description: 'Termina 3 libros de no ficción (ensayo, ciencia, biografía, historia, filosofía…).', category: AchievementCategory.exploration, icon: badgeWorld, metric: 'nonfictionFinished', target: 3, rarity: _r),
 
   // -------------------------------------------------------------------------
   // 7. Hábitos de librería y organización (8 base + 1 nueva)

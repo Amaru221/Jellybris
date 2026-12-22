@@ -230,7 +230,7 @@ void main() {
               code: 'pluginUnavailable',
               title: 'Plugin Jellybris no disponible',
               description:
-                  'El plugin no está instalado o no está activo en Jellyfin. Instala o activa Jellybris 0.2.0.0 y reinicia el servidor.',
+                  'El plugin no está instalado o no está activo en Jellyfin. Instala o activa Jellybris 0.2.5.0 y reinicia el servidor.',
               actionLabel: 'Instalar/activar plugin',
               severity: SyncDiagnosticSeverity.critical,
             ),

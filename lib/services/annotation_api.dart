@@ -16,7 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const String annotationApiBasePath = '/Jellybris/Annotations';
 const String annotationPluginUnavailableMessage =
-    'El plugin Jellybris no está instalado o está desactualizado en este servidor. Instala la versión 0.2.0.0 o superior en Jellyfin y reinicia el servidor.';
+    'El plugin Jellybris no está instalado o está desactualizado en este servidor. Instala la versión 0.2.5.0 o superior en Jellyfin y reinicia el servidor.';
 
 String localizedAnnotationPluginUnavailableMessage() =>
     ServiceLocalizations.current?.annotationPluginUnavailableMessage ??

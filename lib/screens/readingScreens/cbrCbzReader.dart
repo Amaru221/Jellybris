@@ -464,10 +464,11 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
       title: 'Atajos de teclado · Cómic',
       entries: [
         ShortcutHelpEntry(
-            keys: '← / → / A / D', action: 'Página anterior / siguiente'),
+            keys: _isRtl ? '→ / ← / D / A' : '← / → / A / D',
+            action: 'Página anterior / siguiente'),
         ShortcutHelpEntry(
-            keys: '↓ / ↑ / RePág / AvPág / Espacio',
-            action: 'Página siguiente / anterior'),
+            keys: '↓ / AvPág / Espacio', action: 'Página siguiente'),
+        ShortcutHelpEntry(keys: '↑ / RePág', action: 'Página anterior'),
         ShortcutHelpEntry(
             keys: 'Inicio / Fin', action: 'Primera / última página'),
         ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
@@ -1490,7 +1491,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Previous page (←)',
+              tooltip: _isRtl ? 'Previous page (→)' : 'Previous page (←)',
               color: Colors.white,
               icon: Icon(_isRtl ? Icons.chevron_right : Icons.chevron_left),
               onPressed: _currentIndex > 0 ? _previous : null,
@@ -1534,7 +1535,7 @@ class _CbrCbzReaderState extends State<CbrCbzReader> {
               onPressed: _scale > 1.01 ? _resetZoom : null,
             ),
             IconButton(
-              tooltip: 'Next page (→)',
+              tooltip: _isRtl ? 'Next page (←)' : 'Next page (→)',
               color: Colors.white,
               icon: Icon(_isRtl ? Icons.chevron_left : Icons.chevron_right),
               onPressed: _currentIndex < _pages.length - 1 ? _next : null,

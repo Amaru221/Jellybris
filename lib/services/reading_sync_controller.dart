@@ -94,7 +94,7 @@ String readingSyncErrorMessage(AnnotationApiException error) {
   switch (error.kind) {
     case AnnotationApiErrorKind.pluginUnavailable:
       return l?.syncReadingPluginUnavailable ??
-          'Sincronización de lectura no disponible: instala o actualiza el plugin Jellybris a la versión 0.2.0.0 en Jellyfin. El progreso y tus datos siguen guardándose en local.';
+          'Sincronización de lectura no disponible: instala o actualiza el plugin Jellybris a la versión 0.2.5.0 en Jellyfin. El progreso y tus datos siguen guardándose en local.';
     case AnnotationApiErrorKind.notConfigured:
       return l?.syncReadingNotConfigured ??
           'Inicia sesión en Jellyfin para sincronizar el progreso de lectura.';
@@ -116,7 +116,7 @@ String readingSyncErrorMessage(AnnotationApiException error) {
           'Sin conexión con Jellyfin. El progreso se guardará en local y se subirá al reconectar.';
     case AnnotationApiErrorKind.invalidResponse:
       return l?.syncReadingInvalidResponse ??
-          'El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.0.0 o superior en Jellyfin.';
+          'El plugin Jellybris no está actualizado o devolvió una respuesta inesperada. Instala la versión 0.2.5.0 o superior en Jellyfin.';
   }
 }
 
@@ -246,17 +246,20 @@ class ReadingSyncController extends ChangeNotifier {
     int pageInChapter = 0,
     int totalPagesInChapter = 0,
     bool preserveMetadata = false,
+    bool trackAchievements = true,
   }) async {
-    try {
-      unawaited(AchievementService.instance.onProgressChanged(
-        itemId: itemId,
-        percentage: percentage.clamp(0.0, 100.0).toDouble(),
-        isFinished: isFinished || percentage >= 100,
-        currentPage: currentPage,
-        totalPages: totalPages,
-        position: position,
-      ));
-    } catch (_) {}
+    if (trackAchievements) {
+      try {
+        unawaited(AchievementService.instance.onProgressChanged(
+          itemId: itemId,
+          percentage: percentage.clamp(0.0, 100.0).toDouble(),
+          isFinished: isFinished || percentage >= 100,
+          currentPage: currentPage,
+          totalPages: totalPages,
+          position: position,
+        ));
+      } catch (_) {}
+    }
     try {
       final generation = _sessionGeneration;
       final canonicalId = canonicalItemId(itemId);
@@ -542,8 +545,7 @@ class ReadingSyncController extends ChangeNotifier {
       await _refreshPendingAfterError(runtime);
       if (!_isCurrent(generation)) return;
       final isPluginUnavailable =
-          error.kind == AnnotationApiErrorKind.pluginUnavailable ||
-              error.kind == AnnotationApiErrorKind.invalidResponse;
+          error.kind == AnnotationApiErrorKind.pluginUnavailable;
       final phase = isPluginUnavailable
           ? ReadingSyncPhase.pluginUnavailable
           : ReadingSyncPhase.error;
@@ -618,8 +620,7 @@ class ReadingSyncController extends ChangeNotifier {
     if (error is AnnotationApiException) {
       final message = readingSyncErrorMessage(error);
       _setState(ReadingSyncUiState(
-        phase: error.kind == AnnotationApiErrorKind.pluginUnavailable ||
-                error.kind == AnnotationApiErrorKind.invalidResponse
+        phase: error.kind == AnnotationApiErrorKind.pluginUnavailable
             ? ReadingSyncPhase.pluginUnavailable
             : ReadingSyncPhase.error,
         pendingCount: _state.pendingCount,

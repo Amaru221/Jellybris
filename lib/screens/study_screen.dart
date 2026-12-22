@@ -24,7 +24,7 @@ String _formatStudyDate(BuildContext context, DateTime date) {
   final today = DateTime(now.year, now.month, now.day);
   final day = DateTime(local.year, local.month, local.day);
   final diff = day.difference(today).inDays;
-  if (diff <= 0) return _studyText(context, 'Hoy', 'Today');
+  if (diff == 0) return _studyText(context, 'Hoy', 'Today');
   if (diff == 1) return _studyText(context, 'Mañana', 'Tomorrow');
   final mm = local.month.toString().padLeft(2, '0');
   final dd = local.day.toString().padLeft(2, '0');
@@ -88,7 +88,7 @@ class _StudyScreenState extends State<StudyScreen> {
     try {
       final cards = await repo.listCards(_userId, deckName: _selectedDeck);
       final decks = await repo.deckSummaries(_userId);
-      final stats = await repo.stats(_userId);
+      final stats = await repo.stats(_userId, deckName: _selectedDeck);
       if (!mounted) return;
       setState(() {
         _cards = cards;

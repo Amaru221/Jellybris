@@ -85,7 +85,7 @@ window.ACHIEVEMENTS = [
   },
   {
     "id": "racha-10-dias",
-    "title": "Dos semanas sin soltarlo",
+    "title": "Diez días sin soltarlo",
     "description": "Mantén una racha de 10 días leyendo.",
     "category": "streaks",
     "categoryLabel": "Rachas y constancia",
@@ -106,7 +106,7 @@ window.ACHIEVEMENTS = [
   },
   {
     "id": "racha-14-dias",
-    "title": "Quincena lectora",
+    "title": "Dos semanas lectoras",
     "description": "Mantén una racha de 14 días leyendo.",
     "category": "streaks",
     "categoryLabel": "Rachas y constancia",
@@ -169,7 +169,7 @@ window.ACHIEVEMENTS = [
   },
   {
     "id": "racha-45-dias",
-    "title": "Cuarentena literaria",
+    "title": "Mes y medio literario",
     "description": "Mantén una racha de 45 días leyendo.",
     "category": "streaks",
     "categoryLabel": "Rachas y constancia",
@@ -1325,7 +1325,7 @@ window.ACHIEVEMENTS = [
   {
     "id": "no-ficcion-poder",
     "title": "No ficción al poder",
-    "description": "Termina 3 libros de ensayo, ciencia o biografía.",
+    "description": "Termina 3 libros de no ficción (ensayo, ciencia, biografía, historia, filosofía…).",
     "category": "exploration",
     "categoryLabel": "Exploración, géneros y formatos",
     "icon": "../../assets/badges/explore-world-map.webp",

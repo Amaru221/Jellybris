@@ -83,7 +83,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
             .findFirst();
       }
       _audioId = entry?.id ?? '';
-      final savedSeconds = entry?.pageNum ?? 0;
+      final savedMilliseconds = entry?.pageNum ?? 0;
       await _player.setFilePath(path);
       try {
         final prefs = await SharedPreferences.getInstance();
@@ -97,7 +97,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
         // Keep the default playback speed if settings cannot be read.
       }
       final duration = await _player.getDuration() ?? Duration.zero;
-      var position = Duration(seconds: savedSeconds);
+      var position = Duration(milliseconds: savedMilliseconds);
       if (position > duration && duration > Duration.zero) position = duration;
       if (position > Duration.zero) await _player.seek(position);
       if (!mounted) return;
@@ -116,7 +116,7 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
     if (isar == null) return;
     final entry = await isar.entrys.where().idEqualTo(_audioId).findFirst();
     if (entry == null) return;
-    entry.pageNum = _position.inSeconds;
+    entry.pageNum = _position.inMilliseconds;
     await isar.writeTxn(() async {
       await isar.entrys.put(entry);
     });
@@ -225,7 +225,16 @@ class _AudioPlayerWidgetState extends State<AudioPlayerWidget> {
                   }
                 },
                 itemBuilder: (context) => [
-                  for (final speed in const [0.75, 1.0, 1.25, 1.5, 1.75, 2.0])
+                  for (final speed in const [
+                    0.75,
+                    1.0,
+                    1.25,
+                    1.5,
+                    1.75,
+                    2.0,
+                    2.5,
+                    3.0
+                  ])
                     PopupMenuItem(value: speed, child: Text('${speed}x')),
                 ],
                 child: Padding(

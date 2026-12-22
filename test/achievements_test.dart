@@ -178,6 +178,13 @@ void main() {
     expect(tts, isNotNull);
     expect(tts!.title, 'Lectura en voz alta');
     expect(achievementById('dictado-voz'), isNull);
+    expect(achievementById('racha-10-dias')!.title, 'Diez días sin soltarlo');
+    expect(achievementById('racha-14-dias')!.title, 'Dos semanas lectoras');
+    expect(achievementById('racha-45-dias')!.title, 'Mes y medio literario');
+    expect(
+      achievementById('no-ficcion-poder')!.description,
+      contains('no ficción'),
+    );
     for (final def in catalog) {
       expect(def.phases, isNotEmpty);
       var previous = 0;
@@ -334,11 +341,121 @@ void main() {
     );
 
     await service.onReadingSessionStarted(itemId: 'book-1', offline: true);
+    now = now.add(const Duration(seconds: 61));
     await service.onReadingSessionEnded(offline: true);
     await controller.refresh();
     expect(
       controller.progress
           .firstWhere((p) => p.definition.id == 'lector-sin-red')
+          .unlocked,
+      isTrue,
+    );
+  });
+
+  test('brief open/close sessions do not count as reading activity', () async {
+    now = DateTime(2026, 12, 20, 3, 0);
+    await addEntry(id: 'book-1', path: 'a.epub');
+    await controller.initialize(evaluateNow: true, syncAfter: false);
+
+    await service.onReadingSessionStarted(itemId: 'book-1', offline: true);
+    await service.onReadingSessionEnded(offline: true);
+    await controller.refresh();
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'buho-nocturno')
+          .unlocked,
+      isFalse,
+    );
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'lector-sin-red')
+          .unlocked,
+      isFalse,
+    );
+
+    await service.onReadingSessionStarted(itemId: 'book-1', offline: true);
+    now = now.add(const Duration(seconds: 61));
+    await service.onReadingSessionEnded(offline: true);
+    await controller.refresh();
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'buho-nocturno')
+          .unlocked,
+      isTrue,
+    );
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'lector-sin-red')
+          .unlocked,
+      isTrue,
+    );
+  });
+
+  test('idle reader time does not count as continuous reading', () async {
+    await addEntry(id: 'book-1', path: 'a.epub');
+    await controller.initialize(evaluateNow: true, syncAfter: false);
+    await service.onReadingSessionStarted(itemId: 'book-1');
+    now = now.add(const Duration(hours: 4));
+    await service.onReadingSessionEnded();
+    await controller.refresh();
+    final progress = controller.progress;
+    expect(
+      progress
+          .firstWhere((p) => p.definition.id == 'sin-pestanear')
+          .unlocked,
+      isFalse,
+    );
+    expect(
+      progress
+          .firstWhere((p) => p.definition.id == 'maratoniano')
+          .unlocked,
+      isFalse,
+    );
+  });
+
+  test('double format ignores unread library copies and new genre needs two',
+      () async {
+    await addEntry(
+      id: 'copy-1',
+      title: 'Mismo título',
+      path: 'a.epub',
+    );
+    await addEntry(
+      id: 'copy-2',
+      title: 'Mismo título',
+      path: 'a.pdf',
+    );
+    await addEntry(
+      id: 'genre-1',
+      title: 'Uno',
+      progress: 100,
+      genres: const ['Ciencia'],
+      path: '1.epub',
+    );
+    await controller.initialize(evaluateNow: true, syncAfter: false);
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'doble-formato')
+          .unlocked,
+      isFalse,
+    );
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'fuera-de-zona')
+          .unlocked,
+      isFalse,
+    );
+    await addEntry(
+      id: 'genre-2',
+      title: 'Dos',
+      progress: 100,
+      genres: const ['Ensayo'],
+      path: '2.epub',
+    );
+    await controller.refresh();
+    expect(
+      controller.progress
+          .firstWhere((p) => p.definition.id == 'fuera-de-zona')
           .unlocked,
       isTrue,
     );
@@ -692,6 +809,62 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await settle(tester);
     expect(find.byKey(const Key('achievementCard-tts-uso')), findsOneWidget);
+  });
+
+  testWidgets('locked filter excludes in-progress achievements',
+      (tester) async {
+    await tester.runAsync(() async {
+      await addAnnotation(
+        id: 'note-0',
+        annotation: BookAnnotation(
+          id: 'note-0',
+          itemId: 'book-1',
+          userId: 'user-1',
+          kind: AnnotationKind.note,
+          note: 'Nota 0',
+          createdAt: now,
+          updatedAt: now,
+        ),
+      );
+      await controller.initialize(evaluateNow: true, syncAfter: false);
+    });
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: AchievementsScreen(controller: controller),
+    ));
+    await settle(tester);
+    await tester.tap(find.text('Bloqueados'));
+    await settle(tester);
+    expect(find.byKey(const Key('achievementCard-notas-creadas')),
+        findsNothing);
+    await tester.tap(find.text('En progreso'));
+    await settle(tester);
+    expect(find.byKey(const Key('achievementCard-notas-creadas')),
+        findsOneWidget);
+  });
+
+  testWidgets('pending local changes show Pendiente instead of Sincronizado',
+      (tester) async {
+    await tester.runAsync(() async {
+      await controller.initialize(evaluateNow: true, syncAfter: false);
+      await controller.syncNow(api: _FakeBlobApi());
+    });
+    controller.markLocalChanged();
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(MaterialApp(
+      home: AchievementsScreen(controller: controller),
+    ));
+    await settle(tester);
+    expect(find.text('Pendiente'), findsOneWidget);
+    expect(find.text('Sincronizado'), findsNothing);
   });
 
   testWidgets('celebrations show over the achievements section', (tester) async {

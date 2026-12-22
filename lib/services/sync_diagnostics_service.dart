@@ -160,12 +160,12 @@ SyncPluginStatus derivePluginStatus({
     annotationState.errorCode,
     readingState.errorCode,
   ];
+  if (codes.contains('invalidResponse')) {
+    return SyncPluginStatus.outdated;
+  }
   if (annotationState.phase == AnnotationSyncPhase.pluginUnavailable ||
       readingState.phase == ReadingSyncPhase.pluginUnavailable) {
     return SyncPluginStatus.unavailable;
-  }
-  if (codes.contains('invalidResponse')) {
-    return SyncPluginStatus.outdated;
   }
   if (annotationState.phase == AnnotationSyncPhase.synced ||
       readingState.phase == ReadingSyncPhase.synced) {
@@ -214,7 +214,7 @@ List<SyncDiagnosticIssue> buildSyncIssues({
       code: 'pluginUnavailable',
       title: 'Plugin Jellybris no disponible',
       description:
-          'El plugin no está instalado o no está activo en Jellyfin. Instala o activa Jellybris 0.2.0.0 y reinicia el servidor.',
+          'El plugin no está instalado o no está activo en Jellyfin. Instala o activa Jellybris 0.2.5.0 y reinicia el servidor.',
       actionLabel: 'Instalar/activar plugin',
       severity: SyncDiagnosticSeverity.critical,
     ));
@@ -223,7 +223,7 @@ List<SyncDiagnosticIssue> buildSyncIssues({
       code: 'pluginOutdated',
       title: 'Plugin Jellybris desactualizado',
       description:
-          'El servidor devolvió una respuesta inesperada. Actualiza el plugin a la versión 0.2.0.0 o superior y reinicia Jellyfin.',
+          'El servidor devolvió una respuesta inesperada. Actualiza el plugin a la versión 0.2.5.0 o superior y reinicia Jellyfin.',
       actionLabel: 'Actualizar plugin',
       severity: SyncDiagnosticSeverity.critical,
     ));

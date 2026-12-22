@@ -330,6 +330,10 @@ void main() {
       await controller.setVoice('English Voice');
       expect(controller.selectedVoice, 'English Voice');
       expect(engine.selectedVoices.last, 'English Voice');
+      await controller.setLanguage('fr-FR');
+      expect(controller.selectedVoice, isNull);
+      expect(engine.selectedVoices.last, isNull);
+      await controller.setVoice('English Voice');
       await controller.setVoice(null);
       expect(controller.selectedVoice, isNull);
       await controller.setRate(99);

@@ -124,8 +124,17 @@ void main() {
         unavailableIssues
             .firstWhere((i) => i.code == 'pluginUnavailable')
             .description,
-        contains('0.2.0.0'),
+        contains('0.2.5.0'),
       );
+
+      final outdatedFromUnavailablePhase = derivePluginStatus(
+        annotationState: idleAnnotation,
+        readingState: const ReadingSyncUiState(
+          phase: ReadingSyncPhase.pluginUnavailable,
+          errorCode: 'invalidResponse',
+        ),
+      );
+      expect(outdatedFromUnavailablePhase, SyncPluginStatus.outdated);
 
       final outdated = derivePluginStatus(
         annotationState: const AnnotationSyncUiState(

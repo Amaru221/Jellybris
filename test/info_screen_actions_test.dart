@@ -16,6 +16,7 @@ class _RecordingSyncController extends ReadingSyncController {
   bool? isFinished;
   String? position;
   bool? preserveMetadata;
+  bool? trackAchievements;
 
   @override
   Future<void> onProgressChanged({
@@ -30,11 +31,13 @@ class _RecordingSyncController extends ReadingSyncController {
     int pageInChapter = 0,
     int totalPagesInChapter = 0,
     bool preserveMetadata = false,
+    bool trackAchievements = true,
   }) async {
     this.percentage = percentage;
     this.isFinished = isFinished;
     this.position = position;
     this.preserveMetadata = preserveMetadata;
+    this.trackAchievements = trackAchievements;
   }
 }
 
@@ -75,6 +78,7 @@ void main() {
     expect(syncController.isFinished, isTrue);
     expect(syncController.position, 'epubcfi(/6/20!/4/2/1:0)');
     expect(syncController.preserveMetadata, isTrue);
+    expect(syncController.trackAchievements, isFalse);
 
     await tester.tap(find.byKey(const Key('infoReadAction')));
     await tester.pump();
@@ -119,7 +123,7 @@ void main() {
       expect(find.text('Descargado'), findsOneWidget);
       expect(find.text('En favoritos'), findsNothing);
       expect(find.text('Añadir a favoritos'), findsOneWidget);
-      expect(find.text('Marcar como leído'), findsOneWidget);
+      expect(find.text('Marcar como escuchado'), findsOneWidget);
       expect(find.text('Eliminar descarga'), findsOneWidget);
       expect(find.text('Editar'), findsOneWidget);
       expect(find.text('Acerca de este audiolibro'), findsOneWidget);

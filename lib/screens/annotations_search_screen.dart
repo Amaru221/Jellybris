@@ -460,8 +460,8 @@ class _AnnotationsSearchScreenState extends State<AnnotationsSearchScreen> {
               onTap: () => _updateFilter(filter.copyWith(clearColor: true)),
               child: Chip(
                 label: Text(filter.color == null
-                    ? 'Todos los colores'
-                    : 'Cualquier color'),
+                    ? context.l10n.allColors
+                    : context.l10n.color),
               ),
             ),
             for (final color in annotationSearchColors)

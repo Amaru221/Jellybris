@@ -207,6 +207,7 @@ class _InfoScreenState extends State<InfoScreen> {
         isFinished: next >= 100,
         currentPage: entry.pageNum,
         preserveMetadata: true,
+        trackAchievements: false,
       );
     } catch (e) {
       logger.w('Could not queue manual progress change: $e');
@@ -347,8 +348,11 @@ class _InfoScreenState extends State<InfoScreen> {
                     backgroundColor: theme.colorScheme.surfaceContainerHighest,
                   ),
                 ),
-                label: Text(loc?.percentRead(progressValue.round()) ??
-                    '${progressValue.toStringAsFixed(0)}% read'),
+                label: Text(isAudio
+                    ? (loc?.percentListened(progressValue.round()) ??
+                        '${progressValue.toStringAsFixed(0)}% listened')
+                    : (loc?.percentRead(progressValue.round()) ??
+                        '${progressValue.toStringAsFixed(0)}% read')),
                 visualDensity: VisualDensity.compact,
               ),
           ],
@@ -492,11 +496,16 @@ class _InfoScreenState extends State<InfoScreen> {
                       side: BorderSide(color: actionBorder),
                     ),
                     icon: Icon(entry.progress >= 100
-                        ? Icons.check_circle
+                        ? Icons.remove_done
                         : Icons.check_circle_outline),
                     label: Text(entry.progress >= 100
-                        ? (loc?.readCompleted ?? 'Read')
-                        : (loc?.markAsRead ?? 'Mark as read')),
+                        ? (isAudio
+                            ? (loc?.markAsUnlistened ??
+                                'Mark as unlistened')
+                            : (loc?.markAsUnread ?? 'Mark as unread'))
+                        : (isAudio
+                            ? (loc?.markAsListened ?? 'Mark as listened')
+                            : (loc?.markAsRead ?? 'Mark as read'))),
                   ),
                   OutlinedButton.icon(
                     key: const Key('infoEditAction'),

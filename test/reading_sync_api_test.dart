@@ -409,7 +409,7 @@ void main() {
       throwsA(isA<AnnotationApiException>()
           .having(
               (e) => e.kind, 'kind', AnnotationApiErrorKind.pluginUnavailable)
-          .having((e) => e.message, 'message', contains('0.2.0.0'))),
+          .having((e) => e.message, 'message', contains('0.2.5.0'))),
     );
 
     adapter.enqueue(200, <String, dynamic>{'itemId': _itemId});

@@ -62,7 +62,9 @@ class _FakeStudyRepository extends StudyRepository {
   }
 
   @override
-  Future<StudyStats> stats(String userId, {DateTime? now}) async => StudyStats(
+  Future<StudyStats> stats(String userId,
+          {String? deckName, DateTime? now}) async =>
+      StudyStats(
         totalCards: cards.length,
         dueCards: cards.length,
         reviewedToday: reviewedIds.length,
@@ -286,6 +288,19 @@ void main() {
       );
       expect(summaries.single.deckName, 'Historia');
       expect(summaries.single.totalCards, 1);
+      await repository.createCard(
+        userId: _user,
+        deckName: 'Idiomas',
+        question: 'Hello',
+        answer: 'Hola',
+      );
+      final deckStats = await repository.stats(
+        _user,
+        deckName: 'Idiomas',
+        now: now.add(const Duration(days: 1, hours: 1)),
+      );
+      expect(deckStats.totalCards, 1);
+      expect(deckStats.totalReviews, 0);
     });
 
     test('exports and imports decks as portable JSON', () async {

@@ -668,7 +668,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
                           style: theme.textTheme.labelLarge,
                         ),
                         children: [
-                          for (final conflict in preview.conflicts.take(30))
+                          for (final conflict in preview.conflicts)
                             ListTile(
                               dense: true,
                               contentPadding: EdgeInsets.zero,
@@ -757,7 +757,7 @@ class _AnnotationBackupScreenState extends State<AnnotationBackupScreen> {
               },
               title: Text(context.l10n.includeCoversInZip),
               subtitle: Text(
-                  'Añade portadas locales y notas en Markdown/JSON al backup ZIP.'),
+                  'Añade portadas locales al backup ZIP. Las notas en Markdown/JSON se incluyen siempre.'),
             ),
             SizedBox(height: 6),
             Wrap(

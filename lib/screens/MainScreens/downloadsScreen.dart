@@ -393,13 +393,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                           key: Key('downloadQueueCancel-${task.entryId}'),
                           tooltip: 'Cancel',
                           icon: Icon(Icons.close),
-                          onPressed: () async {
-                            if (task.state == DownloadTaskState.failed) {
-                              await manager.remove(task.id);
-                            } else {
-                              await manager.cancel(task.id);
-                            }
-                          },
+                          onPressed: () => manager.cancel(task.id),
                         ),
                       ],
                     ),

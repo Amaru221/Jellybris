@@ -469,7 +469,8 @@ class _OfflineBookReaderState extends State<OfflineBookReader> {
                                           logger.d(result);
                                           if (result != null) {
                                             setCardState(() {
-                                              entry.isFavorited = result.$1;
+                                              entry.isFavorited =
+                                                  result.isFavorited;
                                             });
                                           }
                                         },

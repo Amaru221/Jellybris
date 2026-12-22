@@ -446,6 +446,10 @@ class _AudioBookReaderState extends State<AudioBookReader> {
       _seekBy(-15);
       return KeyEventResult.handled;
     }
+    if (key == LogicalKeyboardKey.f11) {
+      unawaited(_toggleFullscreen());
+      return KeyEventResult.handled;
+    }
     return KeyEventResult.ignored;
   }
 
@@ -735,7 +739,7 @@ class _AudioBookReaderState extends State<AudioBookReader> {
                                 IconButton(
                                   tooltip: 'Back 30 seconds',
                                   iconSize: 30,
-                                  icon: const Icon(Icons.replay_10_rounded),
+                                  icon: const Icon(Icons.replay_30_rounded),
                                   onPressed: () => _seekBy(-30),
                                 ),
                                 const SizedBox(width: 10),

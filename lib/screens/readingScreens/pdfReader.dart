@@ -1108,10 +1108,11 @@ class _PdfReaderState extends State<PdfReader> {
       context,
       title: 'Atajos de teclado · PDF',
       entries: [
-        ShortcutHelpEntry(keys: '← / →', action: 'Página anterior / siguiente'),
         ShortcutHelpEntry(
-            keys: 'RePág / AvPág / Espacio',
-            action: 'Página siguiente / anterior'),
+            keys: _isRtl ? '→ / ←' : '← / →',
+            action: 'Página anterior / siguiente'),
+        ShortcutHelpEntry(keys: 'AvPág / Espacio', action: 'Página siguiente'),
+        ShortcutHelpEntry(keys: 'RePág', action: 'Página anterior'),
         ShortcutHelpEntry(
             keys: 'Inicio / Fin', action: 'Primera / última página'),
         ShortcutHelpEntry(keys: 'F11', action: 'Pantalla completa'),
@@ -1980,7 +1981,7 @@ class _PdfReaderState extends State<PdfReader> {
         child: Row(
           children: [
             IconButton(
-              tooltip: 'Previous page (←)',
+              tooltip: _isRtl ? 'Previous page (→)' : 'Previous page (←)',
               icon: Icon(_isRtl ? Icons.chevron_right : Icons.chevron_left),
               onPressed: _page > 1 ? _previous : null,
             ),
@@ -2011,7 +2012,7 @@ class _PdfReaderState extends State<PdfReader> {
               ),
             ),
             IconButton(
-              tooltip: 'Next page (→)',
+              tooltip: _isRtl ? 'Next page (←)' : 'Next page (→)',
               icon: Icon(_isRtl ? Icons.chevron_left : Icons.chevron_right),
               onPressed: _totalPages > 0 && _page < _totalPages ? _next : null,
             ),

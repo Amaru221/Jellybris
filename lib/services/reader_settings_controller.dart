@@ -305,13 +305,12 @@ class ReaderSettingsController extends ChangeNotifier {
 
   void _setFailure(AnnotationApiException error, int generation) {
     if (!_isCurrent(generation)) return;
-    final plugin = error.kind == AnnotationApiErrorKind.pluginUnavailable ||
-        error.kind == AnnotationApiErrorKind.invalidResponse;
+    final plugin = error.kind == AnnotationApiErrorKind.pluginUnavailable;
     final String message;
     switch (error.kind) {
       case AnnotationApiErrorKind.pluginUnavailable:
         message =
-            'Sincronización de ajustes no disponible: instala o actualiza el plugin Jellybris 0.2.0.0 o superior en Jellyfin. Los ajustes se siguen guardando en local.';
+            'Sincronización de ajustes no disponible: instala o actualiza el plugin Jellybris 0.2.5.0 o superior en Jellyfin. Los ajustes se siguen guardando en local.';
         break;
       case AnnotationApiErrorKind.invalidResponse:
         message =

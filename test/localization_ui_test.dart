@@ -2,8 +2,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:jellybris/l10n/app_localizations.dart';
 import 'package:jellybris/models/entry.dart';
+import 'package:jellybris/providers/languageProvider.dart';
 import 'package:jellybris/screens/EditScreen.dart';
 import 'package:jellybris/screens/infoScreen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 Entry _entry({
   bool downloaded = false,
@@ -64,6 +66,20 @@ void main() {
     expect(es.pageTransitionSlide, 'Deslizar');
     expect(es.pageTransitionTurn, 'Giro 3D de página');
     expect(es.pageTransitionSubtitle, contains('CBZ/CBR'));
+    expect(es.loginTagline, contains('\n'));
+    expect(es.loginTagline, isNot(contains('\\n')));
+    expect(es.systemDefault, 'Predeterminado del sistema');
+  });
+
+  test('regional locale strings parse into language and country codes',
+      () async {
+    SharedPreferences.setMockInitialValues({'localeString': 'pt_BR'});
+    final prefs = await SharedPreferences.getInstance();
+    final notifier = LocaleChangeNotifier(null, prefs);
+    expect(notifier.locale, const Locale('pt', 'BR'));
+    notifier.setLocale = 'es_US';
+    expect(notifier.locale, const Locale('es', 'US'));
+    notifier.dispose();
   });
 
   testWidgets('EditScreen shows Spanish labels in edit and preview modes',

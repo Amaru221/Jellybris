@@ -60,6 +60,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'el': 'Ελληνικά',
     'en': 'English',
     'es': 'Español',
+    'es_US': 'Español (EE. UU.)',
     'eu': 'Euskara',
     'fi': 'Suomi',
     'fr': 'Français',
@@ -69,7 +70,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
     'id': 'Bahasa Indonesia',
     'it': 'Italiano',
     'ja': '日本語',
+    'kk': 'Қазақша',
     'ko': '한국어',
+    'lb': 'Lëtzebuergesch',
+    'ml': 'മലയാളം',
     'nb': 'Norsk bokmål',
     'nl': 'Nederlands',
     'nn': 'Norsk nynorsk',
@@ -581,8 +585,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _settingsDropdownTile(
             leading: Icons.format_textdirection_l_to_r,
             title: loc?.readingDirection ?? 'Reading direction',
-            subtitle: _st(context, 'Para lectores de cómics (CBZ/CBR) y PDF',
-                'Used by comic (CBZ/CBR) and PDF readers'),
+            subtitle: _st(context, 'Para lectores de cómics (CBZ/CBR), PDF y EPUB',
+                'Used by comic (CBZ/CBR), PDF and EPUB readers'),
             trailing: DropdownButton<String>(
               value:
                   (prefs!.getString('readingDirection') ?? 'LTR').toUpperCase(),
@@ -964,7 +968,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<DropdownMenuItem<String>> _languageItems(AppLocalizations? loc) {
     final items = <DropdownMenuItem<String>>[
       DropdownMenuItem(
-          value: 'system', child: Text(loc?.systemTheme ?? 'System default')),
+          value: 'system',
+          child: Text(loc?.systemDefault ?? 'System default')),
     ];
     final locales = AppLocalizations.supportedLocales
         .where((l) => l.languageCode != 'en' || l.countryCode == null)
@@ -972,14 +977,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..sort((a, b) => a.toString().compareTo(b.toString()));
     final seen = <String>{};
     for (final locale in locales) {
-      final value = locale.toString();
+      final value = locale.countryCode == null
+          ? locale.languageCode
+          : '${locale.languageCode}_${locale.countryCode}';
       if (value == 'en_pirate' || value == 'zh_CHT') continue;
       if (!seen.add(value)) continue;
       final label =
           _languageNames[value] ?? _languageNames[locale.languageCode] ?? value;
       items.add(DropdownMenuItem(
         value: value,
-        child: Text('$label  (${locale.languageCode})'),
+        child: Text('$label  ($value)'),
       ));
     }
     return items;
@@ -1570,7 +1577,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     ),
                     SizedBox(height: 2),
                     Text(
-                      'Cambia entre cuentas guardadas sin cerrar sesión; cada perfil tiene datos y descargas aislados.',
+                      'Cambia entre cuentas guardadas sin cerrar sesión; cada perfil tiene datos, progreso y estado de descarga propios.',
                       softWrap: true,
                       style: theme.textTheme.bodySmall?.copyWith(
                         color: theme.colorScheme.onSurfaceVariant,
