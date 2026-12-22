@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.14.2+26](https://img.shields.io/badge/Version-2.14.2%2B26-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.14.2)
+[![Version: 2.14.3+27](https://img.shields.io/badge/Version-2.14.3%2B27-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.14.3)
 
 Native reader for Windows, macOS, Linux, Android, and iOS for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Native reader for Windows, macOS, Linux, Android, and iOS for books, comics, PDF
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
-| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.14.2+26_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.14.3+27_amd64.deb` (Debian/Ubuntu) |
 | **macOS (x64/Universal)** | ✅ Available | `Jellybris-macOS-x64.zip` (ad-hoc signed app; see the macOS notes below) |
 | **iOS** | ✅ Available | `Jellybris-iOS-unsigned.ipa` (unsigned build; requires signing to install on device) |
 
@@ -122,7 +122,7 @@ The uninstaller closes Jellybris, removes the app folder, shortcuts and the inst
 ### Linux (x64)
 
 - **Portable package (`Jellybris-Linux-x64.tar.gz`)**: download it from [Releases](https://github.com/Amaru221/Jellybris/releases/latest), extract it, and run `./Jellybris-Linux-x64/jellybris` or `./install.sh` to install it for your user (`~/.local/opt/jellybris`, launcher, and shortcut). It includes `7zz` for CBR/RAR comics.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.14.2+26_amd64.deb` or `sudo dpkg -i jellybris_2.14.2+26_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.14.3+27_amd64.deb` or `sudo dpkg -i jellybris_2.14.3+27_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
 ### macOS (x64/Universal)

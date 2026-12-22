@@ -21,6 +21,8 @@ import 'package:jellybris/services/update_service.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:window_manager/legacy.dart';
+import 'package:jellybris/utils/app_paths.dart';
 import 'package:jellybris/variables.dart';
 
 enum UpdateInstallResult { started, needsPermission, openedReleasePage }
@@ -234,12 +236,14 @@ class UpdateInstaller {
 
     final script = '''
 \$ErrorActionPreference = 'Stop'
+Set-Location -LiteralPath \$env:TEMP
 \$oldPid = $oldPid
 \$sourceDir = '${_ps(sourceDir)}'
 \$installDir = '${_ps(installDir)}'
 \$exePath = '${_ps(exePath)}'
 \$logFile = '${_ps(logFile)}'
 \$backupDir = "\$installDir.jellybris-backup-$oldPid"
+\$moved = \$false
 try {
   "started \$(Get-Date -Format o) pid=\$oldPid" | Out-File -FilePath \$logFile -Append -Encoding utf8
   \$deadline = (Get-Date).AddSeconds(90)
@@ -248,7 +252,18 @@ try {
   }
   Start-Sleep -Milliseconds 700
   if (Test-Path -LiteralPath \$backupDir) { Remove-Item -LiteralPath \$backupDir -Recurse -Force -ErrorAction SilentlyContinue }
-  if (Test-Path -LiteralPath \$installDir) { Move-Item -LiteralPath \$installDir -Destination \$backupDir -Force }
+  for (\$attempt = 0; \$attempt -lt 20; \$attempt++) {
+    try {
+      if (Test-Path -LiteralPath \$installDir) {
+        Move-Item -LiteralPath \$installDir -Destination \$backupDir -Force -ErrorAction Stop
+      }
+      \$moved = \$true
+      break
+    } catch {
+      Start-Sleep -Milliseconds 500
+    }
+  }
+  if (-not \$moved) { throw "The installation folder is still in use: \$installDir" }
   New-Item -ItemType Directory -Path \$installDir -Force | Out-Null
   & robocopy \$sourceDir \$installDir /E /IS /IT /R:3 /W:1 /NFL /NDL /NJH /NJS /NP | Out-Null
   if (\$LASTEXITCODE -ge 8) { throw "robocopy exit code \$LASTEXITCODE" }
@@ -258,10 +273,12 @@ try {
   Remove-Item -LiteralPath \$backupDir -Recurse -Force -ErrorAction SilentlyContinue
 } catch {
   (\$_ | Out-String) | Out-File -FilePath \$logFile -Append -Encoding utf8
-  try {
-    if (Test-Path -LiteralPath \$installDir) { Remove-Item -LiteralPath \$installDir -Recurse -Force -ErrorAction SilentlyContinue }
-    if (Test-Path -LiteralPath \$backupDir) { Move-Item -LiteralPath \$backupDir -Destination \$installDir -Force }
-  } catch {}
+  if (\$moved) {
+    try {
+      if (Test-Path -LiteralPath \$installDir) { Remove-Item -LiteralPath \$installDir -Recurse -Force -ErrorAction SilentlyContinue }
+      if (Test-Path -LiteralPath \$backupDir) { Move-Item -LiteralPath \$backupDir -Destination \$installDir -Force }
+    } catch {}
+  }
   exit 1
 }
 ''';
@@ -270,6 +287,8 @@ try {
     // Dart's ProcessStartMode.detached on Windows can leave PowerShell without
     // a usable console so the helper silently never runs. Let Start-Process
     // create an independent hidden helper that survives this process exiting.
+    // Use a working directory outside the install folder so the helper does
+    // not lock the folder it needs to move.
     final helperArgs = <String>[
       '-NoProfile',
       '-NonInteractive',
@@ -291,6 +310,7 @@ try {
         'Bypass',
         '-Command',
         "Start-Process -FilePath 'powershell.exe' -WindowStyle Hidden "
+            "-WorkingDirectory '${_ps(staging.path)}' "
             '-ArgumentList @($argumentList)',
       ],
       runInShell: false,
@@ -300,7 +320,8 @@ try {
         'Could not launch the update helper: ${launcher.stderr}',
       );
     }
-    exit(0);
+    await _exitForUpdate();
+    return UpdateInstallResult.started;
   }
 
   // -------------------------------------------------------------------------
@@ -349,7 +370,8 @@ fi
     await Process.run('chmod', ['+x', scriptFile.path]);
     await Process.start('/bin/sh', [scriptFile.path],
         mode: ProcessStartMode.detached);
-    exit(0);
+    await _exitForUpdate();
+    return UpdateInstallResult.started;
   }
 
   Future<UpdateInstallResult> _installLinuxTarball(
@@ -412,7 +434,8 @@ fi
     await Process.run('chmod', ['+x', scriptFile.path]);
     await Process.start('/bin/sh', [scriptFile.path],
         mode: ProcessStartMode.detached);
-    exit(0);
+    await _exitForUpdate();
+    return UpdateInstallResult.started;
   }
 
   // -------------------------------------------------------------------------
@@ -508,12 +531,28 @@ fi
     await Process.run('chmod', ['+x', scriptFile.path]);
     await Process.start('/bin/sh', [scriptFile.path],
         mode: ProcessStartMode.detached);
-    exit(0);
+    await _exitForUpdate();
+    return UpdateInstallResult.started;
   }
 
   // -------------------------------------------------------------------------
   // Helpers
   // -------------------------------------------------------------------------
+
+  /// Closes the desktop window gracefully so Flutter/Windows shuts down cleanly
+  /// before the helper replaces the installation folder. Falls back to exit(0)
+  /// if the window cannot be closed (for example in headless environments).
+  Future<void> _exitForUpdate() async {
+    if (isDesktopPlatform) {
+      try {
+        await windowManager.destroy().timeout(const Duration(seconds: 3));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      } catch (_) {
+        // Fall through to exit(0).
+      }
+    }
+    exit(0);
+  }
 
   void _ensureWritableDirectory(String dirPath, String message) {
     try {

@@ -133,6 +133,15 @@ void main() {
     expect(service.downloads, 1);
   });
 
+  test('windows update helper runs outside the install folder and retries',
+      () {
+    final source = File('lib/services/update_installer.dart').readAsStringSync();
+    expect(source, contains(r'Set-Location -LiteralPath \$env:TEMP'));
+    expect(source, contains('-WorkingDirectory'));
+    expect(source, contains('The installation folder is still in use'));
+    expect(source, contains('_exitForUpdate'));
+  });
+
   test('installer rejects zip-slip packages even with a valid checksum',
       () async {
     final bytes = _zipWithEntries({
