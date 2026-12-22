@@ -5,7 +5,7 @@
 # Jellybris
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE.md)
-[![Version: 2.14.0+24](https://img.shields.io/badge/Version-2.14.0%2B24-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.14.0)
+[![Version: 2.14.1+25](https://img.shields.io/badge/Version-2.14.1%2B25-blue.svg)](https://github.com/Amaru221/Jellybris/releases/tag/v2.14.1)
 
 Native reader for Windows, macOS, Linux, Android, and iOS for books, comics, PDFs, and audiobooks from your **Jellyfin** server. Jellybris is an adaptation of [JellyBook](https://github.com/JellyBookOrg/JellyBook).
 
@@ -18,7 +18,7 @@ Native reader for Windows, macOS, Linux, Android, and iOS for books, comics, PDF
 | --- | --- | --- |
 | **Windows 10/11 x64** | ✅ Available | `Jellybris-Setup-Windows-x64.exe` (standalone installer) and `Jellybris-Windows-x64.zip` (portable) |
 | **Android** | ✅ Available | `Jellybris-Android.apk` (signed release) |
-| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.14.0+24_amd64.deb` (Debian/Ubuntu) |
+| **Linux x64** | ✅ Available | `Jellybris-Linux-x64.tar.gz` (portable) and `jellybris_2.14.1+25_amd64.deb` (Debian/Ubuntu) |
 | **macOS (x64/Universal)** | ✅ Available | `Jellybris-macOS-x64.zip` (ad-hoc signed app; see the macOS notes below) |
 | **iOS** | ✅ Available | `Jellybris-iOS-unsigned.ipa` (unsigned build; requires signing to install on device) |
 
@@ -122,7 +122,7 @@ The uninstaller closes Jellybris, removes the app folder, shortcuts and the inst
 ### Linux (x64)
 
 - **Portable package (`Jellybris-Linux-x64.tar.gz`)**: download it from [Releases](https://github.com/Amaru221/Jellybris/releases/latest), extract it, and run `./Jellybris-Linux-x64/jellybris` or `./install.sh` to install it for your user (`~/.local/opt/jellybris`, launcher, and shortcut). It includes `7zz` for CBR/RAR comics.
-- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.14.0+24_amd64.deb` or `sudo dpkg -i jellybris_2.14.0+24_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
+- **Debian/Ubuntu (`.deb`)**: `sudo apt install ./jellybris_2.14.1+25_amd64.deb` or `sudo dpkg -i jellybris_2.14.1+25_amd64.deb && sudo apt-get -f install`. It installs to `/opt/jellybris`, creates the `jellybris` command, desktop launcher, and icons.
 - Each asset publishes its `.sha256` checksum; detailed instructions in [`docs/linux-packaging.md`](docs/linux-packaging.md).
 
 ### macOS (x64/Universal)
@@ -134,7 +134,7 @@ The uninstaller closes Jellybris, removes the app folder, shortcuts and the inst
 
 ### iOS (unsigned)
 
-- `Jellybris-iOS-unsigned.ipa` is the 2.14.0+24 release build for iOS 15.0 or later, **without code signing**. It cannot be installed as-is on a physical device: sign it with your own Apple Developer certificate and provisioning profile (Xcode, Apple Configurator, AltStore/Sideloadly, or your MDM) before installing. The asset includes its `.sha256` checksum.
+- `Jellybris-iOS-unsigned.ipa` is the unsigned iOS 15.0+ release build, **without code signing**. It cannot be installed as-is on a physical device: sign it with your own Apple Developer certificate and provisioning profile (Xcode, Apple Configurator, AltStore/Sideloadly, or your MDM) before installing. The asset includes its `.sha256` checksum.
 
 > To sync annotations, progress, sessions, reader settings, and statistics across Windows, macOS, Linux, Android, and iOS, install the **Jellybris plugin 0.2.3.0** on your Jellyfin server (see the next section).
 
