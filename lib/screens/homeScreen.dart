@@ -11,6 +11,7 @@ import 'package:jellybris/screens/MainScreens/mainMenu.dart';
 import 'package:jellybris/screens/MainScreens/searchScreen.dart';
 import 'package:jellybris/screens/MainScreens/settingsScreen.dart';
 import 'package:jellybris/utils/app_paths.dart';
+import 'package:jellybris/widgets/sync_reset_prompt_host.dart';
 import 'package:window_manager/legacy.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -53,6 +54,10 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return SyncResetPromptHost(child: _buildShell(context));
+  }
+
+  Widget _buildShell(BuildContext context) {
     if (widget.desktopOverride ?? isDesktopPlatform) {
       return CallbackShortcuts(
         bindings: <ShortcutActivator, VoidCallback>{

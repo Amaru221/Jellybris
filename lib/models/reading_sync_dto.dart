@@ -309,6 +309,20 @@ class ClientDataBlobBatchResponse {
   }
 }
 
+class SyncStateDto {
+  final int dataEpoch;
+  final DateTime? wipedAt;
+
+  const SyncStateDto({this.dataEpoch = 0, this.wipedAt});
+
+  factory SyncStateDto.fromJson(Map<String, dynamic> json) {
+    return SyncStateDto(
+      dataEpoch: _optInt(json['dataEpoch'] ?? json['DataEpoch']),
+      wipedAt: _optDate(json['wipedAt'] ?? json['WipedAt']),
+    );
+  }
+}
+
 class ReadingSessionDto {
   final String sessionId;
   final String userId;

@@ -19,6 +19,7 @@ import 'package:jellybris/services/reading_sync_api.dart';
 import 'package:jellybris/services/reading_sync_engine.dart';
 import 'package:jellybris/services/reading_sync_repository.dart';
 import 'package:jellybris/services/reading_sync_service.dart';
+import 'package:jellybris/services/sync_reset_service.dart';
 import 'package:jellybris/utils/item_id.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:jellybris/variables.dart';
@@ -513,6 +514,24 @@ class ReadingSyncController extends ChangeNotifier {
           ),
         ));
         return;
+      }
+      SharedPreferences? prefs;
+      try {
+        prefs = await SharedPreferences.getInstance();
+      } catch (_) {
+        // Headless tests may not initialize SharedPreferences.
+      }
+      if (prefs != null) {
+        final resetPending = await SyncResetService.instance.checkEpoch(
+          api: runtime.engine.api,
+          prefs: prefs,
+          userId: runtime.userId,
+        );
+        if (!_isCurrent(generation)) return;
+        if (resetPending) {
+          _setState(_state.copyWith(phase: ReadingSyncPhase.idle));
+          return;
+        }
       }
       var summary = scopedItemId == null
           ? await runtime.service.syncOnLogin(userId: runtime.userId)

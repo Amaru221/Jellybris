@@ -20,6 +20,7 @@ const String readingBlobsBasePath = '/Jellybris/Blobs';
 const String readingSessionsBasePath = '/Jellybris/Sessions';
 const String readingStatisticsBasePath = '/Jellybris/Statistics';
 const String favoritesBasePath = '/Jellybris/Favorites';
+const String syncStateBasePath = '/Jellybris/SyncState';
 
 const String readingPluginUnavailableMessage =
     'El plugin Jellybris no está actualizado o ha devuelto una respuesta inesperada. Instala la versión 0.2.5.0 o superior en Jellyfin y reinicia el servidor.';
@@ -49,6 +50,22 @@ class ReadingSyncApi {
       session: AnnotationApiSession.fromPreferences(prefsInstance),
       dio: dio,
       requestTimeout: requestTimeout,
+    );
+  }
+
+  /// GET /Jellybris/SyncState. Returns the per-user data epoch used to detect
+  /// administrator wipes. Older plugins answer 404/plugin unavailable.
+  Future<SyncStateDto> getSyncState({CancelToken? cancelToken}) async {
+    final response = await _send(
+      () => _dio.get<dynamic>(
+        _url(syncStateBasePath),
+        options: _options(),
+        cancelToken: cancelToken,
+      ),
+      notFoundIsPluginUnavailable: true,
+    );
+    return _parseResponse(
+      () => SyncStateDto.fromJson(_asMap(response.data)),
     );
   }
 
